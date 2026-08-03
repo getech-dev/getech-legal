@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: getech-legal-web
+    runtime: node
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /workspace
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MODULE_ADMIN
+        value: true
+      - key: MODULE_LEGAL
+        value: true
+      - key: NODE_VERSION
+        value: 20.19.0
+
+  - type: worker
+    name: getech-legal-worker
+    runtime: node
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: npm run worker
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_VERSION
+        value: 20.19.0

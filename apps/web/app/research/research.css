@@ -1,0 +1,1776 @@
+/* Research — one rail, one canvas.
+   Built on the v2 workspace tokens. The rail is the only vertical list on the
+   screen; the canvas holds a greeting and a box, and nothing else until there
+   is a run to show. No 100vh guesswork: the shell fills the frame. */
+
+.rs-shell {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  min-height: 520px;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ the rail */
+.rs-rail {
+  width: 260px;
+  flex: 0 0 260px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 0 12px;
+  background: var(--navy);
+  color: var(--navy-text);
+}
+.rs-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 6px;
+  padding: 7px 8px 7px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #8593ae;
+  transition: color 0.16s var(--ease), background 0.16s var(--ease);
+}
+.rs-back:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--navy-text);
+}
+.rs-ctx {
+  padding: 2px 22px 15px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--navy-line);
+}
+.rs-ctx b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 500;
+  color: #fff;
+}
+.rs-ctx span {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+/* A row in the list's rhythm — never a full-width solid button. */
+.rs-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 24px);
+  margin: 0 12px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: #e7ebf3;
+  text-align: left;
+  transition: background 0.16s var(--ease);
+}
+.rs-new:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.rs-new svg {
+  color: var(--navy-dim);
+}
+
+.rs-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 0 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.rs-list-label {
+  margin: 16px 10px 4px;
+  font-size: 11.5px;
+  color: #6e7c96;
+}
+.rs-list-empty {
+  margin: 14px 10px;
+  font-size: 12px;
+  color: #6e7c96;
+}
+.rs-thread {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #b6bfd1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+.rs-thread:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--navy-text);
+}
+.rs-thread.sel {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.rs-local-history {
+  padding: 8px 20px 2px;
+  color: #6e7c96;
+  font-size: 10.5px;
+}
+.rs-local-history button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #9aa7bc;
+  font-size: 11px;
+}
+.rs-local-history button:hover {
+  color: #fff;
+}
+
+/* Ambient state, not a pitch. The proof lands in the sweep. */
+.rs-repos {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% - 28px);
+  margin: 0 14px 4px;
+  padding: 11px 8px;
+  border-top: 1px solid var(--navy-line);
+  font-size: 11.5px;
+  color: #7d8aa4;
+  text-align: left;
+  transition: color 0.16s var(--ease);
+}
+.rs-repos:hover {
+  color: var(--navy-text);
+}
+.rs-repo-dots {
+  display: flex;
+  gap: 3px;
+}
+.rs-repo-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4e7f68;
+}
+/* Four states, three of them not-green, because "reachable" and "usable" are
+   different questions. A hollow dot reads as deliberately held back; a solid
+   rust dot reads as something that ought to be working and isn't. */
+.rs-repo-dots i.av-needs_key {
+  background: #8a5340;
+}
+.rs-repo-dots i.av-needs_licence,
+.rs-repo-dots i.av-coming_soon {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink-4);
+}
+
+.rs-me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 14px;
+  padding-top: 11px;
+  border-top: 1px solid var(--navy-line);
+}
+.rs-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2b3651;
+  font-size: 12px;
+  color: #c9d2e4;
+}
+.rs-me strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rs-me small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--navy-dim);
+}
+
+/* ---------------------------------------------------------------- the canvas */
+.rs-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.rs-access-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper);
+}
+.rs-access-card {
+  width: min(440px, 100%);
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(19, 26, 43, 0.1);
+}
+.rs-access-kicker,
+.rs-alignment-head span {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.rs-access-card h1 {
+  margin: 10px 0 8px;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 500;
+}
+.rs-access-card p {
+  color: var(--ink-3);
+  line-height: 1.6;
+}
+.rs-access-card label {
+  display: block;
+  margin: 22px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.rs-access-card input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+}
+.rs-access-card button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: var(--navy);
+  color: #fff;
+}
+.rs-access-card .rs-access-error {
+  margin: 8px 0 0;
+  color: #9a3e32;
+  font-size: 12px;
+}
+.rs-access-card .rs-pilot-privacy {
+  color: var(--rs-muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.rs-alignment {
+  margin-top: 18px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 16px 44px rgba(19, 26, 43, 0.07);
+}
+.rs-alignment-head h2 {
+  margin: 5px 0 18px;
+  font-family: var(--serif);
+  font-size: 23px;
+  font-weight: 500;
+}
+.rs-alignment > label,
+.rs-alignment-issues > b {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+.rs-alignment textarea,
+.rs-alignment-issues input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+.rs-alignment textarea {
+  margin-top: 7px;
+  padding: 11px 12px;
+  resize: vertical;
+}
+.rs-alignment-issues {
+  margin-top: 17px;
+}
+.rs-alignment-issues label {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+}
+.rs-alignment-issues label > span {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--brass);
+}
+.rs-alignment-issues input {
+  min-height: 40px;
+  padding: 7px 10px;
+}
+.rs-alignment-note {
+  margin: 15px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+.rs-alignment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 18px;
+}
+.rs-alignment-actions .rs-confirm {
+  width: auto;
+  min-width: 170px;
+  padding: 0 18px;
+  border-radius: 9px;
+}
+
+/* Empty state: greeting and box are ONE unit, centred, floating above middle. */
+.rs-centre {
+  margin: auto;
+  width: min(680px, calc(100% - 64px));
+  padding-bottom: 8vh;
+  animation: lw-rise-in 0.5s var(--ease) backwards;
+}
+.rs-greet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 48px;
+  margin-bottom: 26px;
+  color: var(--brass);
+}
+.rs-root .rs-greet h1,
+.rs-greet h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(30px, 3.2vw, 40px);
+  font-weight: 480;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+/* Active state: the flow scrolls, the composer docks. */
+.rs-flow {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 30px 32px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--card-line) transparent;
+}
+.rs-measure {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+.rs-dock {
+  padding: 8px 32px 22px;
+}
+.rs-card {
+  margin-top: 16px;
+}
+.rs-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rs-bubble {
+  max-width: 76%;
+  margin-left: auto;
+  padding: 13px 17px;
+  border-radius: 15px 15px 5px 15px;
+  background: var(--navy);
+  color: #eef1f6;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* --------------------------------------------------------------- the composer
+   The hero of the empty state: tall, soft, no hard border. Send stays dim
+   until the question is long enough to be worth a sweep. */
+.rs-composer {
+  /* The scope panel is positioned against the composer, not the page. */
+  position: relative;
+  padding: 18px 20px 12px;
+  border: 1px solid rgba(19, 26, 43, 0.05);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow:
+    0 1px 2px rgba(19, 26, 43, 0.04),
+    0 18px 44px rgba(19, 26, 43, 0.07);
+  transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+/* Focus lifts the whole box a little — it does not draw a halo. */
+.rs-composer:focus-within {
+  border-color: rgba(179, 148, 94, 0.32);
+  box-shadow:
+    0 1px 2px rgba(19, 26, 43, 0.04),
+    0 20px 50px rgba(19, 26, 43, 0.1);
+}
+.rs-composer.is-busy {
+  opacity: 0.72;
+}
+.rs-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  resize: none;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.5;
+  outline: none;
+}
+.rs-composer textarea::placeholder {
+  color: #9a9c9f;
+}
+/* The container already shows focus (see :focus-within above). Without this the
+   global `.lw-root :focus-visible` rule wins on specificity and stamps a second
+   2px brass ring inside the box — two rings on one field. */
+.rs-composer textarea:focus,
+.rs-composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.rs-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.rs-composer-privacy {
+  margin: 0;
+  padding: 0 13px 10px;
+  color: var(--rs-muted);
+  font-size: 0.69rem;
+  line-height: 1.35;
+}
+/* Media / voice cluster. Same weight as claude.ai's — quiet until hovered. */
+.rs-tool {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--ink-3);
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+.rs-tool:first-child {
+  border: 1px solid var(--card-line);
+}
+.rs-tool:hover {
+  background: #f3f0e6;
+  color: var(--ink-2);
+}
+.rs-tool-right {
+  margin-left: auto;
+}
+.rs-composer-hint {
+  font-size: 11.5px;
+  color: var(--ink-4);
+}
+
+/* ------------------------------------------------------ scope: which law
+   One quiet pill that always states the scope, and a panel only when asked.
+   Narrowing genuinely skips repositories, so this is a working control. */
+.rs-scope-root {
+  position: static;
+}
+.rs-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink-2);
+  transition: border-color 0.16s var(--ease), opacity 0.16s var(--ease);
+}
+.rs-scope:hover:not(:disabled),
+.rs-scope.is-open {
+  border-color: var(--brass);
+}
+.rs-scope:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rs-scope b {
+  font-weight: 550;
+}
+.rs-scope-car {
+  color: var(--ink-4);
+  transition: transform 0.18s var(--ease);
+}
+.rs-scope.is-open .rs-scope-car {
+  transform: rotate(180deg);
+}
+
+/* A plain dropdown: four rows, no header, no footer prose. The pill already
+   says what the scope is, so the menu only has to let you change it. */
+.rs-scope-menu {
+  position: absolute;
+  z-index: 20;
+  left: 20px;
+  top: calc(100% + 6px);
+  width: 226px;
+  padding: 5px;
+  border: 1px solid var(--card-line);
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(19, 26, 43, 0.05), 0 12px 30px rgba(19, 26, 43, 0.12);
+  animation: rs-pop 0.14s var(--ease);
+}
+/* Only when there is no room below — the docked composer at the screen bottom. */
+.rs-scope-menu.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+@keyframes rs-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.rs-scope-menu.up {
+  animation-name: rs-pop-up;
+}
+@keyframes rs-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.rs-scope-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 7px;
+  text-align: left;
+  transition: background 0.14s var(--ease);
+}
+.rs-scope-opt:hover {
+  background: #f7f5ee;
+}
+.rs-scope-box {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--card-line);
+  border-radius: 4px;
+  color: #fff;
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.rs-scope-opt.on .rs-scope-box {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.rs-scope-name {
+  font-size: 13px;
+  color: var(--ink);
+}
+.rs-scope-n {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-4);
+}
+/* Amber says: this jurisdiction is not fully connected. Hover gives the name. */
+.rs-scope-n.part {
+  color: #a8813f;
+}
+.rs-scope-warn {
+  margin: 3px 9px 5px;
+  font-size: 11px;
+  color: #8c3a20;
+}
+
+/* Offered but not yet searchable. Shown rather than hidden so the roadmap is
+   visible, dimmed and inert so it never reads as a choice the user missed. */
+.rs-scope-opt.soon,
+.rs-scope-opt.soon:hover {
+  background: transparent;
+  cursor: default;
+}
+.rs-scope-opt.soon .rs-scope-name {
+  color: var(--ink-4);
+}
+.rs-scope-opt.soon .rs-scope-box {
+  border-color: var(--card-line);
+  opacity: 0.5;
+}
+.rs-scope-n.soon {
+  font-family: var(--sans, inherit);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.rs-scope-all {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 7px 9px;
+  border-top: 1px solid var(--card-line-soft);
+  border-radius: 0 0 7px 7px;
+  font-size: 11.5px;
+  color: var(--brass);
+  text-align: left;
+}
+.rs-scope-all:hover {
+  background: #f7f5ee;
+}
+/* No margin-left:auto here — .rs-tool-right already pushes the whole right
+   cluster over, and a second auto margin would split send off from the icons. */
+.rs-send {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: #eceadf;
+  color: #b6b3a8;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+.rs-send:not(:disabled) {
+  background: var(--navy);
+  color: #f0f2f7;
+}
+.rs-send:not(:disabled):hover {
+  background: var(--navy-2);
+}
+.rs-send:disabled {
+  cursor: default;
+}
+/* The send button IS the stop button — same slot, no extra control. */
+.rs-send.is-stop {
+  background: var(--navy);
+  color: #f0f2f7;
+}
+.rs-send.is-stop:hover {
+  background: var(--navy-2);
+}
+
+/* Ghost-weight one-liners. No pills, no borders, no category tags — and they
+   get out of the way the moment the user starts typing. */
+.rs-sugs {
+  margin-top: 18px;
+  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+}
+.rs-sugs.is-hidden {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+.rs-sug {
+  display: block;
+  width: 100%;
+  padding: 7px 2px;
+  font-size: 13px;
+  color: #9d9f9f;
+  text-align: left;
+  transition: color 0.16s var(--ease);
+}
+.rs-sug:hover {
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------- run internals */
+.rs-sweep {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--card-line-soft);
+  font-size: 13px;
+  animation: lw-rise-in 0.4s var(--ease) backwards;
+}
+.rs-sweep:last-child {
+  border-bottom: 0;
+}
+.rs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--card-line);
+}
+.rs-dot.ok {
+  background: var(--legal);
+}
+.rs-dot.empty {
+  background: #c99e5f;
+}
+/* A repository that failed and one that answered incompletely both read rust:
+   neither result may be mistaken for an absence of law. */
+.rs-dot.error,
+.rs-dot.partial,
+.rs-dot.not_connected {
+  background: var(--rust);
+}
+/* Withheld on purpose — hollow, so it reads as a decision rather than a fault. */
+.rs-dot.not_licensed {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink-4);
+}
+.rs-dot.running {
+  background: var(--brass);
+  animation: rs-pulse 1s ease-in-out infinite;
+}
+@keyframes rs-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.rs-sweep-meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.rs-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--card-line-soft);
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.18s var(--ease);
+}
+.rs-source:last-child {
+  border-bottom: 0;
+}
+.rs-source:hover {
+  background: #fbfaf6;
+}
+.rs-source strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.rs-source em {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--ink-3);
+}
+
+.rs-dropped {
+  padding: 16px 20px;
+  border: 1px solid rgba(163, 69, 39, 0.3);
+  border-radius: 10px;
+  background: var(--rust-tint);
+}
+.rs-dropped strong {
+  display: block;
+  font-size: 13px;
+  color: #8c3a20;
+}
+.rs-dropped ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #7c4530;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------- preconditions
+   A state, explained. Neutral by default — "we searched and found nothing"
+   is an honest answer, not a failure, and must not be dressed as one. */
+.rs-problem {
+  padding: 16px 18px;
+  border: 1px solid rgba(163, 69, 39, 0.28);
+  border-radius: 12px;
+  background: var(--rust-tint);
+  color: #7c4530;
+}
+.rs-problem.is-neutral {
+  border-color: var(--card-line);
+  background: #faf8f2;
+  color: var(--ink-2);
+}
+.rs-problem-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 7px;
+}
+.rs-problem-head strong {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 550;
+  color: #8c3a20;
+}
+.rs-problem.is-neutral .rs-problem-head strong {
+  color: var(--ink);
+}
+.rs-problem-head svg {
+  flex: 0 0 auto;
+  color: currentColor;
+}
+.rs-problem p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rs-problem-remedy {
+  margin-top: 8px !important;
+  padding-top: 8px;
+  border-top: 1px solid rgba(19, 26, 43, 0.08);
+  color: var(--ink-3);
+}
+.rs-problem.is-neutral .rs-problem-remedy {
+  color: var(--ink-3);
+}
+.rs-problem-retry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 7px 13px;
+  border: 1px solid var(--card-line);
+  border-radius: 9px;
+  background: var(--card);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  transition: border-color 0.16s var(--ease);
+}
+.rs-problem-retry:hover {
+  border-color: var(--brass);
+}
+
+.rs-error {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border: 1px solid rgba(163, 69, 39, 0.35);
+  border-radius: 10px;
+  background: var(--rust-tint);
+  color: #8c3a20;
+  font-size: 13px;
+}
+
+.rs-empty-brief {
+  padding: 22px 24px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------- the sweep: ONE line, always
+   The same object while it runs and once it has finished. It never becomes a
+   card and never disappears — the receipts stay one click away, permanently. */
+.rs-sweepline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 11px 15px;
+  border: 1px solid var(--card-line);
+  border-radius: 11px;
+  background: #faf8f2;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: left;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+button.rs-sweepline:hover {
+  border-color: var(--brass);
+}
+.rs-caret {
+  flex: 0 0 auto;
+  color: var(--ink-4);
+  transition: transform 0.18s var(--ease);
+}
+.rs-sweepline.is-open .rs-caret,
+.rs-discline.is-open .rs-caret {
+  transform: rotate(90deg);
+}
+.rs-sweepline-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-sweepline-meta {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-4);
+}
+.rs-sweepdrop {
+  margin-top: 7px;
+  border: 1px solid var(--card-line-soft);
+  border-radius: 11px;
+  background: var(--card);
+  overflow: hidden;
+  animation: lw-rise-in 0.3s var(--ease) backwards;
+}
+
+/* Drafting — the only thing claiming the column while it writes. */
+.rs-draft {
+  margin-top: 24px;
+}
+.rs-draft-label {
+  font-family: var(--serif);
+  font-size: 12px;
+  color: var(--brass);
+}
+.rs-draft-bars {
+  display: grid;
+  gap: 11px;
+  margin-top: 12px;
+}
+.rs-draft-bars i {
+  display: block;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e6e2d6 8%, #f0ede3 22%, #e6e2d6 36%);
+  background-size: 900px 100%;
+  animation: rs-shimmer 1.7s linear infinite;
+}
+.rs-draft-bars i:nth-child(2) {
+  width: 96%;
+  animation-delay: 0.12s;
+}
+.rs-draft-bars i:nth-child(3) {
+  width: 88%;
+  animation-delay: 0.24s;
+}
+.rs-draft-bars i:nth-child(4) {
+  width: 44%;
+  animation-delay: 0.36s;
+}
+@keyframes rs-shimmer {
+  0% {
+    background-position: -380px 0;
+  }
+  100% {
+    background-position: 520px 0;
+  }
+}
+.rs-draft-note {
+  margin-top: 15px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-draft-bars i {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------- the answer: two renderings */
+.rs-answer {
+  margin-top: 26px;
+}
+.rs-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--card-line);
+}
+.rs-answer-head b {
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brass);
+}
+.rs-answer-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 520;
+  letter-spacing: -0.015em;
+}
+.rs-viewsw {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 9px;
+  background: #e9e5d8;
+}
+.rs-viewsw button {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+.rs-viewsw button:hover {
+  color: var(--ink-2);
+}
+.rs-viewsw button.on {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 550;
+  box-shadow: 0 1px 2px rgba(19, 26, 43, 0.06);
+}
+
+/* The memo — prose you can send. */
+.rs-memo {
+  padding-top: 20px;
+}
+.rs-memo h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 520;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+.rs-memo-meta {
+  margin-top: 7px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+.rs-memo-body {
+  margin-top: 17px;
+}
+.rs-memo-body p {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: 15.5px;
+  line-height: 1.72;
+  color: var(--ink);
+}
+.rs-memo-body p:last-child {
+  margin-bottom: 0;
+}
+.rs-fnm {
+  display: inline-block;
+  padding: 0 1px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 0;
+  vertical-align: super;
+  color: var(--brass);
+}
+.rs-fnm:hover {
+  color: var(--rust);
+}
+.rs-memo-rule {
+  width: 120px;
+  height: 1px;
+  margin-top: 20px;
+  background: var(--card-line);
+}
+.rs-fnlist {
+  margin: 13px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rsfn;
+}
+.rs-fnlist li {
+  counter-increment: rsfn;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  transition: background 0.3s var(--ease);
+}
+.rs-fnlist li::before {
+  content: counter(rsfn) '.';
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-4);
+}
+.rs-fnlist li.hit {
+  margin: 0 -9px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #f6f2e5;
+}
+/* Citations must WRAP mid-phrase, so they are inline spans — a <button> is
+   blockified to inline-block and would break a long cite onto its own line. */
+.rs-cite-jump {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--card-line);
+  text-underline-offset: 3px;
+}
+.rs-cite-jump:hover {
+  color: var(--ink);
+  text-decoration-color: var(--brass);
+}
+.rs-copyrow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 19px;
+}
+.rs-copybtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 9px;
+  background: var(--card);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  transition: border-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+.rs-copybtn:hover {
+  border-color: var(--brass);
+}
+.rs-copybtn.done {
+  border-color: var(--legal);
+  color: var(--legal-text);
+}
+.rs-copyrow small {
+  font-size: 11.5px;
+  color: var(--ink-4);
+}
+
+/* The findings — the audit view. */
+.rs-kept {
+  margin-top: 11px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.rs-finding {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--card-line-soft);
+}
+.rs-finding > b {
+  padding-top: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-4);
+}
+.rs-finding p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--ink);
+}
+.rs-finding.adverse {
+  margin-left: -14px;
+  padding-left: 14px;
+  border-left: 2px solid var(--rust);
+  background: linear-gradient(90deg, rgba(163, 69, 39, 0.045), transparent 40%);
+}
+.rs-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+/* The citation atom: a NUMBER, not a case name. A four-line party name inside
+   a sentence destroys it; [9] does not. */
+.rs-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--neutral-tint, #ecedf0);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #4d5666;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.rs-cite:hover,
+.rs-cite.act {
+  background: var(--brass);
+  color: #fff;
+}
+
+/* Discards — one line, expandable. Honesty kept, noise removed. */
+.rs-disc {
+  margin-top: 18px;
+}
+.rs-discline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 15px;
+  border: 1px solid rgba(163, 69, 39, 0.28);
+  border-radius: 11px;
+  background: var(--rust-tint);
+  font-size: 12.5px;
+  color: #8c3a20;
+  text-align: left;
+}
+.rs-discline .rs-caret {
+  color: currentColor;
+}
+.rs-discbody {
+  margin: 8px 0 0;
+  padding: 13px 17px 13px 34px;
+  border-radius: 11px;
+  background: #fbf3ee;
+  color: #7c4530;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.rs-trust {
+  margin-top: 18px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+/* Licence acknowledgement. Quieter than the trust line and NOT uppercased —
+   this is prescribed wording, so it is reproduced as written. */
+.rs-attrib {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-4);
+}
+.rs-attrib a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--card-line);
+  text-underline-offset: 2px;
+}
+.rs-attrib a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ------------------------------------------------- the desk: light, closed
+   A drawer over the paper, not a second rail. Closed until asked for. */
+.rs-deskchip {
+  position: absolute;
+  z-index: 4;
+  top: 20px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border: 1px solid var(--card-line-soft);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  color: var(--ink-2);
+  transition: border-color 0.16s var(--ease);
+}
+.rs-deskchip:hover {
+  border-color: var(--brass);
+}
+.rs-deskchip b {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-4);
+}
+.rs-desk {
+  width: 340px;
+  flex: 0 0 340px;
+  display: flex;
+  flex-direction: column;
+  background: #f7f5ee;
+  border-left: 1px solid var(--card-line-soft);
+  animation: rs-slide-in 0.24s var(--ease);
+}
+@keyframes rs-slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.rs-desk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 18px 12px;
+}
+.rs-desk-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 15.5px;
+  font-weight: 520;
+}
+.rs-desk-n {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-4);
+}
+.rs-desk-x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border-radius: 7px;
+  color: var(--ink-3);
+  transition: background 0.16s var(--ease);
+}
+.rs-desk-x:hover {
+  background: rgba(19, 26, 43, 0.06);
+}
+.rs-desk-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--card-line) transparent;
+}
+.rs-desk-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 6px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+.rs-desk-group span {
+  margin-left: auto;
+}
+.rs-desk-src {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 11px;
+  padding: 10px 18px;
+  border-left: 2px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.rs-desk-src:hover {
+  background: #f2efe5;
+}
+.rs-desk-src.act {
+  background: #f0ecde;
+  border-left-color: var(--brass);
+}
+.rs-desk-src > b {
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-4);
+}
+.rs-desk-src.act > b {
+  color: var(--brass);
+}
+.rs-desk-src strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.rs-desk-src em {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-style: normal;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs-desk-src svg {
+  color: var(--ink-4);
+}
+
+/* Provider metadata — what a judgment engaged and how it came out. Reader
+   information only; it is never part of the evidence the model reads. */
+.rs-desk-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.rs-desk-note b {
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+/* Retrieved but empty — present and clickable, but visibly not evidence. */
+.rs-desk-thin {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--card-line-soft);
+}
+.rs-desk-thin .rs-desk-src {
+  opacity: 0.62;
+}
+.rs-desk-thin .rs-desk-src:hover {
+  opacity: 1;
+}
+.rs-desk-thin-note {
+  margin: 0 18px 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-4);
+}
+
+.rs-sweep-note {
+  margin: 0;
+  padding: 11px 18px;
+  border-top: 1px solid var(--card-line-soft);
+  background: #fbfaf5;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* -------------------------------------------------------------- narrow view */
+@media (max-width: 1180px) {
+  /* Below this the drawer would squeeze the reading column — overlay instead. */
+  .rs-desk {
+    position: absolute;
+    z-index: 6;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    box-shadow: -18px 0 44px rgba(19, 26, 43, 0.12);
+  }
+}
+
+@media (max-width: 900px) {
+  .rs-rail {
+    width: 216px;
+    flex-basis: 216px;
+  }
+  .rs-flow,
+  .rs-dock {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .rs-centre {
+    width: calc(100% - 40px);
+  }
+  .rs-sweep,
+  .rs-source {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .rs-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rs-sweep-meta {
+    display: none;
+  }
+}
+
+/* Mobile research keeps the single-rail idea without sacrificing the canvas.
+   The rail becomes a compact header; saved runs remain horizontally reachable. */
+@media (max-width: 600px) {
+  .rs-shell {
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 520px;
+  }
+  .rs-rail {
+    position: relative;
+    z-index: 8;
+    width: 100%;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 10px 7px;
+    box-shadow: 0 1px 0 var(--navy-line);
+  }
+  .rs-back {
+    min-height: 40px;
+    margin: 0;
+    padding-inline: 6px 9px;
+  }
+  .rs-ctx {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .rs-ctx b {
+    overflow: hidden;
+    font-size: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .rs-ctx span {
+    margin-top: 0;
+    font-size: 7px;
+  }
+  .rs-new {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+  }
+  .rs-new svg {
+    flex: 0 0 auto;
+  }
+  .rs-rail .rs-new {
+    font-size: 0;
+  }
+  .rs-list {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 2px 0 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .rs-list::-webkit-scrollbar {
+    display: none;
+  }
+  .rs-list > div {
+    display: flex;
+    gap: 6px;
+  }
+  .rs-list-label,
+  .rs-list-empty {
+    display: none;
+  }
+  .rs-thread {
+    width: auto;
+    max-width: 180px;
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    background: rgba(255, 255, 255, 0.04);
+    font-size: 11.5px;
+  }
+  .rs-local-history,
+  .rs-repos,
+  .rs-me {
+    display: none;
+  }
+  .rs-canvas {
+    min-height: 0;
+  }
+  .rs-centre {
+    width: 100%;
+    margin: auto 0;
+    padding: 24px 14px 10vh;
+  }
+  .rs-access-card {
+    padding: 24px 18px;
+  }
+  .rs-alignment {
+    padding: 17px 14px;
+  }
+  .rs-alignment-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .rs-alignment-actions .rs-confirm {
+    width: 100%;
+  }
+  .rs-greet {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .rs-greet svg {
+    width: 23px;
+    height: 23px;
+  }
+  .rs-root .rs-greet h1,
+  .rs-greet h1 {
+    font-size: clamp(28px, 9vw, 34px);
+  }
+  .rs-composer {
+    padding: 14px 14px 10px;
+    border-radius: 15px;
+  }
+  .rs-composer textarea {
+    min-height: 72px;
+    font-size: 16px;
+  }
+  .rs-composer-row {
+    gap: 7px;
+  }
+  .rs-tool[aria-disabled="true"] {
+    display: none;
+  }
+  .rs-composer-hint {
+    display: none;
+  }
+  .rs-scope {
+    max-width: 160px;
+    min-height: 36px;
+    padding-inline: 10px;
+  }
+  .rs-scope b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .rs-scope-menu {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+  .rs-sugs {
+    margin-top: 16px;
+  }
+  .rs-sug {
+    padding: 8px 2px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .rs-flow {
+    padding: 58px 14px 8px;
+  }
+  .rs-dock {
+    padding: 8px 10px 10px;
+  }
+  .rs-bubble {
+    max-width: 90%;
+  }
+  .rs-deskchip {
+    top: 12px;
+    right: 12px;
+  }
+  .rs-answer-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .rs-answer-head h2 {
+    max-width: calc(100% - 34px);
+  }
+  .rs-viewsw {
+    width: 100%;
+    margin-left: 0;
+  }
+  .rs-viewsw button {
+    flex: 1;
+    min-height: 36px;
+  }
+  .rs-copyrow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .rs-copybtn {
+    justify-content: center;
+    min-height: 40px;
+  }
+  .rs-copyrow small {
+    text-align: center;
+  }
+  .rs-desk {
+    width: 100%;
+    flex-basis: 100%;
+    left: 0;
+  }
+  .rs-desk-head {
+    padding-top: 14px;
+  }
+  .rs-desk-x {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 360px) {
+  .rs-rail .rs-back {
+    font-size: 0;
+  }
+  .rs-back svg {
+    width: 18px;
+    height: 18px;
+  }
+  .rs-centre {
+    padding-inline: 10px;
+  }
+  .rs-flow {
+    padding-inline: 10px;
+  }
+  .rs-scope {
+    max-width: 138px;
+  }
+}

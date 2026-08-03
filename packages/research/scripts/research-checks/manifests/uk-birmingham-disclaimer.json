@@ -1,0 +1,309 @@
+{
+ "matter": "Birmingham warehouse, tenant in creditors' voluntary liquidation",
+ "repositoryBuckets": [
+  "uk"
+ ],
+ "expectedGoverningSystem": "uk-ew",
+ "mustExclude": [
+  "The Insolvency (Northern Ireland) Order 1989",
+  "Act of Sederunt"
+ ],
+ "mustRetrieve": [
+  "Insolvency Act 1986, s. 178"
+ ],
+ "capturedAt": "2026-07-31",
+ "counts": {
+  "retrieved": 24,
+  "findings": 13
+ },
+ "sources": [
+  {
+   "id": "uk-ukpga-1986-45-section-315-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Insolvency Act 1986, s. 315 — Disclaimer (general power).",
+   "citation": "Insolvency Act 1986, s. 315",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/1986/45/section/315/2026-07-16",
+   "excerptHash": "44966d0f0b845486",
+   "excerptChars": 1674
+  },
+  {
+   "id": "uk-nisi-1989-2405-article-288-2026-03-02",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (Northern Ireland) Order 1989, art. 288 — Disclaimer (general power)",
+   "citation": "The Insolvency (Northern Ireland) Order 1989, art. 288",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/nisi/1989/2405/article/288/2026-03-02",
+   "excerptHash": "89a182b25b9fd79d",
+   "excerptChars": 1696
+  },
+  {
+   "id": "uk-ukpga-1986-45-section-178-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Insolvency Act 1986, s. 178 — Power to disclaim onerous property.",
+   "citation": "Insolvency Act 1986, s. 178",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/1986/45/section/178/2026-07-16",
+   "excerptHash": "3d73274233d4ad58",
+   "excerptChars": 1793
+  },
+  {
+   "id": "uk-nisi-1989-2405-article-152-2026-03-02",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (Northern Ireland) Order 1989, art. 152 — Power to disclaim onerous property",
+   "citation": "The Insolvency (Northern Ireland) Order 1989, art. 152",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/nisi/1989/2405/article/152/2026-03-02",
+   "excerptHash": "4fc48bf8a1035601",
+   "excerptChars": 1765
+  },
+  {
+   "id": "uk-nisi-1989-2405-article-153-2026-03-02",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (Northern Ireland) Order 1989, art. 153 — Disclaimer of leaseholds",
+   "citation": "The Insolvency (Northern Ireland) Order 1989, art. 153",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/nisi/1989/2405/article/153/2026-03-02",
+   "excerptHash": "34abce1d3933f595",
+   "excerptChars": 1094
+  },
+  {
+   "id": "uk-ukpga-2010-8-section-259NEC-2026-03-18",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Taxation (International and Other Provisions) Act 2010, s. 259NEC — Release of debts",
+   "citation": "Taxation (International and Other Provisions) Act 2010, s. 259NEC",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2010/8/section/259NEC/2026-03-18",
+   "excerptHash": "a7fb22fe0741cdcc",
+   "excerptChars": 1800
+  },
+  {
+   "id": "uk-ukpga-2024-22-schedule-10-paragraph-2-2025-03-03",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Leasehold and Freehold Reform Act 2024, para. 2 — Meaning of “qualifying lease” and exclusion of certain rent from the right to vary",
+   "citation": "Leasehold and Freehold Reform Act 2024, para. 2",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2024/22/schedule/10/paragraph/2/2025-03-03",
+   "excerptHash": "d5ad8866262a9392",
+   "excerptChars": 1800
+  },
+  {
+   "id": "uk-ukpga-2024-22-schedule-4-paragraph-37-2025-03-03",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Leasehold and Freehold Reform Act 2024, para. 37 — Lease subject to a rent review with fixed changes",
+   "citation": "Leasehold and Freehold Reform Act 2024, para. 37",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2024/22/schedule/4/paragraph/37/2025-03-03",
+   "excerptHash": "2c8a1427e5409fd0",
+   "excerptChars": 1800
+  },
+  {
+   "id": "uk-ukpga-1986-45-section-179-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Insolvency Act 1986, s. 179 — Disclaimer of leaseholds.",
+   "citation": "Insolvency Act 1986, s. 179",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/1986/45/section/179/2026-07-16",
+   "excerptHash": "a2277503ab2c94cf",
+   "excerptChars": 860
+  },
+  {
+   "id": "uk-uksi-1994-1443-schedule-2-paragraph-47-11-2026-03-09",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.11 — Preliminary hearing",
+   "citation": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.11",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.11/2026-03-09",
+   "excerptHash": "5eb35fbe9da36d89",
+   "excerptChars": 1800
+  },
+  {
+   "id": "uk-ukpga-2006-46-section-700-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Companies Act 2006, s. 700 — Release of company's rights under contract for off-market purchase",
+   "citation": "Companies Act 2006, s. 700",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2006/46/section/700/2026-07-16",
+   "excerptHash": "7d5b96b271e643bf",
+   "excerptChars": 961
+  },
+  {
+   "id": "uk-uksi-2016-1024-rule-10-123-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (England and Wales) Rules 2016, r. 10.123 — Power of court to order sale",
+   "citation": "The Insolvency (England and Wales) Rules 2016, r. 10.123",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/2016/1024/rule/10.123/2026-07-16",
+   "excerptHash": "92e058fcef3e4955",
+   "excerptChars": 1435
+  },
+  {
+   "id": "uk-uksi-2016-1024-rule-15-32-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (England and Wales) Rules 2016, r. 15.32 — Calculation of voting rights: special cases",
+   "citation": "The Insolvency (England and Wales) Rules 2016, r. 15.32",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/2016/1024/rule/15.32/2026-07-16",
+   "excerptHash": "01f49db0e117c465",
+   "excerptChars": 1554
+  },
+  {
+   "id": "uk-ukpga-2024-22-schedule-4-paragraph-36-2025-03-03",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Leasehold and Freehold Reform Act 2024, para. 36 — Lease not subject to a rent review",
+   "citation": "Leasehold and Freehold Reform Act 2024, para. 36",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2024/22/schedule/4/paragraph/36/2025-03-03",
+   "excerptHash": "f038ac310a8c586c",
+   "excerptChars": 749
+  },
+  {
+   "id": "uk-uksi-1998-3132-rule-3-17-2026-04-06",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Civil Procedure Rules 1998, r. 3.17 — Court to have regard to budgets and to take account of costs",
+   "citation": "The Civil Procedure Rules 1998, r. 3.17",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1998/3132/rule/3.17/2026-04-06",
+   "excerptHash": "3a995965eebac7af",
+   "excerptChars": 808
+  },
+  {
+   "id": "uk-ukpga-2006-46-section-176-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Companies Act 2006, s. 176 — Duty not to accept benefits from third parties",
+   "citation": "Companies Act 2006, s. 176",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2006/46/section/176/2026-07-16",
+   "excerptHash": "d96e05bce063afcd",
+   "excerptChars": 780
+  },
+  {
+   "id": "uk-ukpga-2010-8-section-259NED-2026-03-18",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Taxation (International and Other Provisions) Act 2010, s. 259NED — Release of connected companies debts",
+   "citation": "Taxation (International and Other Provisions) Act 2010, s. 259NED",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2010/8/section/259NED/2026-03-18",
+   "excerptHash": "0c61befe3f3c7b2c",
+   "excerptChars": 462
+  },
+  {
+   "id": "uk-uksi-2016-1024-rule-19-4-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Insolvency (England and Wales) Rules 2016, r. 19.4 — Notice of disclaimer of leasehold property (sections 179 and 317)",
+   "citation": "The Insolvency (England and Wales) Rules 2016, r. 19.4",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/2016/1024/rule/19.4/2026-07-16",
+   "excerptHash": "8b7b129dd81071b5",
+   "excerptChars": 282
+  },
+  {
+   "id": "uk-ukpga-2010-8-section-259NEE-2026-03-18",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Taxation (International and Other Provisions) Act 2010, s. 259NEE — Release of connected companies debts during creditor’s insolvency",
+   "citation": "Taxation (International and Other Provisions) Act 2010, s. 259NEE",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2010/8/section/259NEE/2026-03-18",
+   "excerptHash": "3a3864ca6a6d2a3e",
+   "excerptChars": 593
+  },
+  {
+   "id": "uk-uksi-1994-1443-schedule-2-paragraph-47-8-2026-03-09",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.8 — Commercial Roll",
+   "citation": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.8",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.8/2026-03-09",
+   "excerptHash": "d8a2ea02751411f9",
+   "excerptChars": 602
+  },
+  {
+   "id": "uk-uksi-1994-1443-schedule-2-paragraph-47-2-2026-03-09",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.2 — Proceedings before commercial judge",
+   "citation": "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.2",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.2/2026-03-09",
+   "excerptHash": "6c908be3c46bdf3f",
+   "excerptChars": 324
+  },
+  {
+   "id": "uk-uksi-1998-3132-rule-24-2-2026-04-06",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Civil Procedure Rules 1998, r. 24.2 — Types of proceedings in which summary judgment is available",
+   "citation": "The Civil Procedure Rules 1998, r. 24.2",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1998/3132/rule/24.2/2026-04-06",
+   "excerptHash": "f40e41d252269dfe",
+   "excerptChars": 339
+  },
+  {
+   "id": "uk-uksi-1998-3132-rule-32-18-2026-04-06",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "regulation",
+   "title": "The Civil Procedure Rules 1998, r. 32.18 — Notice to admit facts",
+   "citation": "The Civil Procedure Rules 1998, r. 32.18",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/uksi/1998/3132/rule/32.18/2026-04-06",
+   "excerptHash": "9bf5963f3e742a6f",
+   "excerptChars": 563
+  },
+  {
+   "id": "uk-ukpga-2006-46-section-142-2026-07-16",
+   "provider": "legislation",
+   "jurisdiction": "uk",
+   "type": "statute",
+   "title": "Companies Act 2006, s. 142 — Protection of third parties in other cases where subsidiary acting as dealer in securities",
+   "citation": "Companies Act 2006, s. 142",
+   "court": null,
+   "url": "https://www.legislation.gov.uk/ukpga/2006/46/section/142/2026-07-16",
+   "excerptHash": "5c5745f73cab1245",
+   "excerptChars": 661
+  }
+ ]
+}

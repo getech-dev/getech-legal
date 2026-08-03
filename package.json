@@ -1,0 +1,22 @@
+{
+  "name": "getech-legal",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace @getech/web",
+    "build": "npm run build --workspace @getech/web",
+    "start": "npm run start --workspace @getech/web",
+    "worker": "npm run start --workspace @getech/worker",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspace @getech/web",
+    "check:research": "npm run check --workspace @getech/research"
+  },
+  "engines": { "node": ">=20.9.0" },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.25",
+      "sharp": "0.35.3"
+    }
+  }
+}

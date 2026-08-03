@@ -1,0 +1,33 @@
+{
+  "name": "@getech/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@getech/research": "*",
+    "docx": "^9.7.1",
+    "framer-motion": "^12.41.0",
+    "lucide-react": "^0.468.0",
+    "next": "16.3.0-canary.107",
+    "postcss": "8.5.25",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "sharp": "0.35.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^20.17.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "16.3.0-canary.107",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.7.0"
+  }
+}

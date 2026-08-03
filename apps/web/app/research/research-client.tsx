@@ -1,0 +1,1384 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  AudioLines,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Check,
+  Download,
+  Info,
+  Mic,
+  Plus,
+  RotateCw,
+  ShieldAlert,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react'
+import type {
+  Jurisdiction,
+  LegalSource,
+  ProviderStatus,
+  ResearchProblem,
+  ResearchRun,
+} from '@getech/research/types'
+import { memoToDocument, prepareMemo } from '@getech/research/citation'
+import { requiredAttributions } from '@getech/research/licensing'
+import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
+import type { RunRecord } from './runs-store'
+import type { AlignmentPlan, AlignmentResponse } from '@getech/research/alignment/types'
+import { SYSTEMS_BY_JURISDICTION, type LegalSystem } from '@getech/research/legal-system'
+import {
+  getClock,
+  getRuns,
+  getServerClock,
+  getServerRuns,
+  setRuns,
+  subscribeClock,
+  subscribeRuns,
+} from './runs-store'
+import { getScope, getServerScope, setScope, subscribeScope } from './scope-store'
+import { ScopePicker } from './scope-picker'
+
+const SYSTEM_LABEL: Record<LegalSystem, string> = {
+  'us-fed': 'US federal law',
+  'us-state': 'US state law',
+  'uk-wide': 'UK-wide / cross-system',
+  'uk-ew': 'England and Wales',
+  'uk-sc': 'Scotland',
+  'uk-ni': 'Northern Ireland',
+  'ca-fed': 'Canadian federal law',
+  'ca-prov': 'Canadian provincial law',
+  eu: 'European Union law',
+  echr: 'European Convention system',
+  unresolved: 'Unresolved',
+}
+
+// One rail, one canvas, one drawer.
+//
+// The gate is gone: asking runs straight through to the brief. It stops the way
+// a chat stops — the send button becomes a square, or Esc. The sweep is a single
+// expandable line the whole time. The authorities never enter the reading
+// column; they live in a drawer that is closed until asked for.
+//
+// The answer has two renderings of the same research: Memo (a document you can
+// send) and Findings (a list you can audit). Memo lands first.
+
+type Stage = 'idle' | 'aligning' | 'surveying' | 'briefing' | 'done'
+type AnswerView = 'memo' | 'findings'
+
+type ResearchClientProps = {
+  /** Provided by the workspace shell so the single rail can get back out. */
+  onExit?: () => void
+  user?: { name: string; initials: string; role: string }
+}
+
+/**
+ * A precondition, shown as an explanation and a next step.
+ *
+ * Never a raw error string: the reader is a lawyer deciding whether to trust
+ * this tool, and "HTTP 503" tells them nothing about whether their research is
+ * safe. Severity is tuned to what it means — a run that found nothing is not a
+ * fault, it is an answer.
+ */
+function ProblemCard({
+  problem,
+  onRetry,
+}: {
+  problem: ResearchProblem
+  onRetry?: () => void
+}) {
+  const neutral = problem.code === 'no_evidence' || problem.code === 'thin_evidence'
+  return (
+    <div className={`rs-problem ${neutral ? 'is-neutral' : ''} rs-card`} role="status">
+      <div className="rs-problem-head">
+        {neutral ? (
+          <Info size={15} strokeWidth={1.9} />
+        ) : (
+          <ShieldAlert size={15} strokeWidth={1.9} />
+        )}
+        <strong>{problem.title}</strong>
+      </div>
+      <p>{problem.detail}</p>
+      {problem.remedy && <p className="rs-problem-remedy">{problem.remedy}</p>}
+      {problem.retryable && onRetry && (
+        <button className="rs-problem-retry" onClick={onRetry}>
+          <RotateCw size={13} strokeWidth={1.9} />
+          Ask again
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** A failure on our side, phrased the same way as a server precondition. */
+function problemFromClient(e: unknown): ResearchProblem {
+  const message = e instanceof Error ? e.message : ''
+  return {
+    code: 'unknown',
+    title: 'The run could not be completed',
+    detail: message || 'The request did not reach the research service.',
+    remedy: 'Check your connection and ask again.',
+    retryable: true,
+  }
+}
+
+const SUGGESTIONS = [
+  'When can a trustee in bankruptcy disclaim a commercial lease?',
+  'What makes a waiver of Miranda rights valid?',
+  'What must a franchisor disclose before selling a franchise?',
+]
+
+// Module-level so the component stays pure under the react-hooks/purity lint.
+function newRecordMeta(): { id: string; at: number } {
+  const at = Date.now()
+  return { id: `r${at.toString(36)}`, at }
+}
+
+function greetingFor(hours: number): string {
+  if (hours < 12) return 'Morning'
+  if (hours < 18) return 'Afternoon'
+  return 'Evening'
+}
+
+/** Today / Yesterday / Earlier — the grouping that keeps a list legible past ten. */
+function groupRuns(runs: RunRecord[], now: number): [string, RunRecord[]][] {
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0)
+  const startOfYesterday = startOfToday - 86_400_000
+  const buckets: Record<string, RunRecord[]> = { Today: [], Yesterday: [], Earlier: [] }
+  for (const r of runs) {
+    const key = r.at >= startOfToday ? 'Today' : r.at >= startOfYesterday ? 'Yesterday' : 'Earlier'
+    buckets[key].push(r)
+  }
+  return (['Today', 'Yesterday', 'Earlier'] as const)
+    .map((label) => [label, buckets[label]] as [string, RunRecord[]])
+    .filter(([, items]) => items.length > 0)
+}
+
+const TYPE_LABEL: Record<LegalSource['type'], string> = {
+  case: 'case law',
+  statute: 'statutes',
+  regulation: 'regulations',
+}
+
+// Typed against Jurisdiction on purpose: adding a jurisdiction should fail the
+// build here rather than silently file it under the wrong heading.
+const JURISDICTION_LABEL: Record<Jurisdiction, string> = {
+  us: 'US',
+  ca: 'Canadian',
+  uk: 'UK',
+  eu: 'European',
+}
+
+/** The desk, grouped the way a reader scans it: jurisdiction, then kind. */
+function groupSources(sources: LegalSource[]): [string, LegalSource[]][] {
+  const groups = new Map<string, LegalSource[]>()
+  for (const s of sources) {
+    const key = `${JURISDICTION_LABEL[s.jurisdiction] ?? s.jurisdiction.toUpperCase()} ${TYPE_LABEL[s.type]}`
+    const bucket = groups.get(key)
+    if (bucket) bucket.push(s)
+    else groups.set(key, [s])
+  }
+  return [...groups.entries()]
+}
+
+/**
+ * Rich + plain clipboard write. Both flavours are set explicitly so the plain
+ * one keeps its [n] markers instead of flattening a superscript into the word
+ * before it.
+ *
+ * The async Clipboard API is tried first — it is the supported path and does
+ * not depend on a selection. execCommand is the fallback for browsers that
+ * refuse ClipboardItem; both need a real user gesture, which a click on the
+ * button supplies.
+ */
+async function copyRich(html: string, text: string): Promise<boolean> {
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ])
+      return true
+    } catch {
+      // Fall through to the legacy path.
+    }
+  }
+
+  const onCopy = (e: ClipboardEvent) => {
+    e.clipboardData?.setData('text/html', html)
+    e.clipboardData?.setData('text/plain', text)
+    e.preventDefault()
+  }
+  const holder = document.createElement('div')
+  holder.setAttribute('contenteditable', 'true')
+  holder.style.cssText = 'position:fixed;left:-9999px;top:0'
+  holder.innerHTML = html
+  document.body.appendChild(holder)
+  const selection = getSelection()
+  const range = document.createRange()
+  range.selectNodeContents(holder)
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+  document.addEventListener('copy', onCopy)
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  document.removeEventListener('copy', onCopy)
+  selection?.removeAllRanges()
+  holder.remove()
+  return ok
+}
+
+export function ResearchClient({ onExit, user }: ResearchClientProps) {
+  const runs = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns)
+  const now = useSyncExternalStore(subscribeClock, getClock, getServerClock)
+  const scope = useSyncExternalStore(subscribeScope, getScope, getServerScope)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [question, setQuestion] = useState('')
+  const [stage, setStage] = useState<Stage>('idle')
+  const [problem, setProblem] = useState<ResearchProblem | null>(null)
+  const [providers, setProviders] = useState<ProviderStatus[]>([])
+  const [focused, setFocused] = useState(false)
+  const [sweepOpen, setSweepOpen] = useState(false)
+  const [deskOpen, setDeskOpen] = useState(false)
+  const [activeSource, setActiveSource] = useState<string | null>(null)
+  const [view, setView] = useState<AnswerView>('memo')
+  const [droppedOpen, setDroppedOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [alignment, setAlignment] = useState<AlignmentPlan | null>(null)
+  const [pendingQuestion, setPendingQuestion] = useState('')
+  const [access, setAccess] = useState<'checking' | 'granted' | 'required'>('checking')
+  const [accessCode, setAccessCode] = useState('')
+  const [accessError, setAccessError] = useState('')
+  const askRef = useRef<HTMLTextAreaElement>(null)
+  const flowRef = useRef<HTMLDivElement>(null)
+  const deskRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    fetch('/api/research/providers')
+      .then((r) => r.json())
+      .then((d: { providers?: ProviderStatus[] }) => setProviders(d.providers ?? []))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/research/access', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data: { authenticated?: boolean }) =>
+        setAccess(data.authenticated ? 'granted' : 'required'),
+      )
+      .catch(() => {
+        setAccessError('Preview access could not be checked. Reload and try again.')
+        setAccess('required')
+      })
+  }, [])
+
+  const active = runs.find((r) => r.id === activeId) ?? null
+  const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
+
+  const persist = (next: RunRecord[]) => setRuns(next)
+
+  const scrollFlow = () => {
+    requestAnimationFrame(() => {
+      flowRef.current?.scrollTo({ top: flowRef.current.scrollHeight, behavior: 'smooth' })
+    })
+  }
+
+  /** Stop where stopping already lives. Aborts the request we are waiting on. */
+  const stopRun = useCallback(() => {
+    abortRef.current?.abort()
+    abortRef.current = null
+  }, [])
+
+  // Esc stops, exactly as the square does.
+  useEffect(() => {
+    if (!busy) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') stopRun()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, stopRun])
+
+  /**
+   * A precondition is not an exception. When the server halts a run it still
+   * returns the run — sweeps, sources and all — with a `problem` attached, so
+   * a failed brief never throws away the free evidence that was gathered.
+   */
+  async function post(
+    body: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<{ run?: ResearchRun; problem?: ResearchProblem }> {
+    const res = await fetch('/api/research/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+    const data = (await res.json()) as ResearchRun & { problem?: ResearchProblem }
+    if (data.problem) {
+      // Sweeps present means a real run happened and was halted, not rejected.
+      return Array.isArray(data.sweeps) && data.sweeps.length > 0
+        ? { run: data, problem: data.problem }
+        : { problem: data.problem }
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return { run: data }
+  }
+
+  function newResearch() {
+    stopRun()
+    setActiveId(null)
+    setStage('idle')
+    setProblem(null)
+    setQuestion('')
+    setAlignment(null)
+    setPendingQuestion('')
+    setDeskOpen(false)
+    setSweepOpen(false)
+    askRef.current?.focus()
+  }
+
+  function clearResearchHistory() {
+    if (
+      !window.confirm(
+        'Clear all research saved in this browser? Download anything you need first. This cannot be undone.',
+      )
+    ) {
+      return
+    }
+    setRuns([])
+    newResearch()
+  }
+
+  /**
+   * One continuous motion: survey (free) rolls straight into the brief.
+   * No gate, no click. The square is the only interruption.
+   */
+  async function alignQuestion(q?: string) {
+    const instruction = (q ?? question).trim()
+    if (instruction.length < 12) return
+    setStage('aligning')
+    setProblem(null)
+    const controller = new AbortController()
+    abortRef.current = controller
+    try {
+      const response = await fetch('/api/research/align', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction, jurisdictions: scope }),
+        signal: controller.signal,
+      })
+      if (response.status === 404) {
+        await ask(instruction)
+        return
+      }
+      const data = (await response.json()) as AlignmentResponse & { error?: string }
+      if (!response.ok || !data.plan) throw new Error(data.error || `HTTP ${response.status}`)
+      setPendingQuestion(instruction)
+      setAlignment(data.plan)
+      setStage('idle')
+    } catch (error) {
+      if (!controller.signal.aborted) setProblem(problemFromClient(error))
+      setStage('idle')
+    } finally {
+      abortRef.current = null
+    }
+  }
+
+  async function ask(q?: string, confirmed?: AlignmentPlan) {
+    const theQuestion = (q ?? question).trim()
+    if (theQuestion.length < 12) return
+
+    const controller = new AbortController()
+    abortRef.current = controller
+
+    setProblem(null)
+    setQuestion('')
+    setDeskOpen(false)
+    setSweepOpen(false)
+    setView('memo')
+    const record: RunRecord = {
+      ...newRecordMeta(),
+      question: theQuestion,
+      alignment: confirmed ?? undefined,
+    }
+    const base = [record, ...runs]
+    persist(base)
+    setActiveId(record.id)
+    setStage('surveying')
+    scrollFlow()
+
+    let survey: ResearchRun | undefined
+    try {
+      const result = await post(
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed },
+        controller.signal,
+      )
+      survey = result.run
+      if (result.problem) setProblem(result.problem)
+    } catch (e) {
+      if (controller.signal.aborted) {
+        setStage('idle')
+        setActiveId(null)
+        persist(runs)
+      } else {
+        setProblem(problemFromClient(e))
+        setStage('idle')
+      }
+      return
+    }
+
+    if (!survey) {
+      setStage('idle')
+      return
+    }
+
+    persist([{ ...record, survey }, ...runs])
+
+    if (survey.sources.length === 0) {
+      setStage('done')
+      scrollFlow()
+      return
+    }
+
+    setStage('briefing')
+    scrollFlow()
+    try {
+      // Hand back the survey's receipt so the brief is written from the evidence
+      // already gathered rather than sweeping all seven repositories again. If
+      // the server no longer holds it, it simply re-gathers — same answer, and
+      // only the cost differs.
+      const result = await post(
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed },
+        controller.signal,
+      )
+      // Even a halted brief carries the survey back — keep the richer record.
+      const brief = result.run
+      if (result.problem) setProblem(result.problem)
+      persist([{ ...record, survey, brief: brief && !result.problem ? brief : undefined }, ...runs])
+      setStage('done')
+    } catch (e) {
+      if (!controller.signal.aborted) setProblem(problemFromClient(e))
+      setStage('done')
+    }
+    abortRef.current = null
+    scrollFlow()
+  }
+
+  function openRecord(id: string) {
+    stopRun()
+    setActiveId(id)
+    setStage('done')
+    setProblem(null)
+    setDeskOpen(false)
+    setSweepOpen(false)
+    setView('memo')
+    scrollFlow()
+  }
+
+  const ready = question.trim().length >= 12 && !busy
+  // The number a question can actually reach. `connected` counted repositories
+  // that are reachable but withheld — Canada's three on coverage, Find Case Law
+  // on licence — which advertised coverage the engine does not have.
+  const searchable = providers.filter((p) => p.availability === 'searchable').length
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey && ready) {
+      e.preventDefault()
+      alignQuestion()
+    }
+  }
+
+  const shown = active?.brief ?? active?.survey ?? null
+  // Substantive first, so the numbering a reader sees starts with the
+  // authorities that actually carry text.
+  const { substantive, thin } = splitByUsableText(shown?.sources ?? [])
+  const sources = [...substantive, ...thin]
+  const indexById = new Map(sources.map((s, i) => [s.id, i + 1]))
+  const firstName = (user?.name ?? '').split(' ')[0]
+  const groups = now === null ? [] : groupRuns(runs, now)
+  const brief = active?.brief ?? null
+
+  // Left unmemoised on purpose: the React Compiler cannot preserve a manual
+  // useMemo whose dependency it believes may be mutated, and it memoises this
+  // for us anyway.
+  const prepared = brief?.memo ? prepareMemo(brief.memo, brief.sources) : null
+  const hasMemo = (prepared?.paragraphs.length ?? 0) > 0
+  const hasFindings = (brief?.findings.length ?? 0) > 0
+  // A view that does not exist is never offered.
+  const shownView: AnswerView = hasMemo && view === 'memo' ? 'memo' : hasFindings ? 'findings' : 'memo'
+
+  /** Reveal an authority in the drawer, opening it if it is closed. */
+  const revealSource = useCallback((id: string) => {
+    setDeskOpen(true)
+    setActiveSource(id)
+    requestAnimationFrame(() => {
+      const node = deskRef.current?.querySelector<HTMLElement>(`[data-source="${id}"]`)
+      node?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }, [])
+
+  /**
+   * Licence notices this run has to carry, from the sources it actually used.
+   * Derived per run rather than from the provider list, so a memo never claims
+   * to contain material it did not draw on.
+   */
+  function memoAttributions(run: ResearchRun): string[] {
+    return requiredAttributions(run.sources).map((a) => a.text)
+  }
+
+  /** One description of the run, shared by the clipboard and the download. */
+  function memoMeta(run: ResearchRun): string {
+    return `Prepared ${new Date(run.startedAt).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })} — ${run.jurisdictions.map((j) => j.toUpperCase()).join(' & ')} sources, ${
+      run.sources.length
+    } authorities surveyed`
+  }
+
+  async function copyMemo() {
+    if (!prepared || !brief) return
+    const { html, text } = memoToDocument(prepared, {
+      title: prepared.title || brief.question,
+      meta: memoMeta(brief),
+      attributions: memoAttributions(brief),
+    })
+    const ok = await copyRich(html, text)
+    setCopied(ok)
+    if (ok) window.setTimeout(() => setCopied(false), 2200)
+  }
+
+  async function downloadMemo() {
+    if (!prepared || !brief || saving) return
+    setSaving(true)
+    try {
+      // Loaded on demand — the Word writer is far too heavy for the page bundle.
+      const [{ buildMemoDocx, memoFilename }] = await Promise.all([import('@getech/research/docx')])
+      const title = prepared.title || brief.question
+      const blob = await buildMemoDocx(prepared, {
+        title,
+        meta: memoMeta(brief),
+        attributions: memoAttributions(brief),
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = memoFilename(title, brief.startedAt)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setProblem(problemFromClient(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function unlockPreview(e: React.FormEvent) {
+    e.preventDefault()
+    setAccessError('')
+    const response = await fetch('/api/research/access', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: accessCode }),
+    })
+    const data = (await response.json()) as { authenticated?: boolean; error?: string }
+    if (response.ok && data.authenticated) {
+      setAccess('granted')
+      setAccessCode('')
+    } else {
+      setAccessError(data.error || 'That access code could not be verified.')
+    }
+  }
+
+  function updateAlignmentIssue(id: string, value: string) {
+    setAlignment((current) =>
+      current
+        ? {
+            ...current,
+            proposedIssues: current.proposedIssues.map((issue) =>
+              issue.id === id ? { ...issue, question: value } : issue,
+            ),
+          }
+        : current,
+    )
+  }
+
+  function toggleGoverningSystem(system: LegalSystem) {
+    setAlignment((current) => {
+      if (!current) return current
+      const on = current.governingSystems.includes(system)
+      const governingSystems = on
+        ? current.governingSystems.filter((item) => item !== system)
+        : [...current.governingSystems, system]
+      return governingSystems.length > 0 ? { ...current, governingSystems } : current
+    })
+  }
+
+  const workingTokens = Math.ceil(
+    JSON.stringify({
+      question: active?.question || pendingQuestion || question,
+      alignment,
+      run: active?.brief ?? active?.survey,
+    }).length / 4,
+  )
+  if (access !== 'granted') {
+    return (
+      <div className="rs-access-shell">
+        <form className="rs-access-card" onSubmit={unlockPreview}>
+          <span className="rs-access-kicker">Private research preview</span>
+          <h1 aria-live="polite">
+            {access === 'checking' ? 'Checking your invitation…' : 'Enter your access code'}
+          </h1>
+          <p>
+            This MVP is shared with invited reviewers. No developer token or OpenAI key is
+            required here.
+          </p>
+          <p className="rs-pilot-privacy">
+            Pilot safety: do not enter privileged, confidential, or personal client data.
+            Your question and retrieved legal excerpts are sent to OpenAI, and search terms
+            are sent to the selected public repositories.
+          </p>
+          {access === 'required' && (
+            <>
+              <label htmlFor="research-access-code">Access code</label>
+              <input
+                id="research-access-code"
+                type="password"
+                autoComplete="one-time-code"
+                value={accessCode}
+                onChange={(e) => setAccessCode(e.target.value)}
+                autoFocus
+              />
+              {accessError && (
+                <p className="rs-access-error" role="alert">
+                  {accessError}
+                </p>
+              )}
+              <button type="submit" disabled={!accessCode.trim()}>
+                Continue to research
+              </button>
+            </>
+          )}
+        </form>
+      </div>
+    )
+  }
+
+  // One composer, two homes: centred under the greeting when the canvas is
+  // empty, docked at the bottom once a run is on screen. The send button is
+  // also the stop button — same slot, no extra control.
+  const composer = (
+    <div className={`rs-composer ${busy ? 'is-busy' : ''}`}>
+      <textarea
+        ref={askRef}
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+        onKeyDown={onKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Ask a question of the law"
+        maxLength={500}
+        rows={2}
+        aria-label="Research question"
+        disabled={busy}
+      />
+      <div className="rs-composer-row">
+        <button
+          className="rs-tool"
+          type="button"
+          aria-label="Add media"
+          disabled
+          title="Add media — not wired up yet"
+        >
+          <Plus size={17} strokeWidth={1.8} />
+        </button>
+        <ScopePicker
+          scope={scope}
+          providers={providers}
+          onChange={setScope}
+          disabled={busy}
+        />
+        <span className="rs-composer-hint">
+          {busy ? 'Esc to stop' : 'Enter to ask'}
+        </span>
+        <button
+          className="rs-tool rs-tool-right"
+          type="button"
+          aria-label="Record a voice note"
+          disabled
+          title="Voice note — not wired up yet"
+        >
+          <Mic size={16} strokeWidth={1.8} />
+        </button>
+        <button
+          className="rs-tool"
+          type="button"
+          aria-label="Voice mode"
+          disabled
+          title="Voice mode — not wired up yet"
+        >
+          <AudioLines size={16} strokeWidth={1.8} />
+        </button>
+        {busy ? (
+          <button className="rs-send is-stop" onClick={stopRun} aria-label="Stop">
+            <Square size={11} strokeWidth={0} fill="currentColor" />
+          </button>
+        ) : (
+          <button
+            className="rs-send"
+            disabled={!ready}
+            onClick={() => alignQuestion()}
+            aria-label="Ask the authorities"
+          >
+            <ArrowUp size={16} strokeWidth={2.2} />
+          </button>
+        )}
+      </div>
+      <p className="rs-composer-privacy">
+        Invited pilot · Do not enter privileged, confidential, or personal client data.
+      </p>
+    </div>
+  )
+
+  // ------------------------------------------------------------- sweep line
+  const surveyRun = active?.brief ?? active?.survey ?? null
+  const sweeps = (surveyRun?.sweeps ?? []).filter((s) => s.status !== 'skipped')
+  const sweepLine =
+    stage === 'surveying' ? (
+      <div className="rs-sweepline is-live">
+        <ChevronRight size={12} className="rs-caret" aria-hidden="true" />
+        <span className="rs-dot running" />
+        <span className="rs-sweepline-text">Reading the repositories…</span>
+        <span className="rs-sweepline-meta">FREE</span>
+      </div>
+    ) : surveyRun && sweeps.length > 0 ? (
+      <>
+        <button
+          className={`rs-sweepline ${sweepOpen ? 'is-open' : ''}`}
+          onClick={() => setSweepOpen((v) => !v)}
+          aria-expanded={sweepOpen}
+        >
+          <ChevronRight size={12} className="rs-caret" aria-hidden="true" />
+          <span className={`rs-dot ${substantive.length > 0 ? 'ok' : 'empty'}`} />
+          {/* The headline number is the one with usable text. A retrieved
+              record with no text is not an authority you can rely on, and
+              counting it would overstate the research. */}
+          <span className="rs-sweepline-text">
+            {sweeps.length} repositories swept · {substantive.length}{' '}
+            {substantive.length === 1 ? 'authority' : 'authorities'}
+            {brief ? ` · ${brief.verification.kept} findings verified` : ''}
+          </span>
+          <span className="rs-sweepline-meta">
+            {(surveyRun.ms / 1000).toFixed(1)}s · FREE
+          </span>
+        </button>
+        {sweepOpen && (
+          <div className="rs-sweepdrop">
+            {sweeps.map((s) => {
+              const usable = usableByProvider(surveyRun.sources).get(s.provider) ?? 0
+              return (
+                <div key={s.provider} className="rs-sweep">
+                  <span className={`rs-dot ${s.status}`} />
+                  <span>{s.label}</span>
+                  <span className="rs-sweep-meta">
+                    {s.status === 'ok' &&
+                      (usable === s.found
+                        ? `${s.found} found · ${(s.ms / 1000).toFixed(1)}s`
+                        : `${s.found} found, ${usable} with text · ${(s.ms / 1000).toFixed(1)}s`)}
+                    {/* Only a repository that answered can say "nothing relevant". */}
+                    {s.status === 'empty' && 'answered — nothing relevant'}
+                    {s.status === 'partial' &&
+                      `incomplete — ${s.failed} of ${s.issued} searches failed`}
+                    {s.status === 'not_connected' && 'awaiting key'}
+                    {/* Withheld, not searched. Never let this read as "nothing found". */}
+                    {s.status === 'not_licensed' && 'not searched — licence pending'}
+                    {s.status === 'error' && `did not answer — ${s.detail || 'error'}`}
+                  </span>
+                </div>
+              )
+            })}
+            {thin.length > 0 && (
+              <p className="rs-sweep-note">
+                {thin.length} of {sources.length} retrieved records carry no usable text — listed
+                on the desk, but not counted as authorities.
+              </p>
+            )}
+          </div>
+        )}
+      </>
+    ) : null
+
+  return (
+    <div className="rs-shell">
+      {/* ---------------------------------------------------- the single rail */}
+      <aside className="rs-rail">
+        {onExit && (
+          <button className="rs-back" onClick={onExit}>
+            <ChevronLeft size={15} strokeWidth={1.9} />
+            Workspace
+          </button>
+        )}
+
+        <div className="rs-ctx">
+          <b>Research</b>
+          <span>Request context ≈ {workingTokens.toLocaleString()} tokens</span>
+        </div>
+
+        <button className="rs-new" onClick={newResearch}>
+          <Plus size={16} strokeWidth={1.9} />
+          New research
+        </button>
+
+        <div className="rs-list">
+          {runs.length === 0 && <p className="rs-list-empty">Your researches will live here.</p>}
+          {groups.map(([label, items]) => (
+            <div key={label}>
+              <p className="rs-list-label">{label}</p>
+              {items.map((r) => (
+                <button
+                  key={r.id}
+                  className={`rs-thread ${r.id === activeId ? 'sel' : ''}`}
+                  aria-current={r.id === activeId ? 'true' : undefined}
+                  onClick={() => openRecord(r.id)}
+                  title={r.question}
+                >
+                  {r.question}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {runs.length > 0 && (
+          <div className="rs-local-history">
+            <span>Saved only in this browser</span>
+            <button type="button" onClick={clearResearchHistory}>
+              <Trash2 size={13} aria-hidden="true" />
+              Clear history
+            </button>
+          </div>
+        )}
+
+        {providers.length > 0 && (
+          <button
+            className="rs-repos"
+            title={providers.map((p) => `${p.label}: ${p.detail}`).join('\n')}
+          >
+            <span className="rs-repo-dots">
+              {providers.map((p) => (
+                <i key={p.provider} className={`av-${p.availability}`} />
+              ))}
+            </span>
+            {searchable} of {providers.length} repositories searchable
+          </button>
+        )}
+
+        {user && (
+          <div className="rs-me">
+            <span className="rs-avatar">{user.initials}</span>
+            <span>
+              <strong>{user.name}</strong>
+              <small>{user.role}</small>
+            </span>
+          </div>
+        )}
+      </aside>
+
+      {/* -------------------------------------------------------- the canvas */}
+      <section className="rs-canvas">
+        {!active ? (
+          <div className="rs-centre">
+            <div className="rs-greet">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 3v18M4.5 7l15 10M19.5 7l-15 10" />
+              </svg>
+              <h1>
+                {now === null ? ' ' : firstName
+                  ? `${greetingFor(new Date(now).getHours())}, ${firstName}`
+                  : greetingFor(new Date(now).getHours())}
+              </h1>
+            </div>
+
+            {composer}
+
+            {alignment && (
+              <section className="rs-alignment" aria-label="Confirm research understanding">
+                <div className="rs-alignment-head">
+                  <span>Before research begins</span>
+                  <h2>Are we investigating the same matter?</h2>
+                </div>
+                <label>
+                  My understanding
+                  <textarea
+                    value={alignment.understanding}
+                    onChange={(e) =>
+                      setAlignment((current) =>
+                        current ? { ...current, understanding: e.target.value } : current,
+                      )
+                    }
+                    rows={3}
+                  />
+                </label>
+                <fieldset className="rs-alignment-scope">
+                  <legend>Governing law</legend>
+                  <p className="rs-alignment-note">
+                    Refines the location selected above. Confirm the legal system before research begins.
+                  </p>
+                  {[...new Set(alignment.jurisdictions.flatMap((j) => SYSTEMS_BY_JURISDICTION[j]))]
+                    .filter((system) => system !== 'unresolved')
+                    .map((system) => (
+                      <label key={system}>
+                        <input
+                          type="checkbox"
+                          checked={alignment.governingSystems.includes(system)}
+                          onChange={() => toggleGoverningSystem(system)}
+                        />
+                        {SYSTEM_LABEL[system]}
+                      </label>
+                    ))}
+                </fieldset>
+                <label>
+                  Forum or court
+                  <input
+                    value={alignment.forum ?? ''}
+                    placeholder="For example, D. Arizona or Court of Session"
+                    onChange={(e) =>
+                      setAlignment((current) =>
+                        current ? { ...current, forum: e.target.value || undefined } : current,
+                      )
+                    }
+                  />
+                </label>
+                <div className="rs-alignment-issues">
+                  <b>Issues I will research</b>
+                  {alignment.proposedIssues.map((issue, index) => (
+                    <label key={issue.id}>
+                      <span>{String(index + 1).padStart(2, '0')}</span>
+                      <input
+                        value={issue.question}
+                        onChange={(e) => updateAlignmentIssue(issue.id, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+                {alignment.assumptions.length > 0 && (
+                  <p className="rs-alignment-note">
+                    Assumptions to verify: {alignment.assumptions.map((item) => item.text).join(' · ')}
+                  </p>
+                )}
+                <div className="rs-alignment-actions">
+                  <button
+                    type="button"
+                    className="rs-copybtn"
+                    onClick={() => {
+                      setAlignment(null)
+                      setQuestion(pendingQuestion)
+                      askRef.current?.focus()
+                    }}
+                  >
+                    Revise question
+                  </button>
+                  <button
+                    type="button"
+                    className="rs-send rs-confirm"
+                    onClick={() => ask(pendingQuestion, alignment)}
+                  >
+                    Confirm and research
+                  </button>
+                </div>
+              </section>
+            )}
+
+            <div className={`rs-sugs ${focused || question ? 'is-hidden' : ''}`} aria-hidden={focused || !!question}>
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  className="rs-sug"
+                  // Loads the box so it can be edited or added to — never fires the run.
+                  onClick={() => {
+                    setQuestion(s)
+                    askRef.current?.focus()
+                  }}
+                  tabIndex={focused ? -1 : 0}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+
+            {/* No retry here: the canvas is empty, so asking again just means
+                typing again — a button would be a second way to do nothing. */}
+            {problem && <ProblemCard problem={problem} />}
+          </div>
+        ) : (
+          <>
+            {!deskOpen && sources.length > 0 && (
+              <button className="rs-deskchip" onClick={() => setDeskOpen(true)}>
+                <BookOpen size={13} strokeWidth={1.8} />
+                The desk <b>{substantive.length}</b>
+              </button>
+            )}
+
+            <div className="rs-flow" ref={flowRef}>
+              <div className="rs-measure">
+                <div className="rs-bubble">{active.question}</div>
+
+                <div className="rs-live" aria-live="polite">
+                  {stage === 'surveying' && 'Reading the repositories'}
+                  {stage === 'briefing' && 'Drafting'}
+                </div>
+
+                {sweepLine}
+
+                {stage === 'briefing' && (
+                  <div className="rs-draft">
+                    <p className="rs-draft-label">Drafting</p>
+                    <div className="rs-draft-bars" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </div>
+                    <p className="rs-draft-note">
+                      Nothing is written until every citation resolves against a source.
+                    </p>
+                  </div>
+                )}
+
+                {brief && (hasMemo || hasFindings) && (
+                  <div className="rs-answer">
+                    {brief.insufficient && brief.insufficientReason && (
+                      <div className="rs-empty-brief rs-card" role="alert">
+                        <strong>Coverage limitation:</strong> {brief.insufficientReason}
+                      </div>
+                    )}
+                    <div className="rs-answer-head">
+                      <b>01</b>
+                      <h2>What the authorities say</h2>
+                      {hasMemo && hasFindings && (
+                        <div className="rs-viewsw" role="tablist" aria-label="Answer format">
+                          <button
+                            role="tab"
+                            aria-selected={shownView === 'memo'}
+                            className={shownView === 'memo' ? 'on' : ''}
+                            onClick={() => setView('memo')}
+                          >
+                            Memo
+                          </button>
+                          <button
+                            role="tab"
+                            aria-selected={shownView === 'findings'}
+                            className={shownView === 'findings' ? 'on' : ''}
+                            onClick={() => setView('findings')}
+                          >
+                            Findings
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* ------------------------------------------- the memo */}
+                    {shownView === 'memo' && prepared && (
+                      <div className="rs-memo">
+                        <h3>{prepared.title || brief.question}</h3>
+                        <p className="rs-memo-meta">
+                          {brief.jurisdictions.map((j) => j.toUpperCase()).join(' & ')} sources ·{' '}
+                          {brief.sources.length} authorities surveyed ·{' '}
+                          {brief.verification.kept} findings verified
+                        </p>
+
+                        <div className="rs-memo-body">
+                          {prepared.paragraphs.map((para, pi) => (
+                            <p key={pi}>
+                              {para.map((prop, si) => (
+                                <span key={si}>
+                                  {si > 0 ? ' ' : ''}
+                                  {prop.text}
+                                  {prop.n > 0 && (
+                                    <button
+                                      className="rs-fnm"
+                                      onClick={() => {
+                                        const node = document.getElementById(`rs-fn-${prop.n}`)
+                                        node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                                        node?.classList.add('hit')
+                                        window.setTimeout(() => node?.classList.remove('hit'), 1600)
+                                      }}
+                                      aria-label={`Footnote ${prop.n}`}
+                                    >
+                                      {prop.n}
+                                    </button>
+                                  )}
+                                </span>
+                              ))}
+                            </p>
+                          ))}
+                        </div>
+
+                        <div className="rs-memo-rule" />
+                        <ol className="rs-fnlist">
+                          {prepared.footnotes.map((note) => (
+                            <li key={note.n} id={`rs-fn-${note.n}`} data-n={note.n}>
+                              <span>
+                                {note.items.map((item, ii) => (
+                                  <span key={item.sourceId + ii}>
+                                    {ii > 0 && '; '}
+                                    <span
+                                      className="rs-cite-jump"
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={() => revealSource(item.sourceId)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault()
+                                          revealSource(item.sourceId)
+                                        }
+                                      }}
+                                    >
+                                      {item.segments.map((seg, gi) =>
+                                        seg.i ? <i key={gi}>{seg.t}</i> : <span key={gi}>{seg.t}</span>,
+                                      )}
+                                    </span>
+                                  </span>
+                                ))}
+                                .
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+
+                        <div className="rs-copyrow">
+                          <button
+                            className={`rs-copybtn ${copied ? 'done' : ''}`}
+                            onClick={copyMemo}
+                          >
+                            {copied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.8} />}
+                            {copied ? 'Copied — paste into Word' : 'Copy memo'}
+                          </button>
+                          <button className="rs-copybtn" onClick={downloadMemo} disabled={saving}>
+                            <Download size={14} strokeWidth={1.8} />
+                            {saving ? 'Preparing…' : 'Download .docx'}
+                          </button>
+                          <small>
+                            The download carries real Word footnotes; the clipboard cannot.
+                          </small>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* --------------------------------------- the findings */}
+                    {shownView === 'findings' && (
+                      <div className="rs-findings">
+                        <p className="rs-kept">
+                          {brief.verification.kept} kept
+                          {brief.verification.dropped.length > 0 &&
+                            ` · ${brief.verification.dropped.length} discarded`}{' '}
+                          · every line traceable to the desk
+                        </p>
+                        {brief.findings.map((f, i) => (
+                          <div key={f.text} className={`rs-finding ${f.adverse ? 'adverse' : ''}`}>
+                            <b>{String(i + 1).padStart(2, '0')}</b>
+                            <div>
+                              <p>{f.text}</p>
+                              <div className="rs-cites">
+                                {f.adverse && (
+                                  <span className="lw-chip rust">
+                                    <i />
+                                    Adverse
+                                  </span>
+                                )}
+                                {f.sourceIds.map((id) => {
+                                  const n = indexById.get(id)
+                                  if (!n) return null
+                                  return (
+                                    <button
+                                      key={id}
+                                      className={`rs-cite ${activeSource === id ? 'act' : ''}`}
+                                      onClick={() => revealSource(id)}
+                                      title="Show this authority"
+                                    >
+                                      {n}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {brief.verification.dropped.length > 0 && (
+                      <div className="rs-disc">
+                        <button
+                          className={`rs-discline ${droppedOpen ? 'is-open' : ''}`}
+                          onClick={() => setDroppedOpen((v) => !v)}
+                          aria-expanded={droppedOpen}
+                        >
+                          <ChevronRight size={12} className="rs-caret" aria-hidden="true" />
+                          <ShieldAlert size={13} strokeWidth={2} />I discarded{' '}
+                          {brief.verification.dropped.length} draft assertion
+                          {brief.verification.dropped.length === 1 ? '' : 's'} I could not source
+                        </button>
+                        {droppedOpen && (
+                          <ul className="rs-discbody">
+                            {brief.verification.dropped.map((d, i) => (
+                              <li key={`${i}-${d.text.slice(0, 24)}`}>{d.reason}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="rs-trust">
+                      Research support for lawyer review — not legal advice. Verify before reliance.
+                    </p>
+
+                    {/* Licence acknowledgements, on screen as well as in the
+                        exports. Conditional on what this run used — a notice
+                        for material we did not draw on would be its own lie. */}
+                    {requiredAttributions(brief.sources).map((a) => (
+                      <p key={a.provider} className="rs-attrib">
+                        {a.url ? (
+                          <a href={a.url} target="_blank" rel="noreferrer noopener">
+                            {a.text}
+                          </a>
+                        ) : (
+                          a.text
+                        )}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {brief && !hasMemo && !hasFindings && (
+                  <div className="rs-empty-brief rs-card">
+                    {brief.insufficientReason ||
+                      'The evidence does not support a responsible answer — so none is given.'}
+                  </div>
+                )}
+
+                {active.survey && !brief && stage === 'done' && active.survey.sources.length === 0 && (
+                  <div className="rs-empty-brief rs-card">
+                    {active.survey.insufficientReason ||
+                      'The connected repositories hold no authority I can responsibly put in front of you for this question.'}
+                  </div>
+                )}
+
+                {problem && (
+                  <ProblemCard
+                    problem={problem}
+                    onRetry={active ? () => ask(active.question) : undefined}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="rs-dock">
+              <div className="rs-measure">{composer}</div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* --------------------------------------------------------- the desk */}
+      {deskOpen && sources.length > 0 && (
+        <aside className="rs-desk">
+          <div className="rs-desk-head">
+            <h3>The desk</h3>
+            <span className="rs-desk-n">{substantive.length}</span>
+            <button className="rs-desk-x" onClick={() => setDeskOpen(false)} aria-label="Close the desk">
+              <X size={15} strokeWidth={1.9} />
+            </button>
+          </div>
+          <div className="rs-desk-body" ref={deskRef}>
+            {groupSources(substantive).map(([label, items]) => (
+              <div key={label}>
+                <p className="rs-desk-group">
+                  {label}
+                  <span>{items.length}</span>
+                </p>
+                {items.map((s) => (
+                  <a
+                    key={s.id}
+                    className={`rs-desk-src ${activeSource === s.id ? 'act' : ''}`}
+                    data-source={s.id}
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <b>{indexById.get(s.id)}</b>
+                    <span>
+                      <strong>{s.title}</strong>
+                      {/* Citation and date lead: they are what tells two
+                          opinions of the same case apart, and a long court
+                          name would push them past the truncation. */}
+                      <em>{[s.citation, s.date, s.court].filter(Boolean).join(' · ')}</em>
+                    </span>
+                    <ArrowUpRight size={13} strokeWidth={1.6} />
+                  </a>
+                ))}
+              </div>
+            ))}
+
+            {thin.length > 0 && (
+              <div className="rs-desk-thin">
+                <p className="rs-desk-group">
+                  Retrieved, no usable text
+                  <span>{thin.length}</span>
+                </p>
+                <p className="rs-desk-thin-note">
+                  These matched the search but came back without the text of the decision or
+                  section, so nothing was reasoned from them.
+                </p>
+                {thin.map((s) => (
+                  <a
+                    key={s.id}
+                    className={`rs-desk-src ${activeSource === s.id ? 'act' : ''}`}
+                    data-source={s.id}
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <b>{indexById.get(s.id)}</b>
+                    <span>
+                      <strong>{s.title}</strong>
+                      <em>{[s.citation, s.date, s.court].filter(Boolean).join(' · ')}</em>
+                      {/* Provider metadata — helps a reader decide whether to
+                          open this, and is never given to the model. */}
+                      {s.meta?.map((note) => (
+                        <span className="rs-desk-note" key={note.label}>
+                          <b>{note.label}</b>
+                          {note.value}
+                        </span>
+                      ))}
+                    </span>
+                    <ArrowUpRight size={13} strokeWidth={1.6} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,13 @@
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+npm-debug.log*
+.next-dev.*.log
+apps/web/AGENTS.md
+apps/web/CLAUDE.md
+.DS_Store

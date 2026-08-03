@@ -1,0 +1,1816 @@
+{
+    "schemaVersion":  "retrieval-baseline-v1",
+    "question":  "How long does a Chapter 11 debtor have to assume or reject a nonresidential real property lease, must it pay rent for post-petition occupancy in the meantime, and how are a landlord rejection damages claim limited?",
+    "jurisdictions":  [
+                          "us"
+                      ],
+    "sweeps":  [
+                   {
+                       "provider":  "courtlistener",
+                       "label":  "US case law â€” CourtListener",
+                       "jurisdiction":  "us",
+                       "status":  "ok",
+                       "found":  41,
+                       "ms":  3243,
+                       "issued":  6
+                   },
+                   {
+                       "provider":  "govinfo",
+                       "label":  "US Code \u0026 Public Laws â€” govinfo",
+                       "jurisdiction":  "us",
+                       "status":  "ok",
+                       "found":  33,
+                       "ms":  1947,
+                       "issued":  6
+                   },
+                   {
+                       "provider":  "ecfr",
+                       "label":  "US federal regulations â€” eCFR",
+                       "jurisdiction":  "us",
+                       "status":  "ok",
+                       "found":  16,
+                       "ms":  3382,
+                       "issued":  6
+                   },
+                   {
+                       "provider":  "justicelaws",
+                       "label":  "Canadian federal statutes â€” Justice Laws",
+                       "jurisdiction":  "ca",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "canlii",
+                       "label":  "Canadian case law â€” CanLII",
+                       "jurisdiction":  "ca",
+                       "status":  "not_licensed",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "a2aj",
+                       "label":  "Canadian judgments â€” A2AJ (open licence)",
+                       "jurisdiction":  "ca",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "legislation",
+                       "label":  "UK legislation â€” legislation.gov.uk",
+                       "jurisdiction":  "uk",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "findcaselaw",
+                       "label":  "UK judgments â€” Find Case Law",
+                       "jurisdiction":  "uk",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "eurlex",
+                       "label":  "EU law \u0026 CJEU â€” EUR-Lex",
+                       "jurisdiction":  "eu",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "hudoc",
+                       "label":  "European human rights â€” ECHR (HUDOC)",
+                       "jurisdiction":  "eu",
+                       "status":  "not_licensed",
+                       "found":  0,
+                       "ms":  0
+                   }
+               ],
+    "sources":  [
+                    {
+                        "id":  "cl-8166350",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "AS 2014-11 5W LLC v. Caplan Landlord, LLC",
+                        "citation":  "2015 Ore. App. LEXIS 1147",
+                        "court":  "Court of Appeals of Oregon",
+                        "date":  "2015-09-23",
+                        "url":  "https://www.courtlistener.com/opinion/8166350/as-2014-11-5w-llc-v-caplan-landlord-llc/",
+                        "excerpt":  "NAKAMOTO, J. Defendants Bruce Wood and Glenn Smith each executed a guaranty agreement in connection with a $6.9 million loan for a commercial real estate project. After the borrowerâ€™s successor, Caplan Landlord, LLC, defaulted on that loan, defendants failed to pay the debt under their guaranties. Plaintiff CML-OR 5th, LLC,1 a Florida limited liability company and the assignee of the underlying pro",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "2 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Duncan, Lagesen, Nakamoto"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "100710613; A153754"
+                                     }
+                                 ],
+                        "citedBy":  2
+                    },
+                    {
+                        "id":  "cl-8523093",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In re Patriot Place, Ltd.",
+                        "citation":  "486 B.R. 773",
+                        "court":  "United States Bankruptcy Court, W.D. Texas",
+                        "date":  "2013-01-11",
+                        "url":  "https://www.courtlistener.com/opinion/8523093/in-re-patriot-place-ltd/",
+                        "excerpt":  "CONSOLIDATED OPINION REGARDING MOTION TO ASSUME SHOPPING CENTER LEASE, CONFIRMATION OF PLANS OF REORGANIZATION, AND RELATED MOTIONS H. CHRISTOPHER MOTT, Bankruptcy Judge. These controversies present the latest episode of an ongoing public saga that found its way to this Court, when the Chapter 11 bankruptcy filing of one debtor (Patriot Place) spawned yet another Chapter 11 bankruptcy filing by",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "12 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Mott"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Nos. 11-31024-HCM, 12-31019-HCM"
+                                     }
+                                 ],
+                        "citedBy":  12
+                    },
+                    {
+                        "id":  "cl-8525342",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In re Art \u0026 Architecture Books of the 21st Century",
+                        "citation":  "522 B.R. 249",
+                        "court":  "United States Bankruptcy Court, C.D. California",
+                        "date":  "2014-11-26",
+                        "url":  "https://www.courtlistener.com/opinion/8525342/in-re-art-architecture-books-of-the-21st-century/",
+                        "excerpt":  "MEMORANDUM DECISION ON MOTION OF AERC DESMONDâ€™S TOWER LLC TO: (1) COMPEL IMMEDIATE PAYMENT BY DEBTOR OF OUTSTANDING OBLIGATIONS TO LANDLORD PURSUANT TO 11 U.S.C. Â§ 365(d)(3); (2) MODIFY ADEQUATE PROTECTION ORDER BASED ON DEBTORâ€™S CONTEMPT OF COURT AND OTHER DEVELOPMENTS SUBSEQUENT TO ITS ENTRY ROBERT KWAN, Bankruptcy Judge. The contested matter of the motion of AERC Desmondâ€™s Tower, LLC (â€œLandlordâ€) to: (1)",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Kwan"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "No. 2:13-BK-14135-RK"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "ecfr-644.529",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "32 C.F.R. Â§ 644.529 â€” Supplemental agreement with owner of contaminated leased land.",
+                        "citation":  "32 C.F.R. Â§ 644.529",
+                        "date":  "2016-12-15",
+                        "url":  "https://www.ecfr.gov/current/title-32/section-644.529",
+                        "excerpt":  "that it becomes necessary to pay damages to a lessor in lieu of restoration i.e., decontamination â€¦ protect the Government from possible claims for damages from future purchasers, the executed â€¦ land is safe for unrestricted use by the lessor (or state because of use made by Government"
+                    },
+                    {
+                        "id":  "ecfr-644.464",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "32 C.F.R. Â§ 644.464 â€” Negotiating stipulation where proposed settlement not acceptable.",
+                        "citation":  "32 C.F.R. Â§ 644.464",
+                        "date":  "2016-12-15",
+                        "url":  "https://www.ecfr.gov/current/title-32/section-644.464",
+                        "excerpt":  "abandonment, or should it appear that claims for damages will be interposed by the property â€¦ The same criteria for settlement with lessors as under a negotiated lease will govern â€¦ property owner releases and relinquishes all claims of any nature whatsoever which have arisen"
+                    },
+                    {
+                        "id":  "ecfr-1421.4",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "7 C.F.R. Â§ 1421.4 â€” Eligible producers.",
+                        "citation":  "7 C.F.R. Â§ 1421.4",
+                        "date":  "2016-12-14",
+                        "url":  "https://www.ecfr.gov/current/title-7/section-1421.4",
+                        "excerpt":  "an eligible commodity as a landowner, landlord , tenant, or sharecropper, or in the case â€¦ States; (v) 7 CFR part 1400 - Payment Limitation \u0026 Payment Eligibility; (vi) 7 CFR part â€¦ repaid without regard to such producer\u0027s claimed share in the commodity pledged as collateral"
+                    },
+                    {
+                        "id":  "ecfr-3102.4",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "43 C.F.R. Â§ 3102.4 â€” Signature.",
+                        "citation":  "43 C.F.R. Â§ 3102.4",
+                        "date":  "2016-12-19",
+                        "url":  "https://www.ecfr.gov/current/title-43/section-3102.4",
+                        "excerpt":  "ink and dated by the present or potential lessee or by anyone authorized to sign on behalf â€¦ potential lessee . (b) Three copies of a transfer of record title or of operating rights (sublease) â€¦ party other than the present or potential lessee shall be rendered in a manner to reveal"
+                    },
+                    {
+                        "id":  "ecfr-3714.3",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "43 C.F.R. Â§ 3714.3 â€” Protection of existing rights ; exclusion of reservation in patents.",
+                        "citation":  "43 C.F.R. Â§ 3714.3",
+                        "date":  "2016-12-19",
+                        "url":  "https://www.ecfr.gov/current/title-43/section-3714.3",
+                        "excerpt":  "limitation or restriction of any existing rights of any claimant under any valid mining claim â€¦ claim heretofore located, except as such rights may be limited or restricted as a result â€¦ mining claim by the United States, its lessees , permittees, and licensees which is otherwise"
+                    },
+                    {
+                        "id":  "ecfr-644.136",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "32 C.F.R. Â§ 644.136 â€” Leasing guidelines.",
+                        "citation":  "32 C.F.R. Â§ 644.136",
+                        "date":  "2016-12-15",
+                        "url":  "https://www.ecfr.gov/current/title-32/section-644.136",
+                        "excerpt":  "executing leases, that the prospective lessors have an interest in the real estate which â€¦ records and that title is vested in the lessor , subject to the infirmities, liens and encumbrances â€¦ commercial sources. (g) Outstanding rights and damages . (1) Where the land is subject to outstanding"
+                    },
+                    {
+                        "id":  "cl-8529535",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Don Murphy, Lorraine Dille Williams, Robert Nichols Flint Dille, \u0026 Team Angry Filmworks, Inc. v. Bernstein (In re Dille Family Trust)",
+                        "citation":  "598 B.R. 179",
+                        "court":  "United States Bankruptcy Court, W.D. Pennsylvania",
+                        "date":  "2019-02-20",
+                        "url":  "https://www.courtlistener.com/opinion/8529535/don-murphy-lorraine-dille-williams-robert-nichols-flint-dille-team/",
+                        "excerpt":  "The Honorable Jeffery A. Deller, United States Bankruptcy Judge The matter before the Court is an Expedited Joint Motion to Dismiss the Chapter 11 Case for Cause (the \"Motion to Dismiss\") filed by Don Murphy, Lorraine Dille Williams, Robert Nichols Flint Dille, and Team Angry Filmworks, Inc. Pursuant to the Motion to Dismiss, the movants make a number of contentions including the claim that the D",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "13 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Deller"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Bankr No. 17-24771-JAD"
+                                     }
+                                 ],
+                        "citedBy":  13
+                    },
+                    {
+                        "id":  "ecfr-536.34",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "32 C.F.R. Â§ 536.34 â€” Determination of correct statute.",
+                        "citation":  "32 C.F.R. Â§ 536.34",
+                        "date":  "2016-10-26",
+                        "url":  "https://www.ecfr.gov/current/title-32/section-536.34",
+                        "excerpt":  "statute. When Congress enacted the various claims statutes, it intended to allow federal agencies â€¦ agencies to settle meritorious claims . A claim must be considered under other statutes â€¦ other statutes, whether the claim is filed on DD Form 1842 ( Claim for Loss of or Damage to"
+                    },
+                    {
+                        "id":  "ecfr-1427.4",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "7 C.F.R. Â§ 1427.4 â€” Eligible producer.",
+                        "citation":  "7 C.F.R. Â§ 1427.4",
+                        "date":  "2016-12-14",
+                        "url":  "https://www.ecfr.gov/current/title-7/section-1427.4",
+                        "excerpt":  "entity that produces cotton as a landowner, landlord , tenant, or sharecropper; (2) Comply with â€¦ Programs; (iii) 7 CFR part 1400 - Payment Limitation and Payment Eligibility; (iv) 7 CFR part â€¦ repaid without regard to such producer\u0027s claimed share in the commodity pledged as collateral"
+                    },
+                    {
+                        "id":  "ecfr-1.179C-1",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "26 C.F.R. Â§ 1.179C-1 â€” Election to expense certain refineries.",
+                        "citation":  "26 C.F.R. Â§ 1.179C-1",
+                        "date":  "2016-04-14",
+                        "url":  "https://www.ecfr.gov/current/title-26/section-1.179C-1",
+                        "excerpt":  "in service by the person, the taxpayer- lessor is considered the original user of the property â€¦ originally placed in service by the taxpayer- lessor not earlier than the date on which the property â€¦ limit damages to a specified amount (for example, by use of a liquidated damages provision)"
+                    },
+                    {
+                        "id":  "ecfr-582.20",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "30 C.F.R. Â§ 582.20 â€” Obligations and responsibilities of lessees .",
+                        "citation":  "30 C.F.R. Â§ 582.20",
+                        "date":  "2016-12-16",
+                        "url":  "https://www.ecfr.gov/current/title-30/section-582.20",
+                        "excerpt":  "(a) The lessee shall comply with the provisions of applicable laws; regulations; the lease; â€¦ lease issued under 30 CFR part 581. The lessee shall take all necessary precautions to â€¦ environment (including onshore air quality). The lessee shall make all mineral resource data and"
+                    },
+                    {
+                        "id":  "ecfr-138.20",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "33 C.F.R. Â§ 138.20 â€” Definitions.",
+                        "citation":  "33 C.F.R. Â§ 138.20",
+                        "date":  "2016-12-31",
+                        "url":  "https://www.ecfr.gov/current/title-33/section-138.20",
+                        "excerpt":  "responsibility referred to in Â§ 138.10(a): claim , claimant, damages , discharge, exclusive economic â€¦ responsibility referred to in Â§ 138.10(b): claim , claimant, damages , environment, hazardous substance â€¦ person who is a builder, repairer, scrapper, lessor , or seller of a vessel and is acting as"
+                    },
+                    {
+                        "id":  "ecfr-536.63",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "32 C.F.R. Â§ 536.63 â€” Settlement agreements.",
+                        "citation":  "32 C.F.R. Â§ 536.63",
+                        "date":  "2016-10-26",
+                        "url":  "https://www.ecfr.gov/current/title-32/section-536.63",
+                        "excerpt":  "final settlement and release of any and all claims against the United States and its employees â€¦ tort claims , whether the claim is paid in full or in part. (2) DA Form 1666 ( Claims Settlement â€¦ Agreement) may be used for payment of COE claims of $2,500 or less or all Army Central Insurance"
+                    },
+                    {
+                        "id":  "ecfr-582.30",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "30 C.F.R. Â§ 582.30 â€” Right of use and easement.",
+                        "citation":  "30 C.F.R. Â§ 582.30",
+                        "date":  "2016-12-16",
+                        "url":  "https://www.ecfr.gov/current/title-30/section-582.30",
+                        "excerpt":  "the Act shall be granted only after the lessee has been notified by the requestor and afforded â€¦ interfere unreasonably with operations of any lessee on its lease. (b) Once a right of use and â€¦ unleased portion of the OCS, the rights of all subsequent lessees shall be subject to such right"
+                    },
+                    {
+                        "id":  "cl-6094495",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "SLG 625 Lessee, LLC v. Neiman Marcus Group, Inc.",
+                        "citation":  "112 A.D.3d 541",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2013-12-24",
+                        "url":  "https://www.courtlistener.com/opinion/6094495/slg-625-lessee-llc-v-neiman-marcus-group-inc/",
+                        "excerpt":  "Order, Supreme Court, New York County (Richard F. Braun, J), entered July 18, 2012, which granted the petition seeking to vacate an arbitration award to the extent of extending petitioner landlordâ€™s compliance period to 45 days from the date of service of the order with notice of entry, and otherwise confirmed the award, unanimously affirmed, without costs. Absent action taken by the arbitrator contrary to a provision in a partiesâ€™ arbi",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "ecfr-292.67",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "36 C.F.R. Â§ 292.67 â€” Operating plan approvalâ€”outstanding mineral rights .",
+                        "citation":  "36 C.F.R. Â§ 292.67",
+                        "date":  "2016-12-19",
+                        "url":  "https://www.ecfr.gov/current/title-36/section-292.67",
+                        "excerpt":  "the ownership of the outstanding mineral rights and notify the operator that: (1) Sufficient â€¦ on ownership of the outstanding mineral rights has been provided; or (2) Sufficient information â€¦ information on ownership of outstanding mineral rights has not been provided, including an explanation"
+                    },
+                    {
+                        "id":  "cl-9384685",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Landlord Service Bureau, Inc. v. The City of Pittsburgh",
+                        "court":  "Commonwealth Court of Pennsylvania",
+                        "date":  "2023-03-17",
+                        "url":  "https://www.courtlistener.com/opinion/9384685/landlord-service-bureau-inc-v-the-city-of-pittsburgh/",
+                        "excerpt":  "IN THE COMMONWEALTH COURT OF PENNSYLVANIA Landlord Service Bureau, Inc.; : Michelle Williams; Collyer Realty : Company, d/b/a Galasso Real Estate : Services; Santo Policichio; Crown : Real Estate and Management : Services : : v. : No. 1026 C.D. 2021 : Argued: February 7, 2023 The City of Pittsburgh and Council : of the Cit",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Leavitt, President Judge Emerita"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "1026 C.D. 2021"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-8522726",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In re Geijsel",
+                        "citation":  "480 B.R. 238",
+                        "court":  "United States Bankruptcy Court, N.D. Texas",
+                        "date":  "2012-08-24",
+                        "url":  "https://www.courtlistener.com/opinion/8522726/in-re-geijsel/",
+                        "excerpt":  "MEMORANDUM OPINION DAVID R. JONES, Bankruptcy Judge. Lone Star, FLCA and Lone Star, PCA are the sole remaining creditors objecting to the Second Amended Joint Plan of Reorganization (as modified), filed and submitted for confirmation by debtors Ar-jen Wilhelmus Petrus Geijsel and Kimberly Kay Geijsel and debtor The Luckie Dutchman, LLC. The Geijsels, individually and through their whol",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "13 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Jones"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Nos. 10-43979-11, 10-43980-11"
+                                     }
+                                 ],
+                        "citedBy":  13
+                    },
+                    {
+                        "id":  "cl-5013875",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Swan Landing Development, LLC v. Florida Capital Bank, N.A.",
+                        "citation":  "19 So. 3d 1068",
+                        "court":  "District Court of Appeal of Florida",
+                        "date":  "2009-10-02",
+                        "url":  "https://www.courtlistener.com/opinion/5013875/swan-landing-development-llc-v-florida-capital-bank-na/",
+                        "excerpt":  "ALTENBERND, Judge, Concurring. I concur in this opinion with two observations. First, even if the agreements contained a clear and unambiguous provision requiring mandatory arbitration of a foreclosure action, I am not entirely convinced that I understand how the parties would accomplish that feat without returning to the circuit court for a judgment. A foreclosure action, as regulated by chapter 702 of th",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "7 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Altenbernd, Casanueva, Villanti"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "No. 2D09-1282"
+                                     }
+                                 ],
+                        "citedBy":  7
+                    },
+                    {
+                        "id":  "cl-2194069",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Heatherwood Holdings, LLC. v. First Commercial Bank (In Re Heatherwood Holdings, LLC.)",
+                        "citation":  "454 B.R. 495",
+                        "court":  "United States Bankruptcy Court, N.D. Alabama",
+                        "date":  "2011-07-26",
+                        "url":  "https://www.courtlistener.com/opinion/2194069/heatherwood-holdings-llc-v-first-commercial-bank-in-re-heatherwood/",
+                        "excerpt":  "454 B.R. 495 (2011) In re HEATHERWOOD HOLDINGS, LLC., Debtor. Heatherwood Holdings, LLC., Plaintiff, v. First Commercial Bank, Jonathan L. Kimerling, HGC, Inc., Defendants. Bankruptcy No. 09-00076-TOM11. Adversary No. 09-00017-TOM. United States Bankruptcy Court, N.D. Alabama, Southern Division. July 26, 2011. *500 Charles De",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "1 later opinion"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Tamara O. Mitchell"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "17-02872"
+                                     }
+                                 ],
+                        "citedBy":  1
+                    },
+                    {
+                        "id":  "cl-4893382",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Alta Wind I Owner Lessor C v. United States",
+                        "court":  "United States Court of Federal Claims",
+                        "date":  "2021-06-18",
+                        "url":  "https://www.courtlistener.com/opinion/4893382/alta-wind-i-owner-lessor-c-v-united-states/",
+                        "excerpt":  "In the United States Court of Federal Claims Nos. 13-402, 13-917, 13-935, 13-972, 14-47, 14-93, 14-174, 14-175, 17-997 (consolidated) (Filed: 18 June 2021) *************************************** ALTA WIND I OWNER LESSOR C, * et al., * * Plaintiffs, * * Supplement the Record; Remand; v.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Ryan T. Holte"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "13-402"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4798977",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Alta Wind I Owner Lessor C v. United States",
+                        "court":  "United States Court of Federal Claims",
+                        "date":  "2020-10-21",
+                        "url":  "https://www.courtlistener.com/opinion/4798977/alta-wind-i-owner-lessor-c-v-united-states/",
+                        "excerpt":  "In the United States Court of Federal Claims Nos. 13-402, 13-917, 13-935, 13-972, 14-47, 14-93, 14-174, 14-175, 17-997 (consolidated) (Filed: 21 October 2020) *************************************** ALTA WIND I OWNER LESSOR C, * et al., * * Plaintiffs, * * Motion to Dismiss; RCFC 12(b)(1); v.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Ryan T. Holte"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "13-402"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4799480",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Alta Wind I Owner Lessor C v. United States",
+                        "court":  "United States Court of Federal Claims",
+                        "date":  "2020-10-21",
+                        "url":  "https://www.courtlistener.com/opinion/4799480/alta-wind-i-owner-lessor-c-v-united-states/",
+                        "excerpt":  "In the United States Court of Federal Claims Nos. 13-402, 13-917, 13-935, 13-972, 14-47, 14-93, 14-174, 14-175, 17-997 (consolidated) (Filed: 21 October 2020) *************************************** ALTA WIND I OWNER LESSOR C, * et al., * * Plaintiffs, * * Motion to Dismiss; RCFC 12(b)(1); v.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Ryan T. Holte"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "13-402"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "ecfr-1026",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "12 C.F.R. pt. 1026 â€” Truth in Lending (Regulation Z)",
+                        "citation":  "12 C.F.R. pt. 1026",
+                        "date":  "2022-04-01",
+                        "url":  "https://www.ecfr.gov/current/title-12/part-1026",
+                        "excerpt":  "liability for any act done or omitted in good faith in conformity with any interpretation â€¦ Financial Protection. 2. Procedure for requesting interpretations. Under appendix C of the â€¦ the regulation, anyone may request an official interpretation. Interpretations that are"
+                    },
+                    {
+                        "id":  "cl-9370212",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Arias v. 139 E. 56th St. Landlord, LLC",
+                        "citation":  "2023 NY Slip Op 00261",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2023-01-24",
+                        "url":  "https://www.courtlistener.com/opinion/9370212/arias-v-139-e-56th-st-landlord-llc/",
+                        "excerpt":  "Arias v 139 E. 56th St. Landlord, LLC (2023 NY Slip Op 00261) Arias v 139 E. 56th St. Landlord, LLC 2023 NY Slip Op 00261 Decided on January 24, 2023 Appellate Division, First Department Published by New York State Law Reporting Bureau purs",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "1 later opinion"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Index No. 162213/18 Appeal No. 17143 Case No. 2022-04132"
+                                     }
+                                 ],
+                        "citedBy":  1
+                    },
+                    {
+                        "id":  "cl-9370991",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Arias v. 139 E. 56th St. Landlord, LLC",
+                        "citation":  "2023 NY Slip Op 00261",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2023-01-24",
+                        "url":  "https://www.courtlistener.com/opinion/9370991/arias-v-139-e-56th-st-landlord-llc/",
+                        "excerpt":  "Arias v 139 E. 56th St. Landlord, LLC (2023 NY Slip Op 00261) Arias v 139 E. 56th St. Landlord, LLC 2023 NY Slip Op 00261 Decided on January 24, 2023 Appellate Division, First Department Published by New York State Law Reporting Bureau purs",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "1 later opinion"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Index No. 162213/18 Appeal No. 17143 Case No. 2022-04132"
+                                     }
+                                 ],
+                        "citedBy":  1
+                    },
+                    {
+                        "id":  "cl-4386154",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Bedrock Hardscapes and Landscaping, LLC, and Robert Lester v. Shawn Lessor and Amy Lair (mem. dec.)",
+                        "court":  "Indiana Court of Appeals",
+                        "date":  "2017-04-26",
+                        "url":  "https://www.courtlistener.com/opinion/4386154/bedrock-hardscapes-and-landscaping-llc-and-robert-lester-v-shawn-lessor/",
+                        "excerpt":  "MEMORANDUM DECISION Pursuant to Ind. Appellate Rule 65(D), this Memorandum Decision shall not be FILED regarded as precedent or cited before any court except for the purpose of establishing Apr 26 2017, 10:58 am the defense of res judicata, collateral CLERK Ind",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "41A01-1610-CT-2247"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4680197",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "New York State Div. of Human Rights v. Town of Oyster Bay",
+                        "citation":  "2019 NY Slip Op 8416",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2019-11-20",
+                        "url":  "https://www.courtlistener.com/opinion/4680197/new-york-state-div-of-human-rights-v-town-of-oyster-bay/",
+                        "excerpt":  "New York State Div. of Human Rights v Town of Oyster Bay (2019 NY Slip Op 08416) New York State Div. of Human Rights v Town of Oyster Bay 2019 NY Slip Op 08416 Decided on November 20, 2019 Appellate Division, Second Department",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Index No. 608105/15"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "ecfr-292.66",
+                        "provider":  "ecfr",
+                        "jurisdiction":  "us",
+                        "type":  "regulation",
+                        "title":  "36 C.F.R. Â§ 292.66 â€” Operating plan requirementsâ€”outstanding mineral rights .",
+                        "citation":  "36 C.F.R. Â§ 292.66",
+                        "date":  "2016-12-19",
+                        "url":  "https://www.ecfr.gov/current/title-36/section-292.66",
+                        "excerpt":  "operations involving outstanding mineral rights within the SRNRA must be documented in an â€¦ operations involving outstanding mineral rights within the SRNRA must include the following: â€¦ address of the operator, owner, and any lessees , assigns, and designees; (2) A copy of"
+                    },
+                    {
+                        "id":  "cl-4788870",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "People ex rel. Department of Human Rights v. Oakridge Healthcare Center, LLC",
+                        "citation":  "450 Ill. Dec. 184",
+                        "court":  "Illinois Supreme Court",
+                        "date":  "2020-09-24",
+                        "url":  "https://www.courtlistener.com/opinion/4788870/people-ex-rel-department-of-human-rights-v-oakridge-healthcare-center/",
+                        "excerpt":  "2020 IL 124753 IN THE SUPREME COURT OF THE STATE OF ILLINOIS (Docket No. 124753) THE PEOPLE OF THE STATE OF ILLINOIS ex rel. THE DEPARTMENT OF HUMAN RIGHTS, Appellee, v. OAKRIDGE HEALTHCARE CENTER, LLC, Appellant.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "18 later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "124753"
+                                     }
+                                 ],
+                        "citedBy":  18
+                    },
+                    {
+                        "id":  "cl-8529757",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Yann Geron, Chapter 7 Tr., Direct Access Partners, LLC v. Craig (In re Direct Access Partners, LLC)",
+                        "citation":  "602 B.R. 495",
+                        "court":  "United States Bankruptcy Court, S.D. New York",
+                        "date":  "2019-05-30",
+                        "url":  "https://www.courtlistener.com/opinion/8529757/yann-geron-chapter-7-tr-direct-access-partners-llc-v-craig-in-re/",
+                        "excerpt":  "MICHAEL E. WILES, UNITED STATES BANKRUPTCY JUDGE The chapter 7 trustee of Direct Access Partners, LLC (\"DA Partners\") seeks to recover more than five million dollars of payments received by defendants James Craig and Joseph De Meneses between 2009 and 2013. The Trustee contends that the payments were received directly or indirectly from DA Partners; that DA Partners transferred funds with an actual intent to hinder, delay or defra",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "18 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Wiles"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Case No. 15-11259 (MEW); Adv. Proc. No. 16-01058 (MEW)"
+                                     }
+                                 ],
+                        "citedBy":  18
+                    },
+                    {
+                        "id":  "cl-1043698",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Daniels v. Elks Club of Hartford and the Human Rights Commission",
+                        "citation":  "192 Vt. 114",
+                        "court":  "Supreme Court of Vermont",
+                        "date":  "2012-08-03",
+                        "url":  "https://www.courtlistener.com/opinion/1043698/daniels-v-elks-club-of-hartford-and-the-human-rights-commission/",
+                        "excerpt":  "2012 VT 55 Daniels v. Elks Club of Hartford and the Human Rights Commission (2010-181) 2012 VT 55 [Filed 03-Aug-2012] NOTICE: This opinion is subject to motions for reargument under V.R.A.P. 40 as well as formal revision before publication in the Vermont Reports.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "16 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Reiber, Dooley, Skoglund, Burgess, Cohen, Supr"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "2010-181"
+                                     }
+                                 ],
+                        "citedBy":  16
+                    },
+                    {
+                        "id":  "cl-2151420",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In Re Classicstar Mare Lease Litigation",
+                        "citation":  "823 F. Supp. 2d 599",
+                        "court":  "District Court, E.D. Kentucky",
+                        "date":  "2011-11-08",
+                        "url":  "https://www.courtlistener.com/opinion/2151420/in-re-classicstar-mare-lease-litigation/",
+                        "excerpt":  "823 F.Supp.2d 599 (2011) In re CLASSICSTAR MARE LEASE LITIGATION and West Hills Farms, LLC, et al., Plaintiffs, v. ClassicStar, LLC, et al., Defendants. MDL No. 1877. Master File: Civil Action Nos. 07-353-JMH, 06-243-JMH. United States District Court, E.D. Kentucky, Central Division at Lexington. September 30, 2011. Supplemental Opinion on Reconsideration N",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "11 later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "MDL No. 1877. Master File: Civil Action Nos. 07-353-JMH, 06-243-JMH"
+                                     }
+                                 ],
+                        "citedBy":  11
+                    },
+                    {
+                        "id":  "cl-8528829",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Layng v. Sgambati (In re Sgambati)",
+                        "citation":  "584 B.R. 865",
+                        "court":  "United States Bankruptcy Court, E.D. Wisconsin",
+                        "date":  "2018-04-20",
+                        "url":  "https://www.courtlistener.com/opinion/8528829/layng-v-sgambati-in-re-sgambati/",
+                        "excerpt":  "Beth E. Hanan, United States Bankruptcy Judge This case concerns a pizzeria owner whose troubles bubbled over. Just when he took a chance on growing his business, he sustained a house and garage fire. To start his second pizzeria, he had to borrow money, *868but then encountered equipment failures there and had to borrow more. He took out what",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "7 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Hanan"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Case No. 16â€“26430â€“beh; Adversary No. 17â€“2022"
+                                     }
+                                 ],
+                        "citedBy":  7
+                    },
+                    {
+                        "id":  "cl-4316883",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Alta Wind I Owner Lessor C v. United States",
+                        "citation":  "128 Fed. Cl. 702",
+                        "court":  "United States Court of Federal Claims",
+                        "date":  "2016-10-24",
+                        "url":  "https://www.courtlistener.com/opinion/4316883/alta-wind-i-owner-lessor-c-v-united-states/",
+                        "excerpt":  "Grants Made Under the American Recovery and Reinvestment Act, Section 1603; Cost Basis; Allocation of Purchase Price; 26 U.S.C. Â§ 1060; Goodwill; Going Concern Value; Turn-Key Value OPINION AND ORDER WHEELER, Judge. Plaintiffs are the owners of six wind farm facilities in the Alta Wind Energy Center near Los Angeles, California. They co",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "5 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Thomas C. Wheeler"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "13-402T, 13-917T, 13-935T, 13-972T, 14-47T, 14-93T, 14-174T, 14-175T"
+                                     }
+                                 ],
+                        "citedBy":  5
+                    },
+                    {
+                        "id":  "cl-6240434",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "SSL Landlord, LLC v. Cnty. of San Mateo",
+                        "citation":  "246 Cal. Rptr. 3d 383",
+                        "court":  "California Court of Appeal, 5th District",
+                        "date":  "2019-04-23",
+                        "url":  "https://www.courtlistener.com/opinion/6240434/ssl-landlord-llc-v-cnty-of-san-mateo/",
+                        "excerpt":  "Petrou, J. Plaintiffs SSL Landlord, LLC, SSL Tenant, LLC, and Health Care Reit, Inc. (hereinafter collectively referred to as \"Silverado\") appeal from a post judgment order denying a motion for attorney fees under Revenue and Taxation Code sections 1611.6 and 5152.1 We affirm. *386FACTUAL AND",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "2 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Petrou"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "A151318"
+                                     }
+                                 ],
+                        "citedBy":  2
+                    },
+                    {
+                        "id":  "cl-3005466",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "625 Ground Lessor LLC v. Continental Casualty Co.",
+                        "citation":  "131 A.D.3d 898",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2015-09-29",
+                        "url":  "https://www.courtlistener.com/opinion/3005466/625-ground-lessor-llc-v-continental-casualty-co/",
+                        "excerpt":  "Order and judgment (one paper), Supreme Court, New York County (Ellen M. Coin, J.), entered January 5, 2015, declaring that defendant has no duty to defend or indemnify plaintiffs in *899 the underlying personal injury actions, unanimously affirmed, without costs. The motion court correctly determined that the",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "1 later opinion"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Mazzarelli, Sweeny, Renwick, Manzanet-Daniels"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "15734 161882/13"
+                                     }
+                                 ],
+                        "citedBy":  1
+                    },
+                    {
+                        "id":  "cl-10612552",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Nyress Manning on Behalf of Minor Child, Corey Williams, Jr., for the Wrongful Death of Dereial Manning and for Survival Damages v. Rh Windrun LLC, the Lynd Company D/B/A Lynd Living, Xyz Security Company, John Doe I, John Doe II, Abc Insurance Company, Def Insurance Company, Ghi Insurance Company",
+                        "court":  "Louisiana Court of Appeal",
+                        "date":  "2024-05-01",
+                        "url":  "https://www.courtlistener.com/opinion/10612552/nyress-manning-on-behalf-of-minor-child-corey-williams-jr-for-the/",
+                        "excerpt":  "NYRESS MANNING ON * NO. 2023-CA-0588 BEHALF OF MINOR CHILD, C.W. FOR THE WRONGFUL * DEATH OF DEREIAL COURT OF APPEAL MANNING AND FOR * SURVIVAL DAMAGES FOURTH CIRCUIT * VERSUS STATE OF LOUISIANA ******* RH WINDRUN LLC, THE LYND COMPANY D/B/A LYND LIVING",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Judge Roland L. Belsome; Judge Karen K. Herman; Judge Nakisha Ervin-Knott"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "2023-CA-0588"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4612743",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "SSL Landlord v. County of San Mateo",
+                        "court":  "California Court of Appeal",
+                        "date":  "2019-04-23",
+                        "url":  "https://www.courtlistener.com/opinion/4612743/ssl-landlord-v-county-of-san-mateo/",
+                        "excerpt":  "Filed 4/23/19 CERTIFIED FOR PUBLICATION IN THE COURT OF APPEAL OF THE STATE OF CALIFORNIA FIRST APPELLATE DISTRICT DIVISION THREE SSL LANDLORD, LLC, et al., Plaintiffs and Appellants, A151318 v. COUNTY OF SAN MATEO, (San Mateo County Super. Ct. N",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "A151318"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4620461",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "SSL Landlord, LLC v. County of San Mateo",
+                        "court":  "California Court of Appeal",
+                        "date":  "2019-05-16",
+                        "url":  "https://www.courtlistener.com/opinion/4620461/ssl-landlord-llc-v-county-of-san-mateo/",
+                        "excerpt":  "Filed 5/15/19 (unmodified opn. attached) CERTIFIED FOR PUBLICATION IN THE COURT OF APPEAL OF THE STATE OF CALIFORNIA FIRST APPELLATE DISTRICT DIVISION THREE SSL LANDLORD, LLC, et al., A151318 Plaintiffs and Appellants, (San Mateo County v. Super. Ct. No. CIV53",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "A151318M"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-10327630",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Iowa Civil Rights Commission v. McKillip",
+                        "court":  "Court of Appeals of Iowa",
+                        "date":  "2025-02-05",
+                        "url":  "https://www.courtlistener.com/opinion/10327630/iowa-civil-rights-commission-v-mckillip/",
+                        "excerpt":  "IN THE COURT OF APPEALS OF IOWA No. 23-1747 Filed February 5, 2025 IOWA CIVIL RIGHTS COMMISSION, Plaintiff-Appellee, and MARIA VAN GUNDY, Intervenor-Appellee, vs. MCKILLIP MANAGEMENT, LLC and JAMES MCKILLIP, Defendants-Appellants. ________________________________________________________________ Appeal from the Iowa District Court for Polk County, Scott J. Beattie, Judge. A d",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "23-1747"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-7862047",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "DANIELLE JAPPA v. MASTER LESSEE MEZZO, LLC D/ B/ A MEZZO OF TAMPA PALMS APARTMENTS",
+                        "court":  "District Court of Appeal of Florida",
+                        "date":  "2022-09-02",
+                        "url":  "https://www.courtlistener.com/opinion/7862047/danielle-jappa-v-master-lessee-mezzo-llc-d-b-a-mezzo-of-tampa-palms/",
+                        "excerpt":  "DISTRICT COURT OF APPEAL OF FLORIDA SECOND DISTRICT DANIELLE JAPPA, Appellant, v. MASTER LESSEE MEZZO, LLC d/b/a MEZZO OF TAMPA PALMS APARTMENTS, Appellee. No. 2D21-2488 September 2, 2022 Appeal from the County Court for Hillsborough County; Miriam Valkenberg",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "21-2488"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-7917299",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In Re: Citibank August 11, 2020",
+                        "court":  "Court of Appeals for the Second Circuit",
+                        "date":  "2022-09-08",
+                        "url":  "https://www.courtlistener.com/opinion/7917299/in-re-citibank-august-11-2020/",
+                        "excerpt":  "21-487 In re: Citibank August 11, 2020 1 UNITED STATES COURT OF APPEALS 2 FOR THE SECOND CIRCUIT 3 4 August Term, 2021 5 6 (Argued: September 29, 2021 Decided: September 8, 2022) 7 8 Docket No. 21-487 9 10 11 _____________________________________ 12 13 CITIBANK, N.A., 14 15",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "21-487"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-2203935",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Aguadilla Shopping Center, Inc. v. PMC Marketing Corp. (In Re PMC Marketing Corp.)",
+                        "citation":  "447 B.R. 71",
+                        "court":  "District Court, D. Puerto Rico",
+                        "date":  "2011-03-30",
+                        "url":  "https://www.courtlistener.com/opinion/2203935/aguadilla-shopping-center-inc-v-pmc-marketing-corp-in-re-pmc-marketing/",
+                        "excerpt":  "447 B.R. 71 (2011) In re PMC MARKETING CORP., Debtor(s). Aguadilla Shopping Center, Inc., Appellant, v. PMC Marketing Corp., Appellee, U.S. Trustee, Appellee. Civil No. 10-1511 (DRD). United States District Court, D. Puerto Rico. March 30, 2011. *74 Carmen D. Conde-Torres, Robert Freedman, C. Conde \u0026 Mirandes, San Jua",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Daniel R. Dominguez"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "Civil 10-1511 (DRD)"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4588123",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In re Application for a Tax Deed",
+                        "citation":  "2018 IL App (5th) 170170",
+                        "court":  "Appellate Court of Illinois",
+                        "date":  "2019-02-06",
+                        "url":  "https://www.courtlistener.com/opinion/4588123/in-re-application-for-a-tax-deed/",
+                        "excerpt":  "Digitally signed by Reporter of Decisions Reason: I attest to the Illinois Official Reports accuracy and integrity of thi",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "5-17-0170"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-10313530",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In re Stephenson on Habeas Corpus",
+                        "court":  "California Court of Appeal",
+                        "date":  "2025-01-14",
+                        "url":  "https://www.courtlistener.com/opinion/10313530/in-re-stephenson-on-habeas-corpus/",
+                        "excerpt":  "Filed 12/23/24; certified for partial pub. 1/14/25 (order attached) IN THE COURT OF APPEAL OF THE STATE OF CALIFORNIA THIRD APPELLATE DISTRICT (Placer) ---- In re WILLIAM STEPHENSON on Habeas Corpus. C099785 (Super. Ct. Nos.",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "C099785"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-2970227",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Waterside Plaza Ground Lessee, LLC v. Rwambuya",
+                        "citation":  "131 A.D.3d 867",
+                        "court":  "Appellate Division of the Supreme Court of the State of New York",
+                        "date":  "2015-09-22",
+                        "url":  "https://www.courtlistener.com/opinion/2970227/waterside-plaza-ground-lessee-llc-v-rwambuya/",
+                        "excerpt":  "Order, Supreme Court, New York County (Doris Ling-Cohen, J.), entered July 10, 2014, which denied plaintiffs motion for summary judgment, and granted defendantsâ€™ motion for summary judgment dismissing the complaint, unanimously modified, on the law, to deny defendantsâ€™ motion for summary judgment and reinstate the complaint, and otherwise affirmed, without costs. Plaintiff (owner) is the ne",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "1 later opinion"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Acosta, Friedman, Gische, Richter"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "15047 105487/11"
+                                     }
+                                 ],
+                        "citedBy":  1
+                    },
+                    {
+                        "id":  "cl-5104894",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "InTown Lessee Associates, LLC v. Howard",
+                        "citation":  "67 So. 3d 711",
+                        "court":  "Mississippi Supreme Court",
+                        "date":  "2011-06-30",
+                        "url":  "https://www.courtlistener.com/opinion/5104894/intown-lessee-associates-llc-v-howard/",
+                        "excerpt":  "KITCHENS, Justice, for the Court: Â¶ 1. Michael Howard and Shannon Poole were awarded a four-million-dollar jury verdict against InTown,1 an extended-stay motel, for injuries each sustained as victims of an armed robbery in the motel. Aggrieved, InTown appealed. Finding no error, this Court affirms the trial courtâ€™s judgment. Facts Â¶",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "36 later opinions"
+                                     },
+                                     {
+                                         "label":  "Judge",
+                                         "value":  "Carlson, Chandler, Dickinson, King, Kitchens, Lamar, Pierce, Randolph, Waller"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "No. 2009-CA-01987-SCT"
+                                     }
+                                 ],
+                        "citedBy":  36
+                    },
+                    {
+                        "id":  "cl-10619818",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "In Re Bright Health Management, Inc. v. the State of Texas",
+                        "court":  "Texas Court of Appeals, 15th District",
+                        "date":  "2025-06-20",
+                        "url":  "https://www.courtlistener.com/opinion/10619818/in-re-bright-health-management-inc-v-the-state-of-texas/",
+                        "excerpt":  "ACCEPTED 15-25-00108-CV FIFTEENTH COURT OF APPEALS AUSTIN, TEXAS 6/20/2025 4:46 PM CHRISTOPHER A. PRINE NO. ____________ CLERK FILED IN",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "15-25-00108-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-10619821",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Bright Health Management, Inc. v. Texas Department of Insurance and Cantilo \u0026 Bennett, L.L.P., Special Deputy Receiver of Bright Healthcare Insurance Company of Texas",
+                        "court":  "Texas Court of Appeals, 15th District",
+                        "date":  "2025-06-20",
+                        "url":  "https://www.courtlistener.com/opinion/10619821/bright-health-management-inc-v-texas-department-of-insurance-and-cantilo/",
+                        "excerpt":  "ACCEPTED 15-25-00092-CV FIFTEENTH COURT OF APPEALS AUSTIN, TEXAS 6/20/2025 4:56 PM NO. 15-25-00092-CV CHRISTOPHER A. PRINE CLERK",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "15-25-00092-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title31-subtitleIII-chap37-subchapII-sec3715",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Buying real property of a debtor",
+                        "citation":  "31 U.S.C. Â§ 3715",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title31/USCODE-2024-title31-subtitleIII-chap37-subchapII-sec3715",
+                        "excerpt":  "Buying real property of a debtor"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title14-subtitleI-chap9-subchapI-sec908",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Long-term lease authority for lighthouse property",
+                        "citation":  "14 U.S.C. Â§ 908",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title14/USCODE-2024-title14-subtitleI-chap9-subchapI-sec908",
+                        "excerpt":  "Long-term lease authority for lighthouse property"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title10-subtitleA-partIV-chap165-sec2782",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Damage to real property: disposition of amounts recovered",
+                        "citation":  "10 U.S.C. Â§ 2782",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title10/USCODE-2024-title10-subtitleA-partIV-chap165-sec2782",
+                        "excerpt":  "Damage to real property: disposition of amounts recovered"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title25-chap12-sec403c",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Identity of lessor; period of lease",
+                        "citation":  "25 U.S.C. Â§ 403c",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title25/USCODE-2024-title25-chap12-sec403c",
+                        "excerpt":  "Identity of lessor; period of lease"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title10-subtitleA-partII-chap53-sec1055",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Waiver of security deposits for members renting private housing; authority to indemnify landlord",
+                        "citation":  "10 U.S.C. Â§ 1055",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title10/USCODE-2024-title10-subtitleA-partII-chap53-sec1055",
+                        "excerpt":  "Waiver of security deposits for members renting private housing; authority to indemnify landlord"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title42-chap7-subchapXVIII-partE-sec1395pp",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Limitation on liability where claims are disallowed",
+                        "citation":  "42 U.S.C. Â§ 1395pp",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title42/USCODE-2024-title42-chap7-subchapXVIII-partE-sec1395pp",
+                        "excerpt":  "Limitation on liability where claims are disallowed"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title15-chap92-sec6611",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Damages in tort claims",
+                        "citation":  "15 U.S.C. Â§ 6611",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title15/USCODE-2024-title15-chap92-sec6611",
+                        "excerpt":  "Damages in tort claims"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title25-chap11-sec388",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Claims for damages; settlement by agreement",
+                        "citation":  "25 U.S.C. Â§ 388",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title25/USCODE-2024-title25-chap11-sec388",
+                        "excerpt":  "Claims for damages; settlement by agreement"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title16-chap1-subchapLXVII-sec460e",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Authorization for sale of public lands; rights of lessee",
+                        "citation":  "16 U.S.C. Â§ 460e",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title16/USCODE-2024-title16-chap1-subchapLXVII-sec460e",
+                        "excerpt":  "Authorization for sale of public lands; rights of lessee"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title40-subtitleI-chap5-subchapIV-sec572",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Real property",
+                        "citation":  "40 U.S.C. Â§ 572",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title40/USCODE-2024-title40-subtitleI-chap5-subchapIV-sec572",
+                        "excerpt":  "Real property"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title6-chap2-subchapII-partB-sec765",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Real property transactions",
+                        "citation":  "6 U.S.C. Â§ 765",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title6/USCODE-2024-title6-chap2-subchapII-partB-sec765",
+                        "excerpt":  "Real property transactions"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title42-chap59-partB-sec4525",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Real property taxation",
+                        "citation":  "42 U.S.C. Â§ 4525",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title42/USCODE-2024-title42-chap59-partB-sec4525",
+                        "excerpt":  "Real property taxation"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title12-chap13-subchapVII-sec1747j",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Taxation of real property",
+                        "citation":  "12 U.S.C. Â§ 1747j",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title12/USCODE-2024-title12-chap13-subchapVII-sec1747j",
+                        "excerpt":  "Taxation of real property"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title18-partI-chap46-sec985",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Civil forfeiture of real property",
+                        "citation":  "18 U.S.C. Â§ 985",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title18/USCODE-2024-title18-partI-chap46-sec985",
+                        "excerpt":  "Civil forfeiture of real property"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title14-subtitleII-chap29-subchapIII-sec2945",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Conveyance of real property",
+                        "citation":  "14 U.S.C. Â§ 2945",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title14/USCODE-2024-title14-subtitleII-chap29-subchapIII-sec2945",
+                        "excerpt":  "Conveyance of real property"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title30-chap7-sec358",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Rights under prior leases; priority of pending applications; exchange of leases",
+                        "citation":  "30 U.S.C. Â§ 358",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title30/USCODE-2024-title30-chap7-sec358",
+                        "excerpt":  "Rights under prior leases; priority of pending applications; exchange of leases"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title20-chap39-subchapI-part4-sec1713",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Priority of remedies",
+                        "citation":  "20 U.S.C. Â§ 1713",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title20/USCODE-2024-title20-chap39-subchapI-part4-sec1713",
+                        "excerpt":  "Priority of remedies"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title11-app-federalru-rule2017",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Examining Transactions Between a Debtor and the Debtor\u0027s Attorney",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title11/USCODE-2024-title11-app-federalru-rule2017",
+                        "excerpt":  "Examining Transactions Between a Debtor and the Debtor\u0027s Attorney"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title11-chap9-subchapII-sec928",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Post petition effect of security interest",
+                        "citation":  "11 U.S.C. Â§ 928",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title11/USCODE-2024-title11-chap9-subchapII-sec928",
+                        "excerpt":  "Post petition effect of security interest"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title11-app-federalru-rule6006",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Assuming, Rejecting, or Assigning an Executory Contract or Unexpired Lease",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title11/USCODE-2024-title11-app-federalru-rule6006",
+                        "excerpt":  "Assuming, Rejecting, or Assigning an Executory Contract or Unexpired Lease"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title15-chap41-subchapI-partE-sec1667d",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Civil liability of lessors",
+                        "citation":  "15 U.S.C. Â§ 1667d",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title15/USCODE-2024-title15-chap41-subchapI-partE-sec1667d",
+                        "excerpt":  "Civil liability of lessors"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title49-subtitleVII-partA-subpartii-chap417-subchapII-sec41737",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Compensation guidelines, limitations, and claims",
+                        "citation":  "49 U.S.C. Â§ 41737",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title49/USCODE-2024-title49-subtitleVII-partA-subpartii-chap417-subchapII-sec41737",
+                        "excerpt":  "Compensation guidelines, limitations, and claims"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title49-subtitleVII-partA-subpartiii-chap443-sec44306",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Premiums and limitations on coverage and claims",
+                        "citation":  "49 U.S.C. Â§ 44306",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title49/USCODE-2024-title49-subtitleVII-partA-subpartiii-chap443-sec44306",
+                        "excerpt":  "Premiums and limitations on coverage and claims"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title12-chap50-sec5010",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Statute of limitations and notice of claim",
+                        "citation":  "12 U.S.C. Â§ 5010",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title12/USCODE-2024-title12-chap50-sec5010",
+                        "excerpt":  "Statute of limitations and notice of claim"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title10-subtitleC-partIV-chap869-sec8729",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Re-lease of certain lands: lessee\u0027s preferential right",
+                        "citation":  "10 U.S.C. Â§ 8729",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title10/USCODE-2024-title10-subtitleC-partIV-chap869-sec8729",
+                        "excerpt":  "Re-lease of certain lands: lessee\u0027s preferential right"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title10-subtitleC-partIV-chap869-sec8737",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Violations by lessee",
+                        "citation":  "10 U.S.C. Â§ 8737",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title10/USCODE-2024-title10-subtitleC-partIV-chap869-sec8737",
+                        "excerpt":  "Violations by lessee"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title30-chap25-subchapVII-sec1305",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Federal lessee protection",
+                        "citation":  "30 U.S.C. Â§ 1305",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title30/USCODE-2024-title30-chap25-subchapVII-sec1305",
+                        "excerpt":  "Federal lessee protection"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title11-app-federalru-rule2015",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Duty to Keep Records, Make Reports, and Give Notices",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title11/USCODE-2024-title11-app-federalru-rule2015",
+                        "excerpt":  "Duty to Keep Records, Make Reports, and Give Notices"
+                    },
+                    {
+                        "id":  "cl-4294902",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "James E. Wade v. Johnny Wade, Individually Amanda Wade, Individually, and Amanda Wade, as the Independent of the Estate of Edell Wade",
+                        "court":  "Texas Court of Appeals, 3rd District (Austin)",
+                        "date":  "2015-08-27",
+                        "url":  "https://www.courtlistener.com/opinion/4294902/james-e-wade-v-johnny-wade-individually-amanda-wade-individually-and/",
+                        "excerpt":  "ACCEPTED 03-15-00100-CV 6678421 THIRD COURT OF APPEALS AUSTIN, TEXAS",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "03-15-00100-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4264240",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "City of Plainview Texas, William Mull, in His Official Capacity as Chief of Police of the City of Plainview Police Department, and Ken Coughlin, Capacity as Chief of Police of the City of Plainview Police Department v. Korey Ferguson",
+                        "court":  "Court of Criminal Appeals of Texas",
+                        "date":  "2015-02-18",
+                        "url":  "https://www.courtlistener.com/opinion/4264240/city-of-plainview-texas-william-mull-in-his-official-capacity-as-chief-of/",
+                        "excerpt":  "ACCEPTED 07-14-00405-CV SEVENTH COURT OF APPEALS AMARILLO, TEXAS 2/18/2015 4:43:44 PM",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "07-14-00405-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4282330",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Adeel Zaidi, A. K. Chagla, Prestige Consulting, Inc., and Apex Katy Physicians â€“ TMG, L.L.C. v. Pankaj K. Shah and Apex Katy Physicians, LLC",
+                        "court":  "Texas Court of Appeals, 14th District (Houston)",
+                        "date":  "2015-03-18",
+                        "url":  "https://www.courtlistener.com/opinion/4282330/adeel-zaidi-a-k-chagla-prestige-consulting-inc-and-apex-katy/",
+                        "excerpt":  "ACCEPTED 14-14-00855-cv FOURTEENTH COURT OF APPEALS HOUSTON, TEXAS 3/18/2015 12:34:30 PM",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "14-14-00855-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "cl-4276748",
+                        "provider":  "courtlistener",
+                        "jurisdiction":  "us",
+                        "type":  "case",
+                        "title":  "Elishah Sawyers, Pax Crate \u0026 Freight, Inc. and Robin Sawyers v. Marc Carter and Sally Carter",
+                        "court":  "Texas Court of Appeals, 1st District (Houston)",
+                        "date":  "2015-04-08",
+                        "url":  "https://www.courtlistener.com/opinion/4276748/elishah-sawyers-pax-crate-freight-inc-and-robin-sawyers-v-marc-carter/",
+                        "excerpt":  "ACCEPTED 01-14-00870-cv FIRST COURT OF APPEALS HOUSTON, TEXAS 4/8/2015 12:33:22 PM CHRISTOPHER PRINE",
+                        "meta":  [
+                                     {
+                                         "label":  "Status",
+                                         "value":  "Published"
+                                     },
+                                     {
+                                         "label":  "Cited by",
+                                         "value":  "no later opinions"
+                                     },
+                                     {
+                                         "label":  "Docket",
+                                         "value":  "01-14-00870-CV"
+                                     }
+                                 ],
+                        "citedBy":  0
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title49-subtitleIV-partC-chap157-subchapB-sec15723",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Reports by carriers, lessors, and associations",
+                        "citation":  "49 U.S.C. Â§ 15723",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title49/USCODE-2024-title49-subtitleIV-partC-chap157-subchapB-sec15723",
+                        "excerpt":  "Reports by carriers, lessors, and associations"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title49-subtitleIV-partA-chap111-subchapIII-sec11145",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Reports by rail carriers, lessors, and associations",
+                        "citation":  "49 U.S.C. Â§ 11145",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title49/USCODE-2024-title49-subtitleIV-partA-chap111-subchapIII-sec11145",
+                        "excerpt":  "Reports by rail carriers, lessors, and associations"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title10-subtitleA-partIV-chap169-subchapV-sec2894",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Landlord-tenant dispute resolution process and treatment of certain payments during process",
+                        "citation":  "10 U.S.C. Â§ 2894",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title10/USCODE-2024-title10-subtitleA-partIV-chap169-subchapV-sec2894",
+                        "excerpt":  "Landlord-tenant dispute resolution process and treatment of certain payments during process"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title30-chap23-sec1015",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Requirement for lessees",
+                        "citation":  "30 U.S.C. Â§ 1015",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title30/USCODE-2024-title30-chap23-sec1015",
+                        "excerpt":  "Requirement for lessees"
+                    },
+                    {
+                        "id":  "gi-USCODE-2024-title16-chap1-subchapV-sec33",
+                        "provider":  "govinfo",
+                        "jurisdiction":  "us",
+                        "type":  "statute",
+                        "title":  "Mortgages by lessees within the park",
+                        "citation":  "16 U.S.C. Â§ 33",
+                        "date":  "2024-12-31",
+                        "url":  "https://www.govinfo.gov/app/details/USCODE-2024-title16/USCODE-2024-title16-chap1-subchapV-sec33",
+                        "excerpt":  "Mortgages by lessees within the park"
+                    }
+                ],
+    "retrieval":  {
+                      "concepts":  [
+                                       "landlord-claims",
+                                       "damages-remoteness"
+                                   ],
+                      "queries":  [
+                                      "How long does a Chapter 11 debtor have to assume or reject a nonresidential real property lease, must it pay rent for post-petition occupancy in the meantime, and how are a landlord rejection damages claim limited?",
+                                      "claim of a lessor for damages",
+                                      "limitation on landlord\u0027s claim",
+                                      "rights of lessee",
+                                      "What decision period applies to this stated commercial real-property lease in the debtorâ€™s Chapter 11 case, and what authority and factors govern any request to extend that period?",
+                                      "What payment rights, remedies, priority, and procedures may apply to the landlord for the debtorâ€™s continued post-petition occupancy and operation from the premises before a lease decision is made?"
+                                  ],
+                      "deepened":  0,
+                      "usable":  53,
+                      "retrieved":  90
+                  }
+}

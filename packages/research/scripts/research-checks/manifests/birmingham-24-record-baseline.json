@@ -1,0 +1,500 @@
+{
+    "schemaVersion":  "retrieval-baseline-v1",
+    "question":  "Can a liquidator disclaim a commercial lease with six years to run, what becomes of pre-liquidation rent arrears, and must the landlord mitigate by reletting?",
+    "jurisdictions":  [
+                          "uk"
+                      ],
+    "sweeps":  [
+                   {
+                       "provider":  "courtlistener",
+                       "label":  "US case law â€” CourtListener",
+                       "jurisdiction":  "us",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "govinfo",
+                       "label":  "US Code \u0026 Public Laws â€” govinfo",
+                       "jurisdiction":  "us",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "ecfr",
+                       "label":  "US federal regulations â€” eCFR",
+                       "jurisdiction":  "us",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "justicelaws",
+                       "label":  "Canadian federal statutes â€” Justice Laws",
+                       "jurisdiction":  "ca",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "canlii",
+                       "label":  "Canadian case law â€” CanLII",
+                       "jurisdiction":  "ca",
+                       "status":  "not_licensed",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "a2aj",
+                       "label":  "Canadian judgments â€” A2AJ (open licence)",
+                       "jurisdiction":  "ca",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "legislation",
+                       "label":  "UK legislation â€” legislation.gov.uk",
+                       "jurisdiction":  "uk",
+                       "status":  "ok",
+                       "found":  24,
+                       "ms":  8708,
+                       "issued":  6
+                   },
+                   {
+                       "provider":  "findcaselaw",
+                       "label":  "UK judgments â€” Find Case Law",
+                       "jurisdiction":  "uk",
+                       "status":  "not_licensed",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "eurlex",
+                       "label":  "EU law \u0026 CJEU â€” EUR-Lex",
+                       "jurisdiction":  "eu",
+                       "status":  "skipped",
+                       "found":  0,
+                       "ms":  0
+                   },
+                   {
+                       "provider":  "hudoc",
+                       "label":  "European human rights â€” ECHR (HUDOC)",
+                       "jurisdiction":  "eu",
+                       "status":  "not_licensed",
+                       "found":  0,
+                       "ms":  0
+                   }
+               ],
+    "sources":  [
+                    {
+                        "id":  "uk-ukpga-1986-45-section-315-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Insolvency Act 1986, s. 315 â€” Disclaimer (general power).",
+                        "citation":  "Insolvency Act 1986, s. 315",
+                        "date":  "1986",
+                        "url":  "https://www.legislation.gov.uk/ukpga/1986/45/section/315/2026-07-16",
+                        "excerpt":  "315 1 Subject as follows, the trustee may, by the giving of the prescribed notice, disclaim any onerous property and may do so notwithstanding that he has taken possession of it, endeavoured to sell it or otherwise exercised rights of ownership in relation to it. 2 The following is onerous property for the purposes of this section, that is to sayâ€” a any unprofitable contract, and b any other property comprised in the bankruptâ€™s estate which is unsaleable or not readily saleable, or is such that it may give rise to a liability to pay money or perform any other onerous act. 3 A disclaimer under this sectionâ€” a operates so as to determine, as from the date of the disclaimer, the rights, interests and liabilities of the bankrupt and his estate in or in respect of the property disclaimed, and b discharges the trustee from all personal liability in respect of that property as from the commencement of his trusteeship, but does not, except so far as is necessary for the purpose of releasing the bankrupt, the bankruptâ€™s estate and the trustee from any liability, affect the rights or liabilities of any other person. 4 A notice of disclaimer shall not be given under this section in respect of any property that has been claimed for the estate under section 307 (after-acquired property) or 308 (personal property of bankrupt exceeding reasonable replacement value) or 308A , except with the leave of the court. 5 Any person sustaining loss or damage in consequence of the operation of a disclaimer under this section is deemed to be a creditor of the bankrupt to the extent of the loss or damage and accordingly may prove for the loss or damage as a bankruptcy debt.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2012-10-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-nisi-1989-2405-article-288-2026-03-02",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (Northern Ireland) Order 1989, art. 288 â€” Disclaimer (general power)",
+                        "citation":  "The Insolvency (Northern Ireland) Order 1989, art. 288",
+                        "date":  "1989",
+                        "url":  "https://www.legislation.gov.uk/nisi/1989/2405/article/288/2026-03-02",
+                        "excerpt":  "288 1 Subject to paragraph (4) and Articles 289 to 291, the trustee may, by the giving of the prescribed notice, disclaim any onerous property and do so notwithstanding that he has taken possession of it, endeavoured to sell it or otherwise exercised rights of ownership in relation to it. 2 The following is onerous property for the purposes of this Article, that is to sayâ€” a any unprofitable contract, and b any other property comprised in the bankrupt\u0027s estate which is unsaleable or not readily saleable, or is such that it may give rise to a liability to pay money or perform any other onerous act. 3 A disclaimer under this Articleâ€” a operates so as to determine, as from the date of the disclaimer, the rights, interests and liabilities of the bankrupt and his estate in or in respect of the property disclaimed, and b discharges the trustee from all personal liability in respect of that property as from the commencement of his trusteeship, but does not, except so far as is necessary for the purpose of releasing the bankrupt, the bankrupt\u0027s estate and the trustee from any liability, affect the rights or liabilities of any other person. 4 A notice of disclaimer shall not be given under this Article in respect of any property that has been claimed for the estate under Article 280 (afterâ€acquired property) or 281 (personal property of bankrupt exceeding reasonable replacement value), except with the leave of the High Court. 5 Any person sustaining loss or damage in consequence of the operation of a disclaimer under this Article is deemed to be a creditor of the bankrupt to the extent of the loss or damage and accordingly may prove for the loss or damage as a bankruptcy debt.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2006-01-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-1986-45-section-178-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Insolvency Act 1986, s. 178 â€” Power to disclaim onerous property.",
+                        "citation":  "Insolvency Act 1986, s. 178",
+                        "date":  "1986",
+                        "url":  "https://www.legislation.gov.uk/ukpga/1986/45/section/178/2026-07-16",
+                        "excerpt":  "178 1 This and the next two sections apply to a company that is being wound up in England and Wales. 2 Subject as follows, the liquidator may, by the giving of the prescribed notice, disclaim any onerous property and may do so notwithstanding that he has taken possession of it, endeavoured to sell it, or otherwise exercised rights of ownership in relation to it. 3 The following is onerous property for the purposes of this sectionâ€” a any unprofitable contract, and b any other property of the company which is unsaleable or not readily saleable or is such that it may give rise to a liability to pay money or perform any other onerous act. 4 A disclaimer under this sectionâ€” a operates so as to determine, as from the date of the disclaimer, the rights, interests and liabilities of the company in or in respect of the property disclaimed; but b does not, except so far as is necessary for the purpose of releasing the company from any liability, affect the rights or liabilities of any other person. 5 A notice of disclaimer shall not be given under this section in respect of any property ifâ€” a a person interested in the property has applied in writing to the liquidator or one of his predecessors as liquidator requiring the liquidator or that predecessor to decide whether he will disclaim or not, and b the period of 28 days beginning with the day on which that application was made, or such longer period as the court may allow, has expired without a notice of disclaimer having been given under this section in respect of that property. 6 Any person sustaining loss or damage in consequence of the operation of a disclaimer under this section is deemed a creditor of the company to the extent of the loss or damage and accordingly may prove for the loss or damage in the winding up.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2026-07-15"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-nisi-1989-2405-article-152-2026-03-02",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (Northern Ireland) Order 1989, art. 152 â€” Power to disclaim onerous property",
+                        "citation":  "The Insolvency (Northern Ireland) Order 1989, art. 152",
+                        "date":  "1989",
+                        "url":  "https://www.legislation.gov.uk/nisi/1989/2405/article/152/2026-03-02",
+                        "excerpt":  "152 1 Subject to the provisions of this Article and Article 153, where a company is being wound up, the liquidator may, by the giving of the prescribed notice, disclaim any onerous property and may do so notwithstanding that he has taken possession of it, endeavoured to sell it, or otherwise exercised rights of ownership in relation to it. 2 The following is onerous property for the purposes of this Articleâ€” a any unprofitable contract, and b any other property of the company which is unsaleable or not readily saleable or is such that it may give rise to a liability to pay money or perform any other onerous act. 3 A disclaimer under this Articleâ€” a operates so as to determine, as from the date of the disclaimer, the rights, interests and liabilities of the company in or in respect of the property disclaimed; but b does not, except so far as is necessary for the purpose of releasing the company from any liability, affect the rights or liabilities of any other person. 4 A notice of disclaimer shall not be given under this Article in respect of any property ifâ€” a a person interested in the property has applied in writing to the liquidator or one of this predecessors as liquidator requiring the liquidator or that predecessor to decide whether he will disclaim or not, and b the period of 28 days from the day on which that application was made, or such longer period as the High Court may allow, has expired without a notice of disclaimer having been given under this Article in respect of that property. 5 Any person sustaining loss or damage in consequence of the operation of a disclaimer under this Article is deemed a creditor ofthe company to the extent of the loss or damage and accordingly may prove for the loss or damage in the winding up.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2024-01-04"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-nisi-1989-2405-article-153-2026-03-02",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (Northern Ireland) Order 1989, art. 153 â€” Disclaimer of leaseholds",
+                        "citation":  "The Insolvency (Northern Ireland) Order 1989, art. 153",
+                        "date":  "1989",
+                        "url":  "https://www.legislation.gov.uk/nisi/1989/2405/article/153/2026-03-02",
+                        "excerpt":  "153 1 The disclaimer under Article 152 of any property of a leasehold nature does not take effect unless a copy of the disclaimer has been served (so far as the liquidator is aware of their addresses) on every person claiming under the company as underlessee or mortgagee and eitherâ€” a no application under Article 155 is made with respect to that property before the expiration of 14 days from the day on which the last notice served under this paragraph was served; or b where such an application has been made, the High Court directs that the disclaimer shall take effect. 2 Where the High Court gives a direction under paragraph (1)(b) it may also, instead of or in addition to any order it makes under Article 155, make such orders with respect to fixtures, tenant\u0027s improvements and other matters arising out of the lease as it thinks fit. 3 For the purposes of this Article, property held under a fee farm grant creating the relation of landlord and tenant is property of a leasehold nature and a reference to an underlessee includes a person who holds a lease from the fee farm grantee.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2024-01-04"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2010-8-section-259NEC-2026-03-18",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Taxation (International and Other Provisions) Act 2010, s. 259NEC â€” Release of debts",
+                        "citation":  "Taxation (International and Other Provisions) Act 2010, s. 259NEC",
+                        "date":  "2010",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2010/8/section/259NEC/2026-03-18",
+                        "excerpt":  "259NEC 1 This section is to be read with section 259NEB (relevant debt relief circumstances: introductory). 2 The circumstances in this section areâ€” a the relevant release takes place in an accounting period for which an amortised cost basis of accounting is used in respect of the debtor relationship, and b condition A, B, C, D or E is met. 3 Condition A is that the release is part of a statutory insolvency arrangement (within the meaning of section 1319 of CTA 2009). 4 Condition B is that the release is not a release of relevant rights and isâ€” a in consideration of shares forming part of the ordinary share capital of a payee, or b in consideration of any entitlement to such shares. 5 Condition C is thatâ€” a a payee meets one of the insolvency conditions (see subsection (8)), and b the debtor relationship is not a connected companies relationship. 6 Condition D is that the release is in consequence of the making of a mandatory reduction instrument or a third country instrument or the exercise of a stabilisation power under Part 1 of the Banking Act 2009 or the exercise of a third-country instrument or a stabilisation power under Schedule 11 to the Financial Services and Markets Act 2023 . 7 Condition E is thatâ€” a the release is neither a deemed release nor a release of relevant rights, and b immediately before the release, it is reasonable to assume that, without the release and any arrangements of which the release forms part, there would be a material risk that at some time within the next 12 months a payee would be unable to pay its debts. 8 For the purposes of this section a company meets the insolvency conditions ifâ€” a it is in insolvent liquidation, b it is in insolvent administration, c it is in insolvent administrative receivership, d an appointment of a provisio",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2023-12-31"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2024-22-schedule-10-paragraph-2-2025-03-03",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Leasehold and Freehold Reform Act 2024, para. 2 â€” Meaning of â€œqualifying leaseâ€ and exclusion of certain rent from the right to vary",
+                        "citation":  "Leasehold and Freehold Reform Act 2024, para. 2",
+                        "date":  "2024",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2024/22/schedule/10/paragraph/2/2025-03-03",
+                        "excerpt":  "2 1 In this Schedule â€œ qualifying lease â€ meansâ€” a a qualifying lease of a house, or b a qualifying lease of a flat. 2 But a lease is not a qualifying lease ifâ€” a the unexpired term of the lease is less than 150 years, or b the lease is an excepted lease for the purposes of the LR(GR)A 2022 underâ€” i section 2(6) to (7B) of that Act (community housing leases), or ii section 2(8) to (11) of that Act (home finance plan leases). 3 A lease is a â€œ qualifying lease of a house â€ for the purposes of this Schedule if the tenantâ€” a is, by virtue of the lease, entitled to acquire an extended lease under the LRA 1967, or b is not so entitled, but onlyâ€” i because a requirement in section 1 of the LRA 1967 for the tenancy to be at a low rent is not met, ii because a requirement in section 1(1)(a)(i) or (ii) of the LRA 1967 for the house and premises or the tenancy to be above a certain value is not met, or iii by virtue of a Crown interest (see section 33 of that Act). 4 A lease is a â€œ qualifying lease of a flat â€ for the purposes of this Schedule if the tenantâ€” a is, by virtue of the lease, entitled to acquire an extended lease under the LRHUDA 1993, or b is not so entitled, but only by virtue of a Crown interest (see section 94 of that Act). 5 If only some of the property demised by a qualifying lease is qualifying property, the right to a peppercorn rent applies only in relation to so much of the rent which relates to the qualifying property (and, accordingly, any rent which relates to the other property demised by the qualifying lease is not affected by this Schedule). 6 For that purpose, property demised by a lease is â€œqualifying propertyâ€ if the entitlement to acquire an extended lease referred to in sub-paragraph (3) or (4) does arise, or would arise (but for the impediment ref"
+                    },
+                    {
+                        "id":  "uk-ukpga-2024-22-schedule-4-paragraph-37-2025-03-03",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Leasehold and Freehold Reform Act 2024, para. 37 â€” Lease subject to a rent review with fixed changes",
+                        "citation":  "Leasehold and Freehold Reform Act 2024, para. 37",
+                        "date":  "2024",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2024/22/schedule/4/paragraph/37/2025-03-03",
+                        "excerpt":  "37 1 This paragraph applies to a lease if the rent under the lease is subject to a rent review which provides that, over the unexpired term of the leaseâ€” a the rent will change each time one or more periods (a â€œreview trancheâ€) begins, b the length of the review tranche, or each of them, is known at the valuation date (and, in a case where there are two or more review tranches, it does not matter if they are the same or different lengths), and c the amount by which the rent will change at the beginning of the review tranche, or each of them, is known or can be calculated at the valuation date (and, in a case where there are two or more review tranches, it does not matter if the amount of each change is the same or different). 2 The term value is the sum ofâ€” a the term value for the period (the â€œcurrent trancheâ€) that begins with the valuation date and ends immediately before the start of the first (or only) review tranche after the valuation date, and b the term value or values for each (or the) subsequent review tranche. 3 The term value for the current tranche is determined using this formulaâ€” r Ã— 1 - 1 1 + c n c whereâ€” c is the applicable capitalisation rate; r is the rent at the valuation date (but see sub-paragraph (4) ); n is the length (in years) of the current tranche. 4 If paragraph 26 (3) requires the notional annual rent to be used instead of the rent at the valuation date to determine the term value of the lease, r is the notional annual rent. 5 The term value for a review tranche (the â€œrelevant review trancheâ€) is determined using this formulaâ€” r 1 + c n Ã— 1 - 1 1 + c t c whereâ€” c is the applicable capitalisation rate; r is the rent during the relevant review tranche (but see sub-paragraph (6) ); n is the length (in years) of the period that begins with the"
+                    },
+                    {
+                        "id":  "uk-ukpga-1986-45-section-179-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Insolvency Act 1986, s. 179 â€” Disclaimer of leaseholds.",
+                        "citation":  "Insolvency Act 1986, s. 179",
+                        "date":  "1986",
+                        "url":  "https://www.legislation.gov.uk/ukpga/1986/45/section/179/2026-07-16",
+                        "excerpt":  "179 1 The disclaimer under section 178 of any property of a leasehold nature does not take effect unless a copy of the disclaimer has been served (so far as the liquidator is aware of their addresses) on every person claiming under the company as underlessee or mortgagee and eitherâ€” a no application under section 181 below is made with respect to that property before the end of the period of 14 days beginning with the day on which the last notice served under this subsection was served; or b where such an application has been made, the court directs that the disclaimer shall take effect. 2 Where the court gives a direction under subsection (1)(b) it may also, instead of or in addition to any order it makes under section 181, make such orders with respect to fixtures, tenantâ€™s improvements and other matters arising out of the lease as it thinks fit.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2024-01-04"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-1994-1443-schedule-2-paragraph-47-11-2026-03-09",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.11 â€” Preliminary hearing",
+                        "citation":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.11",
+                        "date":  "1994",
+                        "url":  "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.11/2026-03-09",
+                        "excerpt":  "47.11 1 Unless a commercial action is withdrawn under rule 47.9 from the Commercial Roll then, at the preliminary hearing of a commercial action in which an election has been made under rule 47.3(1), the commercial judgeâ€” a shall determine whether and to what extent and in what manner further specification of the claim and defences should be provided; b may make an order in respect of any of the following matters:â€” i detailed written pleadings to be made by a party either generally or restricted to particular issues; ii a statement of facts to be made by one or more parties either generally or restricted to particular issues; iii the allowing of an amendment by a party to his pleadings; iv disclosure of the identity of witnesses and the existence and nature of documents relating to the action or authority to recover documents either generally or specifically; v documents constituting, evidencing or relating to the subject-matter of the action or any invoices, correspondence or similar documents relating to it to be lodged in process within a specified period; vi each party to lodge in process, and sent to every other party, a list of witnesses; vii reports of skilled persons or witness statements to be lodged in process; viii affidavits concerned with any of the issues in the action to be lodged in process; and ix the action to proceed to a hearing without any further preliminary procedure either in relation to the whole or any particular aspect of the action; c may fix the period within which any such order shall be complied with; d may continue the preliminary hearing to a date to be appointed by him; and e may make such other order as he thinks fit for the speedy determination of the action. 2 Where the commercial judge makes an order under paragraph (1)(b)(i) or (ii",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2012-11-19"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2006-46-section-700-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Companies Act 2006, s. 700 â€” Release of company\u0027s rights under contract for off-market purchase",
+                        "citation":  "Companies Act 2006, s. 700",
+                        "date":  "2006",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2006/46/section/700/2026-07-16",
+                        "excerpt":  "700 1 An agreement by a company to release its rights under a contract approved under section 694 (authorisation of off-market purchase) is void unless the terms of the release agreement are approved in advance in accordance with this section. 2 The terms of the proposed agreement must be authorised by a . . . resolution of the company before the agreement is entered into. 3 That authority may be varied, revoked or from time to time renewed by a . . . resolution of the company. 4 In the case of a public company a resolution conferring, varying or renewing authority must specify a date on which the authority is to expire, which must not be later than five years after the date on which the resolution is passed. 5 The provisions ofâ€” section 698 (exercise of voting rights), and section 699 (disclosure of details of variation), apply to a resolution authorising a proposed release agreement as they apply to a resolution authorising a proposed variation.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2013-04-30"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-2016-1024-rule-10-123-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (England and Wales) Rules 2016, r. 10.123 â€” Power of court to order sale",
+                        "citation":  "The Insolvency (England and Wales) Rules 2016, r. 10.123",
+                        "date":  "2016",
+                        "url":  "https://www.legislation.gov.uk/uksi/2016/1024/rule/10.123/2026-07-16",
+                        "excerpt":  "10 1 The court may order that the land, or any specified part of it, be sold and any party bound by the order and in possession of the land or part, or in receipt of the rents and profits from it, may be ordered to deliver possession or receipt to the purchaser or to such other person as the court may direct. 2 The court mayâ€” a permit the person having the conduct of the sale to sell the land in such manner as that person thinks fit; or b direct that the land be sold as directed by the order. 3 The court\u0027s order may contain directionsâ€” a appointing the person to have the conduct of the sale; b fixing the manner of sale (whether by contract conditional on the court\u0027s approval, private treaty, public auction, or otherwise); c settling the particulars and conditions of sale; d for obtaining evidence of the value of the property and for fixing a reserve or minimum price; e requiring particular persons to join in the sale and conveyance; f requiring the payment of the purchase money into court, or to trustees or others; or g if the sale is to be by public auction, fixing the security (if any) to be given by the auctioneer, and the auctioneer\u0027s remuneration. 4 The court may direct that, if the sale is to be by public auction, the mortgagee may bid on the mortgagee\u0027s own behalf. 5 Nothing in this rule or rule 10.124 affects the rights in rem of creditors or third parties protected under Article 8 of the EU Regulation .",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2017-12-08"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-2016-1024-rule-15-32-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (England and Wales) Rules 2016, r. 15.32 â€” Calculation of voting rights: special cases",
+                        "citation":  "The Insolvency (England and Wales) Rules 2016, r. 15.32",
+                        "date":  "2016",
+                        "url":  "https://www.legislation.gov.uk/uksi/2016/1024/rule/15.32/2026-07-16",
+                        "excerpt":  "15 A1 In a decision procedure in respect of a moratorium under Part A1 of the Act, a creditor under a hire-purchase agreement is entitled to vote in respect of the debt due and payable by the company at the decision date. B1 In calculating the amount of any debt for the purpose of paragraph (A1) no account is to be taken of any amount attributable to the exercise of any right under the relevant agreement so far as the right has become exercisable solely by virtue of a moratorium for the company coming into force. 1 In an administration, a creditor under a hire-purchase agreement is entitled to vote in respect of the amount of the debt due and payable by the company on the date on which the company entered administration. 2 In calculating the amount of any debt for the purpose of paragraph (1), no account is to be taken of any amount attributable to the exercise of any right under the relevant agreement so far as the right has become exercisable solely by virtue ofâ€” a the making of an administration application; b a notice of intention to appoint an administrator or any matter arising as a consequence of the notice; or c the company entering administration. 3 Any voting rights which a creditor might otherwise exercise in respect of a claim in a creditors\u0027 voluntary winding up or a winding up by the court of an authorised deposit-taker are reduced by a sum equal to the amount of that claim in relation to which the scheme manager, by virtue of its having delivered a statement under rule 15.29, is entitled to exercise voting rights.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2024-03-19"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2024-22-schedule-4-paragraph-36-2025-03-03",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Leasehold and Freehold Reform Act 2024, para. 36 â€” Lease not subject to a rent review",
+                        "citation":  "Leasehold and Freehold Reform Act 2024, para. 36",
+                        "date":  "2024",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2024/22/schedule/4/paragraph/36/2025-03-03",
+                        "excerpt":  "36 1 This paragraph applies to a lease if the rent under the lease is not subject to a rent review at any time during the unexpired term of the lease. 2 That includes a case whereâ€” a the rent under the lease is subject to a rent review, but b the terms of the rent review are such that there will be no further rent reviews during the unexpired term of the lease. 3 The term value is determined using this formulaâ€” r Ã— 1 - 1 1 + c n c whereâ€” c is the applicable capitalisation rate; r is the rent (but see sub-paragraph (4) ); n is the length (in years) of the unexpired term of the lease. 4 If paragraph 26 (3) requires the notional annual rent to be used instead of the rent to determine the term value of the lease, r is the notional annual rent."
+                    },
+                    {
+                        "id":  "uk-uksi-1998-3132-rule-3-17-2026-04-06",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Civil Procedure Rules 1998, r. 3.17 â€” Court to have regard to budgets and to take account of costs",
+                        "citation":  "The Civil Procedure Rules 1998, r. 3.17",
+                        "date":  "1998",
+                        "url":  "https://www.legislation.gov.uk/uksi/1998/3132/rule/3.17/2026-04-06",
+                        "excerpt":  "3.17 1 When making any case management decision, the court will have regard to any available budgets of the parties and will take into account the costs involved in each procedural step. 2 Paragraph (1) applies whether or not the court has made a costs management order. 3 Subject to rule 3.15A, the courtâ€” a may not approve costs incurred up to and including the date of any costs management hearing; but b may record its comments on those costs and take those costs into account when considering the reasonableness and proportionality of all budgeted costs. 4 If an interim application is made but is not included in a budget, the court may, if it considers it reasonable not to have included the application in the budget, treat the costs of such interim application as additional to the approved budgets.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2021-04-06"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2006-46-section-176-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Companies Act 2006, s. 176 â€” Duty not to accept benefits from third parties",
+                        "citation":  "Companies Act 2006, s. 176",
+                        "date":  "2006",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2006/46/section/176/2026-07-16",
+                        "excerpt":  "176 1 A director of a company must not accept a benefit from a third party conferred by reason ofâ€” a his being a director, or b his doing (or not doing) anything as director. 2 A â€œ third party â€ means a person other than the company, an associated body corporate or a person acting on behalf of the company or an associated body corporate. 3 Benefits received by a director from a person by whom his services (as a director or otherwise) are provided to the company are not regarded as conferred by a third party. 4 This duty is not infringed if the acceptance of the benefit cannot reasonably be regarded as likely to give rise to a conflict of interest. 5 Any reference in this section to a conflict of interest includes a conflict of interest and duty and a conflict of duties.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2026-07-16"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2010-8-section-259NED-2026-03-18",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Taxation (International and Other Provisions) Act 2010, s. 259NED â€” Release of connected companies debts",
+                        "citation":  "Taxation (International and Other Provisions) Act 2010, s. 259NED",
+                        "date":  "2010",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2010/8/section/259NED/2026-03-18",
+                        "excerpt":  "259NED 1 This section is to be read with section 259NEB (relevant debt relief circumstances: introductory). 2 The circumstances in this section areâ€” a the relevant release takes place in an accounting period for whichâ€” i an amortised cost basis of accounting is used in respect of the debtor relationship, and ii the debtor relationship is a connected companies relationship, and b the release is neitherâ€” i a deemed release, nor ii a release of relevant rights.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2017-11-16"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-2016-1024-rule-19-4-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Insolvency (England and Wales) Rules 2016, r. 19.4 â€” Notice of disclaimer of leasehold property (sections 179 and 317)",
+                        "citation":  "The Insolvency (England and Wales) Rules 2016, r. 19.4",
+                        "date":  "2016",
+                        "url":  "https://www.legislation.gov.uk/uksi/2016/1024/rule/19.4/2026-07-16",
+                        "excerpt":  "19 Where a notice of disclaimer relates to leasehold property the office-holder must serve any copies of the notice of disclaimer which are required by either section 179 (winding up) or section 317 (bankruptcy) within seven business days after the date of the notice of disclaimer.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2017-04-06"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2010-8-section-259NEE-2026-03-18",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Taxation (International and Other Provisions) Act 2010, s. 259NEE â€” Release of connected companies debts during creditorâ€™s insolvency",
+                        "citation":  "Taxation (International and Other Provisions) Act 2010, s. 259NEE",
+                        "date":  "2010",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2010/8/section/259NEE/2026-03-18",
+                        "excerpt":  "259NEE 1 This section is to be read with section 259NEB (relevant debt relief circumstances: introductory). 2 The circumstances in this section areâ€” a the relevant release takes place in an accounting period for which an amortised cost basis of accounting is used in respect of the debtor relationship, b condition A, B, C, D or E in section 357 of CTA 2009 is met in relation to the payer, c immediately before the time when any of those conditions was first met the debtor relationship was a connected companies relationship, and d immediately after that time it was not such a relationship.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2017-11-16"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-1994-1443-schedule-2-paragraph-47-8-2026-03-09",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.8 â€” Commercial Roll",
+                        "citation":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.8",
+                        "date":  "1994",
+                        "url":  "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.8/2026-03-09",
+                        "excerpt":  "47.8 1 All proceedings in an action in which an election has been made under rule 47.3(1) or which has been transferred under rule 47.10 shall, in the Outer House, be heard and determined on the Commercial Roll on such dates and at such times as shall be fixed by the commercial judge. 2 A commercial action shall call on the Commercial Roll for a preliminary hearing within 14 days after defences have been lodged. 3 The appearance of a commercial action on the Commercial Roll for a hearing on a specified date shall not affect the right of any party to apply by motion at any time under these Rules.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 1948-01-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-1994-1443-schedule-2-paragraph-47-2-2026-03-09",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.2 â€” Proceedings before commercial judge",
+                        "citation":  "Act of Sederunt (Rules of the Court of Session 1994) 1994, para. 47.2",
+                        "date":  "1994",
+                        "url":  "https://www.legislation.gov.uk/uksi/1994/1443/schedule/2/paragraph/47.2/2026-03-09",
+                        "excerpt":  "47.2 All proceedings in the Outer House in a commercial action shall be brought before a judge of the court nominated by the Lord President as a commercial judge or, where a commercial judge is not available, any other judge of the court (including the vacation judge); and â€œcommercial judgeâ€ shall be construed accordingly.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 1948-01-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-1998-3132-rule-24-2-2026-04-06",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Civil Procedure Rules 1998, r. 24.2 â€” Types of proceedings in which summary judgment is available",
+                        "citation":  "The Civil Procedure Rules 1998, r. 24.2",
+                        "date":  "1998",
+                        "url":  "https://www.legislation.gov.uk/uksi/1998/3132/rule/24.2/2026-04-06",
+                        "excerpt":  "24.2 The court may give summary judgmentâ€” a against a claimant in any type of proceedings; b against a defendant in any type of proceedings except proceedings for possession of residential premises against a mortgagor or tenant or contract-holder, or against a former tenant or former contract-holder holding over with protected occupancy.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2023-10-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-uksi-1998-3132-rule-32-18-2026-04-06",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "regulation",
+                        "title":  "The Civil Procedure Rules 1998, r. 32.18 â€” Notice to admit facts",
+                        "citation":  "The Civil Procedure Rules 1998, r. 32.18",
+                        "date":  "1998",
+                        "url":  "https://www.legislation.gov.uk/uksi/1998/3132/rule/32.18/2026-04-06",
+                        "excerpt":  "32.18 1 A party may serve notice on another party requiring him to admit the facts, or the part of the case of the serving party, specified in the notice. 2 A notice to admit facts must be served no later than 21 days before the trial. 3 Where the other party makes any admission in response to the notice, the admission may be used against him onlyâ€” a in the proceedings in which the notice to admit is served; and b by the party who served the notice. 4 The court may allow a party to amend or withdraw any admission made by him on such terms as it thinks just.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2007-10-01"
+                                     }
+                                 ]
+                    },
+                    {
+                        "id":  "uk-ukpga-2006-46-section-142-2026-07-16",
+                        "provider":  "legislation",
+                        "jurisdiction":  "uk",
+                        "type":  "statute",
+                        "title":  "Companies Act 2006, s. 142 â€” Protection of third parties in other cases where subsidiary acting as dealer in securities",
+                        "citation":  "Companies Act 2006, s. 142",
+                        "date":  "2006",
+                        "url":  "https://www.legislation.gov.uk/ukpga/2006/46/section/142/2026-07-16",
+                        "excerpt":  "142 1 This section applies whereâ€” a a subsidiary that is a dealer in securities has purportedly acquired shares in its holding company in contravention of the prohibition in section 136, and b a person acting in good faith has agreed, for value and without notice of the contravention, to acquire shares in the holding companyâ€” i from the subsidiary, or ii from someone who has purportedly acquired the shares after their disposal by the subsidiary. 2 A transfer to that person of the shares mentioned in subsection (1)(a) has the same effect as it would have had if their original acquisition by the subsidiary had not been in contravention of the prohibition.",
+                        "meta":  [
+                                     {
+                                         "label":  "In force",
+                                         "value":  "from 2009-10-01"
+                                     }
+                                 ]
+                    }
+                ],
+    "retrieval":  {
+                      "concepts":  [
+                                       "lease-disclaimer-insolvency",
+                                       "insolvency-office-holder",
+                                       "landlord-claims"
+                                   ],
+                      "queries":  [
+                                      "Can a liquidator disclaim a commercial lease with six years to run, what becomes of pre-liquidation rent arrears, and must the landlord mitigate by reletting?",
+                                      "reject an unexpired lease",
+                                      "disclaimer of onerous property",
+                                      "assume or reject",
+                                      "What authority and procedural route, if any, is available to a liquidator of this tenant to disclaim this commercial lease, and what facts or objections may affect that route?",
+                                      "If the lease is disclaimed, what are the consequences for the leasehold relationship, Northstarâ€™s possession and reletting options, and the rights or liabilities of relevant third parties?"
+                                  ],
+                      "deepened":  0,
+                      "usable":  24,
+                      "retrieved":  24
+                  }
+}

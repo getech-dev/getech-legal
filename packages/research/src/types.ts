@@ -1,0 +1,345 @@
+// Research MVP — shared types.
+// The closed-universe rule lives here: a source can only exist with a provider
+// from ALLOWED_PROVIDERS, and the verifier rejects findings citing anything else.
+
+export const ALLOWED_PROVIDERS = [
+  "courtlistener",
+  "govinfo",
+  "ecfr",
+  "federalregister",
+  "vaquill",
+  "canlii",
+  "a2aj",
+  "justicelaws",
+  "legislation",
+  "findcaselaw",
+  "scotcourts",
+  "judiciaryni",
+  "eurlex",
+  "hudoc",
+] as const;
+
+export type ProviderId = (typeof ALLOWED_PROVIDERS)[number];
+
+// "eu" is the European bucket as a lawyer scans it, not a statement about
+// membership: it carries EU law and CJEU judgments from EUR-Lex alongside
+// Strasbourg judgments from HUDOC, which are Council of Europe, not EU. The
+// provider labels keep that distinction visible where it matters.
+export type Jurisdiction = "us" | "ca" | "uk" | "eu";
+
+export const ALL_JURISDICTIONS: Jurisdiction[] = ["us", "ca", "uk", "eu"];
+
+/**
+ * Jurisdictions the product will not yet claim to cover.
+ *
+ * Canada is here on coverage, not capability. The pieces work — Justice Laws
+ * carries federal statutes in full, A2AJ carries full-text judgments across 29
+ * collections, and CanLII resolves citations — but the map has holes a lawyer
+ * would fall into. A2AJ has the Ontario Court of Appeal and NOT the Ontario
+ * Superior Court, so the trial court of the largest province is absent; Alberta,
+ * Quebec, Manitoba and Saskatchewan have no case coverage at all; and most
+ * collections begin around 2000. CanLII would close the gap but its API is
+ * metadata only, so it can verify a citation and never evidence a proposition.
+ *
+ * A jurisdiction that answers confidently on a Federal Court immigration point
+ * and silently knows nothing about an Ontario contract dispute is worse than
+ * one that says "not yet", so it is offered as neither until the map is honest.
+ * The providers stay wired and tested; removing "ca" from this list is the
+ * whole of turning them on.
+ */
+export const COMING_SOON_JURISDICTIONS: Jurisdiction[] = ["ca"];
+
+/** What a user may actually search. The picker shows the rest, disabled. */
+export const SELECTABLE_JURISDICTIONS: Jurisdiction[] = ALL_JURISDICTIONS.filter(
+  (j) => !COMING_SOON_JURISDICTIONS.includes(j),
+);
+
+export function isComingSoon(jurisdiction: Jurisdiction): boolean {
+  return COMING_SOON_JURISDICTIONS.includes(jurisdiction);
+}
+
+export type SourceType = "case" | "statute" | "regulation";
+
+/**
+ * Provider metadata worth showing a reader — and deliberately NOT evidence.
+ *
+ * HUDOC records which Convention articles a case engaged and its one-line
+ * conclusion. That is real, useful information for someone deciding whether to
+ * open a judgment, but it is not the court's reasoning. It is kept out of the
+ * evidence block the model reads, out of `isSubstantive`, and out of the
+ * verifier, so nothing here can ever be paraphrased as a holding.
+ */
+export type SourceNote = {
+  label: string;
+  value: string;
+};
+
+export type LegalSource = {
+  id: string;
+  provider: ProviderId;
+  jurisdiction: Jurisdiction;
+  type: SourceType;
+  title: string;
+  citation?: string;
+  court?: string;
+  date?: string;
+  url: string;
+  excerpt: string;
+  /**
+   * Territorial extent exactly as the instrument declares it — "E+W", "E+W+S",
+   * "N.I." — where the repository publishes it. Present today only on UK
+   * legislation, which carries it as CLML's RestrictExtent.
+   *
+   * This is DECLARED law, not an inference from a title or a URL, and that is
+   * the whole point of keeping it: `jurisdiction: "uk"` is a bucket of four
+   * legal systems, and the alternative to reading this attribute is guessing
+   * between them. Absent means the repository did not say, which is not the
+   * same as "applies everywhere" and must not be read as it.
+   */
+  extent?: string;
+  /** Shown on the desk only. Never sent to the model — see SourceNote. */
+  meta?: SourceNote[];
+  /**
+   * How many later authorities cite this one, where the repository knows.
+   *
+   * Unlike `meta`, this DOES influence what the model reads: it nudges the
+   * relevance ordering, so that two sources matching the question equally well
+   * are not treated as equally useful when one has been followed fifty times
+   * and the other never. It is still never quoted, cited, or shown to the
+   * model as text.
+   */
+  citedBy?: number;
+  /** Court-reported publication/precedential status, when supplied. */
+  precedentialStatus?: string;
+};
+
+export type SweepStatus =
+  | "ok"
+  /**
+   * The repository answered, and had nothing. This is the only status that means
+   * "no such law here", and it is reserved for a call that actually succeeded.
+   */
+  | "empty"
+  /** Some phrasings failed. What came back is real but incomplete — not "nothing". */
+  | "partial"
+  | "error"
+  | "not_connected"
+  /** Reachable, but the licence does not cover what this engine would do to it. */
+  | "not_licensed"
+  | "skipped";
+
+export type Sweep = {
+  provider: ProviderId;
+  label: string;
+  jurisdiction: Jurisdiction;
+  status: SweepStatus;
+  found: number;
+  ms: number;
+  detail?: string;
+  /** How many of the phrasings issued to this repository failed outright. */
+  failed?: number;
+  /** How many were issued, so `failed` can be read as a proportion. */
+  issued?: number;
+};
+
+/**
+ * A sweep whose result cannot be read as an absence of law.
+ *
+ * Used to stop the engine reporting "the repositories returned no authority"
+ * when the truth is that some of them never answered. That sentence, shown to a
+ * lawyer, is the most damaging thing this system could get wrong: it invites
+ * them to conclude there is no authority on a point when nobody looked.
+ */
+export function isDegraded(sweep: Sweep): boolean {
+  return (
+    sweep.status === "error" ||
+    sweep.status === "partial" ||
+    sweep.status === "not_connected" ||
+    sweep.status === "not_licensed"
+  );
+}
+
+export type Finding = {
+  text: string;
+  sourceIds: string[];
+  adverse: boolean;
+};
+
+export type DroppedFinding = {
+  text: string;
+  reason: string;
+};
+
+// The memo is the same research rendered as a document. The model supplies the
+// prose and, per proposition, WHICH sources back it — never a citation string.
+// Numbering, supra forms and citation formatting are computed in code, so the
+// document's citations cannot be hallucinated even in principle.
+export type MemoProposition = {
+  text: string;
+  sourceIds: string[];
+};
+
+export type Memo = {
+  title: string;
+  paragraphs: MemoProposition[][];
+};
+
+// What retrieval actually did, so the UI can show it rather than assert it.
+export type Retrieval = {
+  /** Concept ids from the vocabulary map that matched the question. */
+  concepts: string[];
+  /** The search strings actually issued. */
+  queries: string[];
+  /** Documents whose full text was fetched and reduced to passages. */
+  deepened: number;
+  /** Documents that carry text a model can reason from. */
+  usable: number;
+  /** Documents retrieved in total. */
+  retrieved: number;
+  /**
+   * Authorities the lawyer named and the engine went and fetched directly,
+   * with whether each one actually arrived.
+   *
+   * Reported rather than assumed, because a named provision that failed to
+   * resolve is the one outcome a reader must not have to infer from silence.
+   */
+  targeted?: { citation: string; resolved: boolean; detail?: string }[];
+  /** Governing provisions fetched from a reviewed concept-to-authority map. */
+  discoveredAuthorities?: { citation: string; resolved: boolean; detail?: string }[];
+  /**
+   * Documents whose full text was NOT fetched because a repository's rate limit
+   * was reached, not because they were irrelevant.
+   *
+   * Counted so the desk can say so. A source that arrived as a case name and a
+   * citation, with no text behind it, looks identical to one whose text simply
+   * had nothing useful in it — and a lawyer reading a thin result needs to know
+   * which of those happened. Same rule as `isDegraded`: a limit we hit must
+   * never read as an absence of law.
+   */
+  deepenSkipped?: number;
+  /** Provider calls issued, against the run's ceiling. See PROVIDER_CALL_BUDGET. */
+  providerCalls?: { issued: number; budget: number };
+  /**
+   * Sources dropped because they belong to a legal system this matter does not
+   * engage — the Northern Irish Order in an English matter, the Oregon decision
+   * in a federal one. Counted, not hidden: a filter nobody can see is a filter
+   * nobody can question.
+   */
+  offSystem?: number;
+  /** Coverage is owned by a confirmed issue, never inferred from a global pool. */
+  issueCoverage?: IssueCoverage[];
+};
+
+export type IssueCoverageStatus =
+  | "covered"
+  | "thin"
+  | "uncovered"
+  | "provider-failed"
+  | "budget-exhausted";
+
+export type IssueCoverage = {
+  issueId: string;
+  question: string;
+  queries: string[];
+  sourceIds: string[];
+  usableSourceIds: string[];
+  status: IssueCoverageStatus;
+};
+
+/**
+ * A precondition that stopped the run — not a crash. These are shown to the
+ * user as an explanation and a next step, never as a stack trace.
+ */
+export type ProblemCode =
+  | "invalid_question"
+  | "no_credential"
+  | "rate_limited"
+  | "no_evidence"
+  | "thin_evidence"
+  | "provider_failure"
+  | "unknown";
+
+export type ResearchProblem = {
+  code: ProblemCode;
+  /** One line, plain language, no jargon. */
+  title: string;
+  /** What actually happened, in terms the reader can act on. */
+  detail: string;
+  /** What to do about it. Omitted when there is nothing the user can do. */
+  remedy?: string;
+  /** Whether asking again, unchanged, could succeed. */
+  retryable: boolean;
+};
+
+export type Verification = {
+  kept: number;
+  dropped: DroppedFinding[];
+  usCitationsChecked: number;
+  usCitationsUnmatched: string[];
+  /**
+   * Which citation scan ran. Pattern matching is the floor and always runs; the
+   * model-assisted extractor widens recall over the long tail of citation
+   * spellings but can be unavailable, and a check that quietly does less than it
+   * did yesterday is exactly the thing this product should state rather than hide.
+   */
+  citationScan?: "patterns+model" | "patterns-only";
+  /** Why the model-assisted scan did not run. Absent when it did. */
+  citationScanDetail?: string;
+};
+
+export type ResearchRun = {
+  question: string;
+  jurisdictions: Jurisdiction[];
+  startedAt: string;
+  ms: number;
+  sweeps: Sweep[];
+  sources: LegalSource[];
+  findings: Finding[];
+  memo?: Memo;
+  retrieval?: Retrieval;
+  problem?: ResearchProblem;
+  verification: Verification;
+  insufficient: boolean;
+  insufficientReason?: string;
+  model: string;
+  refused?: boolean;
+  /**
+   * Receipt for this survey's evidence, so the brief can be written from it
+   * without sweeping every repository a second time. Opaque and server-minted:
+   * presenting it retrieves evidence, it can never nominate any.
+   */
+  runToken?: string;
+  /** True when the brief was written from a survey's evidence rather than a re-sweep. */
+  evidenceReused?: boolean;
+};
+
+/**
+ * Why a repository is or is not usable right now.
+ *
+ * `connected` alone could not express this. A repository can be perfectly
+ * reachable, need no key at all, and still be one this engine must not touch —
+ * Find Case Law is reachable and unlicensed for computational use, and Canada's
+ * three are connected and deliberately withheld on coverage. Collapsing those
+ * into "connected" is how a count of ten repositories comes to be shown for a
+ * product that can search seven.
+ */
+export type Availability =
+  /** Reachable, licensed, and in a jurisdiction we offer. Counts as coverage. */
+  | "searchable"
+  /** Would work, but no credential is configured. */
+  | "needs_key"
+  /** Reachable and credentialed, but the licence does not permit our use. */
+  | "needs_licence"
+  /** Withheld deliberately — the jurisdiction is not offered yet. */
+  | "coming_soon";
+
+export type ProviderStatus = {
+  provider: ProviderId;
+  label: string;
+  jurisdiction: Jurisdiction;
+  covers: string;
+  /** Credentials and reachability only. Orthogonal to whether we may use it. */
+  connected: boolean;
+  availability: Availability;
+  detail: string;
+};

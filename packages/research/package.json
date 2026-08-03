@@ -1,0 +1,20 @@
+{
+  "name": "@getech/research",
+  "version": "0.1.0",
+  "private": true,
+  "exports": { "./*": "./src/*.ts" },
+  "scripts": {
+    "check": "tsx scripts/research-checks/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.1.0",
+    "docx": "^9.7.1",
+    "pdf-parse": "^2.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
