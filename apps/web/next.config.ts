@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@getech/research"],
+  transpilePackages: ["@getech/database", "@getech/research"],
   output: "standalone",
   turbopack: { root: path.resolve(__dirname, "../..") },
   async headers() {
@@ -14,10 +14,14 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" }
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" }
         ]
       },
-      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/login", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/workspace", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/research", headers: [{ key: "Cache-Control", value: "private, no-store" }] }
     ];
   }
 };

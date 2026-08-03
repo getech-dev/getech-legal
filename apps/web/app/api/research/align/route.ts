@@ -1,14 +1,8 @@
 import { createAlignmentPlan } from "@getech/research/alignment/openai";
 import { legalModuleUnavailable } from "@/app/api/_lib/modules";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
-import { cookies } from "next/headers";
-import {
-  PREVIEW_COOKIE,
-  previewGateConfigured,
-  previewGateEnabled,
-  productionResearchMisconfigured,
-  validPreviewSession,
-} from "@getech/research/preview-session";
+import { requireApiSession } from "@/lib/auth/session";
+import { recordPilotEvent } from "@/lib/pilot/usage";
 import {
   SELECTABLE_JURISDICTIONS,
   type Jurisdiction,
@@ -36,14 +30,9 @@ export async function POST(request: Request): Promise<Response> {
   if (process.env.RESEARCH_ALIGNMENT_ENABLED !== "true") {
     return jsonError("Research alignment is not enabled.", 404);
   }
-  if (!previewGateConfigured() || productionResearchMisconfigured()) {
-    return jsonError("Research preview access is not configured correctly.", 503);
-  }
-  const gated = previewGateEnabled();
-  const authenticated = validPreviewSession(
-    (await cookies()).get(PREVIEW_COOKIE)?.value,
-  );
-  if (gated && !authenticated) return jsonError("Preview access is required.", 401);
+  const pilotSession = process.env.PILOT_AUTH_ENABLED === "true" ? await requireApiSession() : null;
+  if (pilotSession instanceof Response) return pilotSession;
+  if (pilotSession && !pilotSession.legalEnabled) return jsonError("Legal is not enabled.", 403);
 
   let body: Body;
   try {
@@ -58,6 +47,7 @@ export async function POST(request: Request): Promise<Response> {
   if (instruction.length < 12) {
     return jsonError("Add enough detail for the system to understand the matter.", 400);
   }
+  if (pilotSession) await recordPilotEvent(pilotSession, "research.alignment", "started");
   if (instruction.length > MAX_INSTRUCTION_CHARS) {
     return jsonError(
       `The instruction exceeds ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters. Upload long material through the document or transcript workflow.`,
@@ -75,7 +65,7 @@ export async function POST(request: Request): Promise<Response> {
   const jurisdictions = [...new Set(requested)];
 
   const verdict = guardResearchRequest(request, {
-    authenticated: gated && authenticated,
+    authenticated: Boolean(pilotSession),
   });
   if (!verdict.ok) {
     return Response.json(

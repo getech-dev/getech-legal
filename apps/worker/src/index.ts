@@ -1,7 +1,39 @@
 import { closeDatabase, database } from "@getech/database";
+import { createHmac } from "node:crypto";
 
 const workerId = `${process.env.RENDER_SERVICE_NAME ?? "local-worker"}:${process.pid}`;
 let stopping = false;
+let lastHeartbeat = 0;
+
+async function sendHeartbeat(): Promise<void> {
+  const url = process.env.ADMIN_TELEMETRY_URL;
+  const deploymentId = process.env.ADMIN_TELEMETRY_DEPLOYMENT_ID;
+  const secret = process.env.ADMIN_TELEMETRY_SECRET;
+  if (!url || !deploymentId || !secret || Date.now() - lastHeartbeat < 60_000) return;
+  lastHeartbeat = Date.now();
+  const counts = await database().query(
+    `select
+       (select count(*)::int from pilot_sessions where revoked_at is null and expires_at > now() and last_seen_at > now() - interval '15 minutes') as active_users,
+       (select coalesce(sum(research_runs),0)::int from pilot_usage_daily where usage_date=current_date) as research_runs,
+       (select count(*)::int from jobs where status = 'queued') as jobs_queued,
+       (select count(*)::int from jobs where status = 'failed') as jobs_failed`,
+  );
+  const row = counts.rows[0];
+  const raw = JSON.stringify({
+    timestamp: new Date().toISOString(),
+    version: (process.env.RENDER_GIT_COMMIT || 'local').slice(0, 40),
+    status: Number(row.jobs_failed) > 0 ? 'degraded' : 'healthy',
+    latencyMs: 0,
+    activeUsers: Number(row.active_users),
+    researchRuns: Number(row.research_runs),
+    jobsQueued: Number(row.jobs_queued),
+    jobsFailed: Number(row.jobs_failed),
+    errorFingerprints: [],
+  });
+  const signature = createHmac('sha256', secret).update(raw).digest('hex');
+  const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-getech-deployment': deploymentId, 'x-getech-signature': signature }, body: raw, signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`Admin telemetry returned ${response.status}`);
+}
 
 async function claimJob() {
   const client = await database().connect();
@@ -70,6 +102,7 @@ async function fail(id: string, error: unknown) {
 
 async function run() {
   while (!stopping) {
+    try { await sendHeartbeat(); } catch (error) { console.error(error instanceof Error ? error.message : error); }
     const job = await claimJob();
     if (!job) {
       await new Promise((resolve) => setTimeout(resolve, 1500));

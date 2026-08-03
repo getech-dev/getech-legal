@@ -2793,3 +2793,4 @@
     grid-template-columns: 1fr;
   }
 }
+.lw-engine-track button.is-locked { opacity: .38; cursor: not-allowed; filter: grayscale(1); }

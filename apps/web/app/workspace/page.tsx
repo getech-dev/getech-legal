@@ -3,6 +3,9 @@ import { Instrument_Sans, Newsreader } from 'next/font/google'
 import { LegalWorkspace } from './workspace'
 import type { Engine } from './data'
 import { moduleEnabled } from '@/app/_lib/modules'
+import { requireSession } from '@/lib/auth/session'
+
+export const dynamic = 'force-dynamic'
 
 // Scoped to this route only — the rest of the site keeps its own type stack.
 const workspaceSans = Instrument_Sans({
@@ -55,8 +58,9 @@ export default async function LegalWorkspacePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const adminEnabled = moduleEnabled('admin')
-  const legalEnabled = moduleEnabled('legal')
+  const pilot = process.env.PILOT_AUTH_ENABLED === 'true' ? await requireSession() : null
+  const adminEnabled = moduleEnabled('admin') && (pilot?.adminEnabled ?? true)
+  const legalEnabled = moduleEnabled('legal') && (pilot?.legalEnabled ?? true)
   const enabledEngines: Engine[] = [
     ...(adminEnabled ? (['admin'] as const) : []),
     ...(legalEnabled ? (['legal'] as const) : []),

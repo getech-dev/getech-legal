@@ -291,16 +291,21 @@ export function LegalWorkspace({
         <div className="lw-engine">
           <p className="lw-engine-label">Engines</p>
           <div className="lw-engine-track" role="group" aria-label="Engine">
-            {enabledEngines.map((e) => (
+            {(['admin', 'legal'] as Engine[]).map((e) => {
+              const enabled = enabledEngines.includes(e)
+              return (
               <button
                 key={e}
                 aria-pressed={engine === e}
-                className={engine === e ? 'on' : ''}
+                aria-disabled={!enabled}
+                className={`${engine === e ? 'on' : ''} ${!enabled ? 'is-locked' : ''}`}
                 onClick={() => switchEngine(e)}
+                title={enabled ? undefined : `${e === 'admin' ? 'Admin' : 'Legal'} is not included in this pilot`}
               >
                 {e === 'admin' ? 'Admin' : 'Legal'}
               </button>
-            ))}
+              )
+            })}
           </div>
         </div>
 

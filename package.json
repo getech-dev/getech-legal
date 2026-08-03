@@ -10,7 +10,8 @@
     "worker": "npm run start --workspace @getech/worker",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspace @getech/web",
-    "check:research": "npm run check --workspace @getech/research"
+    "check:research": "npm run check --workspace @getech/research",
+    "pilot:create": "node scripts/create-pilot-user.mjs"
   },
   "engines": { "node": ">=20.9.0" },
   "overrides": {

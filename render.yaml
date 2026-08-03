@@ -5,14 +5,30 @@ services:
     region: frankfurt
     buildCommand: npm ci && npm run build
     startCommand: npm run start
-    healthCheckPath: /workspace
+    healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
         sync: false
       - key: MODULE_ADMIN
-        value: true
+        value: false
       - key: MODULE_LEGAL
         value: true
+      - key: PILOT_AUTH_ENABLED
+        value: true
+      - key: PILOT_SESSION_HOURS
+        value: 8
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: COURTLISTENER_TOKEN
+        sync: false
+      - key: GOVINFO_API_KEY
+        sync: false
+      - key: ADMIN_TELEMETRY_URL
+        sync: false
+      - key: ADMIN_TELEMETRY_DEPLOYMENT_ID
+        sync: false
+      - key: ADMIN_TELEMETRY_SECRET
+        sync: false
       - key: NODE_VERSION
         value: 20.19.0
 
@@ -27,3 +43,9 @@ services:
         sync: false
       - key: NODE_VERSION
         value: 20.19.0
+      - key: ADMIN_TELEMETRY_URL
+        sync: false
+      - key: ADMIN_TELEMETRY_DEPLOYMENT_ID
+        sync: false
+      - key: ADMIN_TELEMETRY_SECRET
+        sync: false

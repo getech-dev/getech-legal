@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@getech/database": "*",
     "@getech/research": "*",
     "docx": "^9.7.1",
     "framer-motion": "^12.41.0",

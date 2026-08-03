@@ -7,14 +7,8 @@ import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard"
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
 import { SELECTABLE_JURISDICTIONS, isDegraded } from "@getech/research/types";
 import type { ResearchProblem, ResearchRun } from "@getech/research/types";
-import { cookies } from "next/headers";
-import {
-  PREVIEW_COOKIE,
-  previewGateConfigured,
-  previewGateEnabled,
-  productionResearchMisconfigured,
-  validPreviewSession,
-} from "@getech/research/preview-session";
+import { requireApiSession } from "@/lib/auth/session";
+import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
@@ -88,29 +82,9 @@ function halt(run: ResearchRun, problem: ResearchProblem, t0: number): Response 
 export async function POST(req: Request): Promise<Response> {
   const unavailable = legalModuleUnavailable();
   if (unavailable) return unavailable;
-  if (!previewGateConfigured() || productionResearchMisconfigured()) {
-    return fail({
-      code: "no_credential",
-      title: "Research access is not configured",
-      detail:
-        "The preview gate needs a random access code of at least 24 characters and a distinct session secret of at least 32 characters.",
-      remedy: "Ask the preview administrator to correct the deployment settings.",
-      retryable: false,
-    });
-  }
-  const gated = previewGateEnabled();
-  const authenticated = validPreviewSession(
-    (await cookies()).get(PREVIEW_COOKIE)?.value,
-  );
-  if (gated && !authenticated) {
-    return fail({
-      code: "no_credential",
-      title: "Preview access required",
-      detail: "Enter the preview access code to use the research engine.",
-      remedy: "Return to the research screen and enter the code supplied with your invitation.",
-      retryable: false,
-    });
-  }
+  const pilotSession = process.env.PILOT_AUTH_ENABLED === "true" ? await requireApiSession() : null;
+  if (pilotSession instanceof Response) return pilotSession;
+  if (pilotSession && !pilotSession.legalEnabled) return Response.json({ error: "Legal is not enabled." }, { status: 403 });
   let body: Body;
   try {
     body = await readJsonBody<Body>(req, 65_536);
@@ -159,9 +133,21 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  if (pilotSession) {
+    const usage = await reserveResearchRun(pilotSession);
+    if (!usage.allowed) {
+      await recordPilotEvent(pilotSession, "research.run", "daily_limit", { used: usage.used, limit: usage.limit });
+      return Response.json(
+        { error: `This pilot has reached today's ${usage.limit}-run research limit.` },
+        { status: 429, headers: { "Retry-After": "3600" } },
+      );
+    }
+    await recordPilotEvent(pilotSession, "research.run", "started", { used: usage.used, limit: usage.limit, dryRun: body.dryRun === true });
+  }
+
   // Invalid requests must not decrement the shared paid budget.
   const verdict = guardResearchRequest(req, {
-    authenticated: gated && authenticated,
+    authenticated: Boolean(pilotSession),
   });
   if (!verdict.ok) {
     return Response.json(
@@ -328,9 +314,11 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     run.ms = Date.now() - t0;
+    if (pilotSession) await recordPilotEvent(pilotSession, "research.run", "completed", { durationMs: run.ms, sources: run.sources.length, findings: run.findings.length });
     return Response.json(run);
   } catch (err) {
     const problem = problemFromError(err);
+    if (pilotSession) await recordPilotEvent(pilotSession, "research.run", "failed", { code: problem.code });
     // The sweeps already ran and cost nothing — hand them back with the
     // problem, so a failed brief never throws away free evidence.
     if (run.sources.length > 0) return halt(run, problem, t0);

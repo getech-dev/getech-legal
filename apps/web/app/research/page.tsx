@@ -5,6 +5,7 @@ import { Instrument_Sans, Newsreader } from 'next/font/google'
 import { ResearchClient } from './research-client'
 import '../workspace/workspace.css'
 import './research.css'
+import { requireSession } from '@/lib/auth/session'
 
 // Same route-scoped type stack as the workspace mockup — the MVP wears the
 // product's clothes without touching the marketing site's fonts.
@@ -26,8 +27,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function ResearchPage() {
+export default async function ResearchPage() {
   if (!moduleEnabled('legal')) notFound()
+  if (process.env.PILOT_AUTH_ENABLED === 'true') {
+    const session = await requireSession()
+    if (!session.legalEnabled) notFound()
+  }
   return (
     <div className={`${workspaceSans.variable} ${workspaceSerif.variable}`}>
       <div className="lw-root solo-rail">
