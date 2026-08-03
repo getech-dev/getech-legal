@@ -31,6 +31,11 @@ const SCENARIOS: Scenario[] = [
     instruction: "We represent a New York software salesperson sued by a former employer for an injunction enforcing a non-compete after the employee joined a competitor. The employer alleges customer solicitation and trade-secret misuse; the employee says the restraint is overbroad. Research New York state-law enforceability, injunction standards, defences, remedies, and adverse authority.",
   },
   {
+    id: "us-ny-federal-bankruptcy",
+    bucket: "us", system: "us-fed", forum: "U.S. Bankruptcy Court, S.D.N.Y. / Second Circuit", provider: "courtlistener",
+    instruction: "We represent a Manhattan commercial landlord. Its retail tenant filed Chapter 11 in the Southern District of New York, remains in possession, stopped paying post-petition rent, and has not assumed or rejected the lease. Research the landlord's deadlines, payment rights, remedies, rejection-damages cap, procedure, controlling Second Circuit authority, contrary authority, and any issue that could change the result.",
+  },
+  {
     id: "us-tx-state-premises",
     bucket: "us", system: "us-state", forum: "Texas state courts, Harris County", provider: "courtlistener",
     instruction: "We represent a Houston shopping-centre owner sued after a delivery driver slipped on pooled rainwater near a loading entrance. CCTV and inspection records are disputed. Research Texas state premises-liability duties, notice, open-and-obvious issues, causation, evidence preservation, defences, and adverse authority.",

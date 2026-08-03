@@ -290,6 +290,24 @@ const CONCEPTS: Concept[] = [
     ],
   },
   {
+    id: "confidential-information-customer-relationships",
+    triggers: [
+      "customer relationship",
+      "customer relationships",
+      "confidential information",
+      "trade secret",
+      "trade-secret",
+      "customer list",
+      "customer knowledge",
+    ],
+    phrasings: [
+      "protectable customer relationships",
+      "trade secrets and confidential customer information",
+      "employee general skills and knowledge",
+      "customer solicitation and misappropriation",
+    ],
+  },
+  {
     id: "premises-liability",
     triggers: [
       "premises liability", "premises-liability", "slip and fall", "dangerous condition",

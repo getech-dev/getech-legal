@@ -108,8 +108,10 @@ const SWEEPS: SweepDef[] = [
   { provider: "hudoc", label: "European human rights — ECHR (HUDOC)", jurisdiction: "eu", run: (q) => searchEchrCaseLaw(q) },
 ];
 
-function providerAppliesToSystems(provider: ProviderId, governing: readonly LegalSystem[]): boolean {
+export function providerAppliesToSystems(provider: ProviderId, governing: readonly LegalSystem[]): boolean {
   if (governing.length === 0) return true;
+  if (["govinfo", "ecfr", "federalregister"].includes(provider)) return governing.includes("us-fed");
+  if (provider === "vaquill") return governing.includes("us-state");
   if (provider === "scotcourts") return governing.includes("uk-sc");
   if (provider === "judiciaryni") return governing.includes("uk-ni");
   return true;

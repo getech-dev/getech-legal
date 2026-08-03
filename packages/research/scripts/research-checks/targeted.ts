@@ -16,6 +16,7 @@ import {
   querySlotsForRun,
   MIN_QUERIES_PER_SWEEP,
   providerQuery,
+  providerAppliesToSystems,
   selectEvidenceForSynthesis,
   sourceRespondsToIssue,
 } from "../../src/engine";
@@ -213,6 +214,29 @@ export async function run(): Promise<void> {
     "the free-tier CourtListener envelope leaves room for search and verification",
     Number(process.env.COURTLISTENER_DEEPEN_PER_RUN || 3),
     3,
+  );
+  invariantTrue(
+    "New York state matters skip federal-only statute and rule repositories",
+    !providerAppliesToSystems("govinfo", ["us-state"]) &&
+      !providerAppliesToSystems("ecfr", ["us-state"]) &&
+      !providerAppliesToSystems("federalregister", ["us-state"]),
+  );
+  invariantTrue(
+    "New York state matters retain state statutes and all US case law",
+    providerAppliesToSystems("vaquill", ["us-state"]) &&
+      providerAppliesToSystems("courtlistener", ["us-state"]),
+  );
+  invariantTrue(
+    "S.D.N.Y. federal matters skip state-only statutes",
+    !providerAppliesToSystems("vaquill", ["us-fed"]) &&
+      providerAppliesToSystems("govinfo", ["us-fed"]),
+  );
+  invariantTrue(
+    "New York customer-relationship issues expand beyond generic non-compete language",
+    expandQuery(
+      "Are the customer relationships, confidential information, and salesperson knowledge protectable?",
+      ["us"],
+    ).concepts.includes("confidential-information-customer-relationships"),
   );
 
   heading("Receipt — a survey's evidence answers only its own plan");
