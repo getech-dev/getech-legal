@@ -9,15 +9,18 @@ import {
 } from "@getech/research/types";
 import { AlignmentSafetyError } from "@getech/research/alignment/safety";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
+import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_INSTRUCTION_CHARS = 20_000;
+const MAX_ALIGNED_CONTEXT_CHARS = 60_000;
 
 type Body = {
   instruction?: unknown;
   jurisdictions?: unknown;
+  attachmentIds?: unknown;
 };
 
 function jsonError(error: string, status: number): Response {
@@ -42,17 +45,29 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError("The request body was not valid JSON.", 400);
   }
 
-  const instruction =
+  const userInstruction =
     typeof body.instruction === "string" ? body.instruction.trim() : "";
-  if (instruction.length < 12) {
+  if (userInstruction.length < 12) {
     return jsonError("Add enough detail for the system to understand the matter.", 400);
   }
   if (pilotSession) await recordPilotEvent(pilotSession, "research.alignment", "started");
-  if (instruction.length > MAX_INSTRUCTION_CHARS) {
+  if (userInstruction.length > MAX_INSTRUCTION_CHARS) {
     return jsonError(
       `The instruction exceeds ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters. Upload long material through the document or transcript workflow.`,
       413,
     );
+  }
+
+  let attachments = [];
+  try {
+    attachments = pilotSession ? await loadAttachments(pilotSession, body.attachmentIds) : [];
+  } catch (error) {
+    return jsonError(error instanceof Error ? error.message : "An attachment is unavailable.", 422);
+  }
+  const context = attachmentContext(attachments);
+  const instruction = context ? `${userInstruction}\n\n${context}` : userInstruction;
+  if (instruction.length > MAX_ALIGNED_CONTEXT_CHARS) {
+    return jsonError("The question and attached material exceed the alignment capacity. Attach fewer or shorter documents.", 413);
   }
 
   const requested = Array.isArray(body.jurisdictions)

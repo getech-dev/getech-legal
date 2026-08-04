@@ -1,9 +1,29 @@
 import { closeDatabase, database } from "@getech/database";
 import { createHmac } from "node:crypto";
+import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const workerId = `${process.env.RENDER_SERVICE_NAME ?? "local-worker"}:${process.pid}`;
 let stopping = false;
 let lastHeartbeat = 0;
+let lastAttachmentCleanup = 0;
+
+async function purgeExpiredAttachments(): Promise<void> {
+  if (Date.now() - lastAttachmentCleanup < 60 * 60_000) return;
+  lastAttachmentCleanup = Date.now();
+  const endpoint = process.env.CLOUDFLARE_R2_ENDPOINT;
+  const accessKeyId = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;
+  const bucket = process.env.CLOUDFLARE_R2_BUCKET;
+  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) return;
+  const storage = new S3Client({ region: "auto", endpoint, credentials: { accessKeyId, secretAccessKey } });
+  const expired = await database().query<{ id: string; object_key: string }>(
+    `select id, object_key from research_attachments where expires_at <= now() order by expires_at limit 100`,
+  );
+  for (const item of expired.rows) {
+    await storage.send(new DeleteObjectCommand({ Bucket: bucket, Key: item.object_key }));
+    await database().query(`delete from research_attachments where id=$1`, [item.id]);
+  }
+}
 
 async function sendHeartbeat(): Promise<void> {
   const url = process.env.ADMIN_TELEMETRY_URL;
@@ -103,6 +123,7 @@ async function fail(id: string, error: unknown) {
 async function run() {
   while (!stopping) {
     try { await sendHeartbeat(); } catch (error) { console.error(error instanceof Error ? error.message : error); }
+    try { await purgeExpiredAttachments(); } catch (error) { console.error(error instanceof Error ? error.message : error); }
     const job = await claimJob();
     if (!job) {
       await new Promise((resolve) => setTimeout(resolve, 1500));

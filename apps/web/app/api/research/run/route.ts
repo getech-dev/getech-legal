@@ -12,6 +12,7 @@ import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
+import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
@@ -41,6 +42,7 @@ type Body = {
   /** A receipt from this question's survey, so the brief need not re-sweep. */
   runToken?: unknown;
   alignment?: unknown;
+  attachmentIds?: unknown;
 };
 
 function propositionBrief(question: string, plan: AlignmentPlan | null): string {
@@ -100,12 +102,12 @@ export async function POST(req: Request): Promise<Response> {
 
   // Parse and validate before any repository traffic or paid-budget accounting.
   const question = typeof body.question === "string" ? body.question.trim() : "";
-  if (question.length < 12 || question.length > 500) {
+  if (question.length < 12 || question.length > 2_000) {
     return fail(
       PROBLEMS.invalidQuestion(
         question.length < 12
           ? "That is too short to search on — a few more words will find the right authority."
-          : "That is longer than 500 characters. Ask the narrower question inside it.",
+          : "That is longer than 2,000 characters. Ask the narrower question inside it.",
       ),
     );
   }
@@ -117,7 +119,14 @@ export async function POST(req: Request): Promise<Response> {
       return fail(PROBLEMS.invalidQuestion("The confirmed research plan was not valid."));
     }
   }
-  const researchBrief = propositionBrief(question, alignment);
+  let attachments = [];
+  try {
+    attachments = pilotSession ? await loadAttachments(pilotSession, body.attachmentIds) : [];
+  } catch (error) {
+    return fail(PROBLEMS.invalidQuestion(error instanceof Error ? error.message : "An attachment is unavailable."));
+  }
+  const attachedMaterial = attachmentContext(attachments);
+  const researchBrief = [propositionBrief(question, alignment), attachedMaterial].filter(Boolean).join("\n\n");
 
   // Coming-soon jurisdictions are filtered out here rather than rejected: a
   // request naming one alongside others should still answer on the others.
@@ -186,6 +195,7 @@ export async function POST(req: Request): Promise<Response> {
       governingSystems: alignment?.governingSystems ?? [],
       forum: alignment?.forum ?? "",
       namedAuthorities: alignment?.namedAuthorities.map((a) => a.citation) ?? [],
+      attachmentDigests: attachments.map((item) => item.digest),
     };
     const reused =
       body.dryRun === true

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import {
   ArrowUp,
   ArrowUpRight,
-  AudioLines,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -71,6 +70,13 @@ const SYSTEM_LABEL: Record<LegalSystem, string> = {
 
 type Stage = 'idle' | 'aligning' | 'surveying' | 'briefing' | 'done'
 type AnswerView = 'memo' | 'findings'
+
+type PendingAttachment = {
+  id: string
+  name: string
+  mimeType: string
+  size: number
+}
 
 type ResearchClientProps = {
   /** Provided by the workspace shell so the single rail can get back out. */
@@ -268,7 +274,16 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [access, setAccess] = useState<'checking' | 'granted' | 'required'>('checking')
   const [accessCode, setAccessCode] = useState('')
   const [accessError, setAccessError] = useState('')
+  const [attachments, setAttachments] = useState<PendingAttachment[]>([])
+  const [mediaError, setMediaError] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
   const askRef = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const recordingStreamRef = useRef<MediaStream | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
   const flowRef = useRef<HTMLDivElement>(null)
   const deskRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -294,6 +309,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   const active = runs.find((r) => r.id === activeId) ?? null
   const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
+  const attachmentIds = attachments.map((item) => item.id)
 
   const persist = (next: RunRecord[]) => setRuns(next)
 
@@ -353,6 +369,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setQuestion('')
     setAlignment(null)
     setPendingQuestion('')
+    setAttachments([])
+    setMediaError('')
     setDeskOpen(false)
     setSweepOpen(false)
     askRef.current?.focus()
@@ -385,7 +403,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const response = await fetch('/api/research/align', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instruction, jurisdictions: scope }),
+        body: JSON.stringify({ instruction, jurisdictions: scope, attachmentIds }),
         signal: controller.signal,
       })
       if (response.status === 404) {
@@ -431,7 +449,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds },
         controller.signal,
       )
       survey = result.run
@@ -469,7 +487,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
@@ -497,6 +515,88 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   }
 
   const ready = question.trim().length >= 12 && !busy
+
+  async function uploadFiles(files: FileList | null) {
+    if (!files?.length) return
+    setMediaError('')
+    if (attachments.length + files.length > 4) {
+      setMediaError('You can attach up to 4 documents at a time.')
+      return
+    }
+    setUploading(true)
+    const form = new FormData()
+    Array.from(files).forEach((file) => form.append('files', file))
+    try {
+      const response = await fetch('/api/research/attachments', { method: 'POST', body: form })
+      const data = await response.json() as { attachments?: PendingAttachment[]; error?: string }
+      if (!response.ok || !data.attachments) throw new Error(data.error || 'Upload failed.')
+      setAttachments((current) => [...current, ...data.attachments!])
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : 'Upload failed.')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function removeAttachment(id: string) {
+    setAttachments((current) => current.filter((item) => item.id !== id))
+    const response = await fetch(`/api/research/attachments/${id}`, { method: 'DELETE' })
+    if (!response.ok && response.status !== 404) setMediaError('The document was removed here but storage cleanup failed.')
+  }
+
+  async function transcribe(blob: Blob) {
+    setTranscribing(true)
+    setMediaError('')
+    const form = new FormData()
+    form.set('audio', blob, 'voice-note.webm')
+    try {
+      const response = await fetch('/api/research/transcribe', { method: 'POST', body: form })
+      const data = await response.json() as { text?: string; error?: string }
+      if (!response.ok || !data.text) throw new Error(data.error || 'Transcription failed.')
+      const combined = [question.trim(), data.text.trim()].filter(Boolean).join(' ')
+      if (combined.length > 2_000) throw new Error('That voice note is too long for one research question. Record a shorter note.')
+      setQuestion(combined)
+      askRef.current?.focus()
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : 'Transcription failed.')
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
+  async function toggleRecording() {
+    if (recording) {
+      recorderRef.current?.stop()
+      return
+    }
+    setMediaError('')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMediaError('Voice notes are not supported in this browser.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      recordingStreamRef.current = stream
+      audioChunksRef.current = []
+      const preferred = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''
+      const recorder = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined)
+      recorderRef.current = recorder
+      recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data) }
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        recordingStreamRef.current?.getTracks().forEach((track) => track.stop())
+        recordingStreamRef.current = null
+        recorderRef.current = null
+        setRecording(false)
+        if (blob.size) void transcribe(blob)
+      }
+      recorder.start()
+      setRecording(true)
+    } catch {
+      setMediaError('Microphone access was not granted.')
+    }
+  }
   // The number a question can actually reach. `connected` counted repositories
   // that are reachable but withheld — Canada's three on coverage, Find Case Law
   // on licence — which advertised coverage the engine does not have.
@@ -693,6 +793,28 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   // also the stop button — same slot, no extra control.
   const composer = (
     <div className={`rs-composer ${busy ? 'is-busy' : ''}`}>
+      <input
+        ref={fileRef}
+        className="rs-file-input"
+        type="file"
+        multiple
+        accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+        onChange={(event) => void uploadFiles(event.target.files)}
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      {attachments.length > 0 && (
+        <div className="rs-attachments" aria-label="Attached documents">
+          {attachments.map((item) => (
+            <span className="rs-attachment" key={item.id}>
+              <span title={item.name}>{item.name}</span>
+              <button type="button" onClick={() => void removeAttachment(item.id)} aria-label={`Remove ${item.name}`} disabled={busy}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <textarea
         ref={askRef}
         value={question}
@@ -701,7 +823,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder="Ask a question of the law"
-        maxLength={500}
+        maxLength={2000}
         rows={2}
         aria-label="Research question"
         disabled={busy}
@@ -710,9 +832,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         <button
           className="rs-tool"
           type="button"
-          aria-label="Add media"
-          disabled
-          title="Add media — not wired up yet"
+          aria-label="Attach documents"
+          disabled={busy || uploading || attachments.length >= 4}
+          onClick={() => fileRef.current?.click()}
+          title="Attach PDF, DOCX, or text"
         >
           <Plus size={17} strokeWidth={1.8} />
         </button>
@@ -728,20 +851,13 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         <button
           className="rs-tool rs-tool-right"
           type="button"
-          aria-label="Record a voice note"
-          disabled
-          title="Voice note — not wired up yet"
+          aria-label={recording ? 'Stop recording' : 'Record a voice note'}
+          aria-pressed={recording}
+          disabled={busy || transcribing}
+          onClick={() => void toggleRecording()}
+          title={recording ? 'Stop and transcribe' : 'Record a voice note'}
         >
-          <Mic size={16} strokeWidth={1.8} />
-        </button>
-        <button
-          className="rs-tool"
-          type="button"
-          aria-label="Voice mode"
-          disabled
-          title="Voice mode — not wired up yet"
-        >
-          <AudioLines size={16} strokeWidth={1.8} />
+          {recording ? <Square size={10} fill="currentColor" aria-hidden="true" /> : <Mic size={16} strokeWidth={1.8} />}
         </button>
         {busy ? (
           <button className="rs-send is-stop" onClick={stopRun} aria-label="Stop">
@@ -758,6 +874,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           </button>
         )}
       </div>
+      {(uploading || transcribing || recording || mediaError) && (
+        <p className={`rs-media-status ${mediaError ? 'is-error' : ''}`} role={mediaError ? 'alert' : 'status'}>
+          {mediaError || (uploading ? 'Securing document…' : transcribing ? 'Transcribing voice note…' : 'Recording… tap the square to stop')}
+        </p>
+      )}
       <p className="rs-composer-privacy">
         Invited pilot · Do not enter privileged, confidential, or personal client data.
       </p>

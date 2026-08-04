@@ -58,6 +58,7 @@ export type EvidenceScope = {
   governingSystems?: readonly string[];
   forum?: string;
   namedAuthorities?: readonly string[];
+  attachmentDigests?: readonly string[];
 };
 
 /**
@@ -82,6 +83,8 @@ function fingerprint(
     .update(list(scope?.namedAuthorities))
     .update("\u0000")
     .update(list(scope?.governingSystems))
+    .update("\u0000")
+    .update(list(scope?.attachmentDigests))
     .update("\u0000")
     .update((scope?.forum ?? "").trim().toLowerCase())
     .update("\u0000")

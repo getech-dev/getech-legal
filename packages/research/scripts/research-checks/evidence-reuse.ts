@@ -63,6 +63,12 @@ export async function run(): Promise<void> {
     takeEvidence(t4, `  ${Q.toUpperCase()}  `, J)?.sources.length,
     EVIDENCE.length,
   );
+  const attached = keepEvidence(Q, J, payload, { attachmentDigests: ["document-a"] });
+  invariant(
+    "a receipt cannot be redeemed after attached material changes",
+    takeEvidence(attached, Q, J, { attachmentDigests: ["document-b"] }),
+    null,
+  );
 
   // Garbage in, cache miss out — never an exception, because a miss just means
   // the caller gathers evidence again.

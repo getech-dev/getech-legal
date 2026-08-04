@@ -23,7 +23,7 @@ export const PROBLEMS = {
     code: "invalid_question",
     title: "That question cannot be searched",
     detail,
-    remedy: "Rephrase it as a question of law between 12 and 500 characters.",
+    remedy: "Rephrase it as a question of law between 12 and 2,000 characters.",
     retryable: false,
   }),
 
