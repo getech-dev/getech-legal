@@ -47,6 +47,13 @@ function storagePrefix(): string {
   return configured ? `${configured}/` : ''
 }
 
+function attachmentObjectKey(session: PilotSession, attachmentId: string, safeName: string): string {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(session.storageSlug) || session.storageSlug.length > 80) {
+    throw new Error('Client storage is not configured safely.')
+  }
+  return `${storagePrefix()}clients/${session.storageSlug}/workspaces/${session.workspaceId}/users/${session.userId}/${attachmentId}/${safeName}`
+}
+
 function fileKind(file: File, bytes: Uint8Array): 'pdf' | 'docx' | 'txt' | null {
   const declared = TYPES.get(file.type)
   if (!declared) return null
@@ -86,7 +93,7 @@ export async function saveAttachment(session: PilotSession, file: File): Promise
   const digest = createHash('sha256').update(buffer).digest('hex')
   const id = randomUUID()
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-120) || `document.${kind}`
-  const objectKey = `${storagePrefix()}workspaces/${session.workspaceId}/users/${session.userId}/${id}/${safeName}`
+  const objectKey = attachmentObjectKey(session, id, safeName)
   const store = r2()
   await store.client.send(new PutObjectCommand({ Bucket: store.bucket, Key: objectKey, Body: buffer, ContentType: file.type, Metadata: { sha256: digest } }))
   try {

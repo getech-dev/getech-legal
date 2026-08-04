@@ -15,6 +15,7 @@ export type PilotSession = {
   role: 'owner' | 'member'
   workspaceId: string
   workspaceSlug: string
+  storageSlug: string
   workspaceName: string
   legalEnabled: boolean
   adminEnabled: boolean
@@ -55,7 +56,7 @@ export async function readSession(): Promise<PilotSession | null> {
   if (!token) return null
   const result = await database().query(
     `select s.id as session_id, u.id as user_id, u.username, u.display_name, u.role,
-            w.id as workspace_id, w.slug as workspace_slug, w.display_name as workspace_name,
+            w.id as workspace_id, w.slug as workspace_slug, w.storage_slug, w.display_name as workspace_name,
             w.module_legal, w.module_admin, w.daily_research_limit
        from pilot_sessions s
        join pilot_users u on u.id = s.user_id
@@ -77,6 +78,7 @@ export async function readSession(): Promise<PilotSession | null> {
     role: row.role,
     workspaceId: row.workspace_id,
     workspaceSlug: row.workspace_slug,
+    storageSlug: row.storage_slug,
     workspaceName: row.workspace_name,
     legalEnabled: row.module_legal,
     adminEnabled: row.module_admin,
