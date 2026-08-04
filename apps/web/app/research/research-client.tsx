@@ -140,10 +140,16 @@ function newRecordMeta(): { id: string; at: number } {
   return { id: `r${at.toString(36)}`, at }
 }
 
-function greetingFor(hours: number): string {
-  if (hours < 12) return 'Morning'
-  if (hours < 18) return 'Afternoon'
-  return 'Evening'
+function greetingFor(hours: number, firstName = ''): string {
+  const familiarName = firstName.toLowerCase() === 'chukwuemeka' ? 'Emeka' : firstName
+  const fullName = firstName.toLowerCase() === 'emeka' ? 'Chukwuemeka' : firstName
+  const withName = (message: string, name = familiarName) => name ? `${message}, ${name}` : message
+
+  if (hours < 5) return withName('Still up, night owl')
+  if (hours < 12) return withName('Good morning', fullName)
+  if (hours < 17) return withName('Good afternoon')
+  if (hours < 21) return withName('Good evening', fullName)
+  return withName('Burning the midnight oil')
 }
 
 /** Today / Yesterday / Earlier — the grouping that keeps a list legible past ten. */
@@ -912,9 +918,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                 <path d="M12 3v18M4.5 7l15 10M19.5 7l-15 10" />
               </svg>
               <h1>
-                {now === null ? ' ' : firstName
-                  ? `${greetingFor(new Date(now).getHours())}, ${firstName}`
-                  : greetingFor(new Date(now).getHours())}
+                {now === null ? ' ' : greetingFor(new Date(now).getHours(), firstName)}
               </h1>
             </div>
 

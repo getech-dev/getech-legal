@@ -86,6 +86,7 @@ export default async function LegalWorkspacePage({
         enabledEngines={enabledEngines}
         initialEngine={initialEngine}
         initialScreen={initialScreen}
+        pilotUser={pilot ? { name: pilot.displayName, role: pilot.role } : undefined}
       />
     </div>
   )

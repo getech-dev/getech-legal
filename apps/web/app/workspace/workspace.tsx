@@ -119,11 +119,20 @@ export function LegalWorkspace({
   enabledEngines,
   initialEngine = 'admin',
   initialScreen = 'today',
+  pilotUser,
 }: {
   enabledEngines: Engine[]
   initialEngine?: Engine
   initialScreen?: string
+  pilotUser?: { name: string; role: 'owner' | 'member' }
 }) {
+  const signedInUser = pilotUser
+    ? {
+        name: pilotUser.name,
+        initials: pilotUser.name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+        role: pilotUser.role === 'owner' ? 'Pilot owner' : 'Pilot member',
+      }
+    : firm.user
   const [engine, setEngine] = useState<Engine>(initialEngine)
   const [screen, setScreen] = useState(() => screenForEngine(initialScreen, initialEngine))
   const [drawer, setDrawer] = useState(false)
@@ -336,10 +345,10 @@ export function LegalWorkspace({
 
         <div className="lw-side-foot">
           <button className="lw-me" onClick={() => notify('Account settings')}>
-            <span>{firm.user.initials}</span>
+            <span>{signedInUser.initials}</span>
             <span>
-              <strong>{firm.user.name}</strong>
-              <small>{firm.user.role}</small>
+              <strong>{signedInUser.name}</strong>
+              <small>{signedInUser.role}</small>
             </span>
           </button>
         </div>
@@ -411,7 +420,7 @@ export function LegalWorkspace({
               {screen === 'clients' && <Clients go={go} notify={notify} engine={engine} />}
               {screen === 'conflicts' && <Conflicts go={go} notify={notify} engine={engine} />}
               {screen === 'research' && (
-                <ResearchClient onExit={() => go('today')} user={firm.user} />
+                <ResearchClient onExit={() => go('today')} user={signedInUser} />
               )}
               {screen === 'intake' && <Intake go={go} notify={notify} engine={engine} />}
               {screen === 'chasing' && <Chasing go={go} notify={notify} engine={engine} />}
