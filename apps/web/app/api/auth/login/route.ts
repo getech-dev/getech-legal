@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { acceptLoginAttempt, clearLoginAttempts } from '@/lib/auth/attempts'
 import { verifyPassword } from '@/lib/auth/password'
 import { createSession } from '@/lib/auth/session'
-import { sameOrigin } from '@/lib/auth/origin'
+import { publicOrigin, sameOrigin } from '@/lib/auth/origin'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +19,7 @@ export async function POST(request: Request): Promise<Response> {
   const form = await request.formData()
   const username = String(form.get('username') ?? '').trim().toLowerCase()
   const password = String(form.get('password') ?? '')
-  if (!username || username.length > 64 || !password || password.length > 256) return NextResponse.redirect(new URL('/login?error=1', request.url), 303)
+  if (!username || username.length > 64 || !password || password.length > 256) return NextResponse.redirect(new URL('/login?error=1', publicOrigin(request)), 303)
   const result = await database().query(
     `select u.id, u.password_hash
        from pilot_users u join pilot_workspaces w on w.id = u.workspace_id
@@ -30,11 +30,11 @@ export async function POST(request: Request): Promise<Response> {
   const user = result.rows[0]
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     await database().query(`insert into pilot_audit_events (event_type, outcome, metadata) values ('auth.login', 'denied', jsonb_build_object('username_hash', encode(digest($1, 'sha256'), 'hex')))`, [username])
-    return NextResponse.redirect(new URL('/login?error=1', request.url), 303)
+    return NextResponse.redirect(new URL('/login?error=1', publicOrigin(request)), 303)
   }
   await createSession(user.id)
   clearLoginAttempts(key)
   await database().query(`update pilot_users set last_login_at = now() where id = $1`, [user.id])
   await database().query(`insert into pilot_audit_events (workspace_id, user_id, event_type, outcome) select workspace_id, id, 'auth.login', 'allowed' from pilot_users where id = $1`, [user.id])
-  return NextResponse.redirect(new URL('/workspace?engine=legal', request.url), 303)
+  return NextResponse.redirect(new URL('/workspace?engine=legal', publicOrigin(request)), 303)
 }
