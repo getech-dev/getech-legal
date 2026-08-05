@@ -14,7 +14,6 @@ export async function POST(request: Request): Promise<Response> {
   const confirm = String(form.get('confirm') || '')
   const fallback = validInvitationToken(token) ? `/invite/${token}?error=1` : '/login'
   if (!validInvitationToken(token) || password.length < 12 || password.length > 256 || password !== confirm) return NextResponse.redirect(new URL(fallback, publicOrigin(request)), 303)
-  const passwordHash = await hashPassword(password)
   const client = await database().connect()
   try {
     await client.query('begin')
@@ -25,6 +24,7 @@ export async function POST(request: Request): Promise<Response> {
     )
     if (!invite.rowCount) { await client.query('rollback'); return NextResponse.redirect(new URL('/login?invite=unavailable', publicOrigin(request)), 303) }
     const row = invite.rows[0]
+    const passwordHash = await hashPassword(password)
     await client.query(`update pilot_users set password_hash=$2,status='active' where id=$1 and status='invited'`, [row.user_id, passwordHash])
     await client.query(`update pilot_invitations set accepted_at=now() where id=$1`, [row.id])
     await client.query(
