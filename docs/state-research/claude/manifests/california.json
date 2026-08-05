@@ -1,0 +1,565 @@
+{
+  "schema_version": "1.1.0",
+  "state": "California",
+  "state_slug": "california",
+  "research_date": "2026-08-05",
+  "researcher": "claude",
+  "branch": "claude/state-source-research",
+  "status": "PARTIAL",
+  "ready_for_implementation": false,
+  "blocker_count": 3,
+  "best_first_source": {
+    "category": "codified_statutes",
+    "url": "https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip",
+    "rationale": "Public domain by statute, no robots restriction on the downloads host, no authentication, deterministic filenames, delivers constitution plus all codes plus bill and session data in one artifact."
+  },
+  "global_rate_policy": {
+    "downloads.leginfo.legislature.ca.gov": {
+      "concurrency": 1,
+      "requests_per_second": 0.2,
+      "notes": "Gigabyte-scale artifacts. One full-session fetch per day maximum. Use conditional requests once header support is verified."
+    },
+    "oal.ca.gov": {
+      "concurrency": 2,
+      "requests_per_second": 1
+    },
+    "www.gov.ca.gov": {
+      "concurrency": 2,
+      "requests_per_second": 1
+    },
+    "courts.ca.gov": {
+      "concurrency": 2,
+      "requests_per_second": 1
+    },
+    "leginfo.legislature.ca.gov": {
+      "concurrency": 0,
+      "requests_per_second": 0,
+      "notes": "DO NOT FETCH. robots.txt is Disallow: / for all user agents."
+    }
+  },
+  "categories": [
+    {
+      "corpus_type": "constitution",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
+      "official_publisher": "Legislative Counsel of California / California Legislative Information",
+      "landing_page": "https://leginfo.legislature.ca.gov/faces/codes.xhtml",
+      "artifact_urls": [
+        "https://downloads.leginfo.legislature.ca.gov/",
+        "https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip",
+        "https://downloads.leginfo.legislature.ca.gov/pubinfo_Readme.pdf"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": true,
+        "xml": false,
+        "json": false,
+        "html": false,
+        "pdf": false,
+        "other": "Tab-delimited .dat plus .lob text blobs with MySQL loader scripts"
+      },
+      "current_through": "2026-08-02 (pubinfo_2025.zip last modified)",
+      "historical_coverage": "1989 to present, biennial session ZIPs",
+      "update_frequency": "Daily incremental weekday files; full session file refreshed periodically",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Open-ended. Observed 2026-08-05: 19 historical session ZIPs, 1 current session ZIP, 6 weekday incrementals, 7 daily-full ZIPs.",
+      "pagination_discovery": "Apache directory index at downloads root; deterministic filename convention pubinfo_<yyyy>.zip and pubinfo_<Day>.zip",
+      "robots_txt": {
+        "url": "https://downloads.leginfo.legislature.ca.gov/robots.txt",
+        "result": "HTTP 404 - no robots.txt present",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "leginfo home page states Government Code section 10248(a) information is in the public domain and the State of California retains no copyright.",
+      "vendor_involvement": null,
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 1,
+        "requests_per_second": 0.2
+      },
+      "stable_identifiers": "Code abbreviation plus section number; LAW_SECTION_TBL section IDs",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "exposed in directory listing; HTTP header not probed",
+        "other": "Per-file modification dates in Apache index"
+      },
+      "attribution_requirements": "None stated; public domain per Government Code 10248",
+      "completeness_method": "Reconcile LAW_TOC_SECTIONS_TBL entries against LAW_SECTION_TBL rows and .lob blobs; every TOC entry must resolve.",
+      "currency_policy": "Re-fetch pubinfo_<yyyy>.zip weekly; apply pubinfo_<Day>.zip incrementals daily. Code tables are NOT in pubinfo_daily_*.zip.",
+      "known_omissions": [
+        "Pre-1989 sessions absent from bulk archive",
+        "pubinfo_daily_*.zip explicitly excludes Code tables"
+      ],
+      "evidence": [
+        "[T] Fetched downloads directory listing 2026-08-05",
+        "[T] Read pubinfo_Readme.pdf pages 1-3 directly",
+        "[T] robots.txt returned HTTP 404",
+        "[S] Public domain statement on leginfo home page"
+      ]
+    },
+    {
+      "corpus_type": "statute",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
+      "official_publisher": "Legislative Counsel of California",
+      "landing_page": "https://leginfo.legislature.ca.gov/faces/codes.xhtml",
+      "artifact_urls": [
+        "https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": true,
+        "xml": false,
+        "json": false,
+        "html": false,
+        "pdf": false
+      },
+      "current_through": "2026-08-02",
+      "historical_coverage": "1989 to present",
+      "update_frequency": "Daily incremental",
+      "expected_artifact_count": null,
+      "pagination_discovery": "Deterministic filenames in Apache directory index",
+      "robots_txt": {
+        "url": "https://downloads.leginfo.legislature.ca.gov/robots.txt",
+        "result": "HTTP 404",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "Public domain per Government Code 10248(a)",
+      "vendor_involvement": null,
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 1,
+        "requests_per_second": 0.2
+      },
+      "stable_identifiers": "Code abbreviation plus section number",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "directory listing only"
+      },
+      "attribution_requirements": "None",
+      "completeness_method": "TOC-to-section reconciliation across all 29 codes",
+      "currency_policy": "Weekly full refresh plus daily incrementals",
+      "known_omissions": [
+        "Pre-1989 absent"
+      ],
+      "evidence": [
+        "[T] Directory listing",
+        "[T] README table listing CODES_TBL, LAW_SECTION_TBL, LAW_TOC_TBL"
+      ]
+    },
+    {
+      "corpus_type": "session-law",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "official_publisher": "Legislative Counsel / California Legislature",
+      "landing_page": "https://leginfo.legislature.ca.gov/faces/billSearchClient.xhtml",
+      "artifact_urls": [
+        "https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": true,
+        "xml": false,
+        "json": false,
+        "html": false,
+        "pdf": false
+      },
+      "current_through": "2026-08-04 (pubinfo_Tue.zip)",
+      "historical_coverage": "1989 to present in bulk; pre-1999 measures directed to legacy site leginfo.ca.gov",
+      "update_frequency": "Daily incremental",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Chapter numbers form a dense per-year sequence; verify by sequence not count.",
+      "pagination_discovery": "BILL_TBL and BILL_VERSION_TBL rows inside the session ZIP",
+      "robots_txt": {
+        "url": "https://downloads.leginfo.legislature.ca.gov/robots.txt",
+        "result": "HTTP 404",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "Public domain per Government Code 10248(a)",
+      "vendor_involvement": null,
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 1,
+        "requests_per_second": 0.2
+      },
+      "stable_identifiers": "Chapter number plus year; bill measure number",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "directory listing only"
+      },
+      "attribution_requirements": "None",
+      "completeness_method": "Dense chapter-number sequence check per calendar year",
+      "currency_policy": "Daily incremental application",
+      "known_omissions": [
+        "Chaptered bill text is not identical to bound Statutes of California volumes; front matter, resolutions and chapter pagination differ",
+        "Pre-1989 sessions absent"
+      ],
+      "blocker": "Bound Statutes of California pagination not sourced. Unresolved whether chaptered bill text is sufficient for session-law citation.",
+      "evidence": [
+        "[T] README lists BILL_TBL, BILL_VERSION_TBL, BILL_VERSION_TBL_1.lob",
+        "[S] Legacy site pointer on leginfo home page"
+      ]
+    },
+    {
+      "corpus_type": "regulation",
+      "automation_status": "withheld",
+      "research_status": "WITHHOLD",
+      "official_publisher": "Office of Administrative Law (OAL), per Government Code section 11344",
+      "landing_page": "https://oal.ca.gov/publications/ccr/",
+      "artifact_urls": [
+        "https://govt.westlaw.com/calregs/Index?transitionType=Default&contextData=%28sc.Default%29"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "xml": false,
+        "json": false,
+        "html": true,
+        "pdf": false
+      },
+      "current_through": "Updated weekly per OAL",
+      "historical_coverage": "Not established",
+      "update_frequency": "Weekly",
+      "expected_artifact_count": null,
+      "pagination_discovery": "Not established - platform blocks automated access",
+      "robots_txt": {
+        "url": "https://govt.westlaw.com/robots.txt",
+        "result": "HTTP 403 - Cloudflare managed bot challenge returned instead of robots.txt",
+        "blocks_target": true,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "Commercial platform terms apply. OAL cannot verify authenticity of regulations from any other website.",
+      "vendor_involvement": "Barclays, a Thomson-Reuters division, under contract to OAL",
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 0,
+        "requests_per_second": 0,
+        "notes": "Do not automate."
+      },
+      "stable_identifiers": "CCR title, division, chapter, section",
+      "version_signals": {
+        "etag": "unknown",
+        "last_modified": "unknown"
+      },
+      "attribution_requirements": "Unknown",
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [
+        "No state-operated machine-retrievable CCR exists"
+      ],
+      "blocker": "Only official electronic CCR is on a Thomson Reuters commercial platform that actively blocks automated clients. Violates the no-commercial-aggregator-as-canonical constraint. Requires human contact with OAL.",
+      "requires_human_contact": true,
+      "evidence": [
+        "[S] OAL CCR page names Barclays/Thomson-Reuters and gives the Westlaw URL as the official online version",
+        "[S] OAL disclaims authenticity of copies from other sites",
+        "[T] govt.westlaw.com/robots.txt returned HTTP 403 with Cloudflare challenge markup"
+      ]
+    },
+    {
+      "corpus_type": "register",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
+      "official_publisher": "Office of Administrative Law",
+      "landing_page": "https://oal.ca.gov/publications/notice_register/",
+      "artifact_urls": [
+        "https://oal.ca.gov/california_regulatory_notice_online/",
+        "https://oal.ca.gov/may-2025-california-regulatory-notice-registers/"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "xml": false,
+        "json": false,
+        "html": true,
+        "pdf": true
+      },
+      "current_through": "2026 issues listed",
+      "historical_coverage": "2018 through 2026 online",
+      "update_frequency": "Weekly, published every Friday",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Open-ended series. Issues numbered Register YYYY, No. NN-Z within each calendar year.",
+      "pagination_discovery": "Year and month index at california_regulatory_notice_online, month-slug URL pattern",
+      "robots_txt": {
+        "url": "https://oal.ca.gov/robots.txt",
+        "result": "Disallow: /wp-admin/ only",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "No automation guidance published",
+      "vendor_involvement": "Thomson Reuters handles hard-copy subscriptions only; online PDFs are OAL-hosted",
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
+      "stable_identifiers": "Register year plus issue number plus -Z suffix",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
+      "attribution_requirements": "None stated",
+      "completeness_method": "Two independent checks: (1) dense NN-Z issue-number sequence within each calendar year, (2) every Friday in the year maps to exactly one issue.",
+      "currency_policy": "New issue must appear by the Tuesday following its Friday publication date; later means fetch failure.",
+      "known_omissions": [
+        "Pre-2018 issues not online; must be requested manually from OAL"
+      ],
+      "evidence": [
+        "[S] OAL notice register page states weekly Friday publication",
+        "[S] Archive index lists 2018-2026",
+        "[T] robots.txt fetched verbatim"
+      ]
+    },
+    {
+      "corpus_type": "court-rule",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
+      "official_publisher": "Judicial Council of California",
+      "landing_page": "https://courts.ca.gov/forms-rules/rules-court",
+      "artifact_urls": [
+        "https://courts.ca.gov/cms/rules/index/one",
+        "https://courts.ca.gov/cms/rules/index/ten/rule10_1",
+        "https://courts.ca.gov/forms-rules/rules-court/new-amended-rules",
+        "https://courts.ca.gov/sitemap.xml"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "xml": true,
+        "json": false,
+        "html": true,
+        "pdf": false,
+        "other": "XML only for sitemap discovery"
+      },
+      "current_through": "UNVERIFIED - site states current as of 2025-07-01 while also listing 2026 amendments",
+      "historical_coverage": "Current rules only; superseded versions not offered",
+      "update_frequency": "Amendment cycle; Judicial Council adopted 2026-04-24 effective 2026-05-01, Supreme Court adopted 2026-03-18 effective 2026-06-01",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Ten titles. Rule numbers enumerated per title index; do not hardcode a total.",
+      "pagination_discovery": "Walk /cms/rules/index/<title> hierarchy plus sitemap.xml. Never use site search - it is robots-disallowed.",
+      "robots_txt": {
+        "url": "https://courts.ca.gov/robots.txt",
+        "result": "Drupal default. Disallows /core/, /profiles/, /admin/, /search/, /cjer, faceted-search query patterns. /cms/rules/ NOT disallowed.",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "None published beyond robots.txt",
+      "vendor_involvement": null,
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
+      "stable_identifiers": "Rule number in title.rule form, e.g. 10.1",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "sitemap.xml exposes lastmod per URL"
+      },
+      "attribution_requirements": "None stated",
+      "completeness_method": "Every rule number enumerated on a title index must resolve to a rule page; cross-check against the new-and-amended-rules page so newly adopted rules are not missed.",
+      "currency_policy": "Poll new-amended-rules page weekly; re-walk full tree after any amendment effective date.",
+      "known_omissions": [
+        "Current-through date unverified",
+        "No historical rule versions"
+      ],
+      "evidence": [
+        "[T] robots.txt fetched verbatim",
+        "[S] Rule URL patterns and amendment dates from courts.ca.gov"
+      ]
+    },
+    {
+      "corpus_type": "executive-order",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "official_publisher": "Office of the Governor of California",
+      "landing_page": "https://www.gov.ca.gov/category/executive-orders/",
+      "artifact_urls": [
+        "https://www.gov.ca.gov/category/executive-orders/page/2/",
+        "https://archive.gov.ca.gov/",
+        "https://archive.gov.ca.gov/archive/gov39/executive-orders/",
+        "https://www.library.ca.gov/government-publications/executive-orders/",
+        "https://www.sos.ca.gov/archives/collections/governor"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "xml": false,
+        "json": false,
+        "html": true,
+        "pdf": true
+      },
+      "current_through": "2026-07-20 most recent order observed",
+      "historical_coverage": "Current administration on gov.ca.gov; prior administrations on archive.gov.ca.gov; State Archives indexes executive orders filed since 1947",
+      "update_frequency": "Irregular",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Open-ended series. Newsom-era numbering N-<seq>-<yy>; prior administrations use other prefixes such as B-62-18.",
+      "pagination_discovery": "WordPress category pagination /page/N/ with Older Entries link",
+      "robots_txt": {
+        "url": "https://www.gov.ca.gov/robots.txt",
+        "result": "Disallow: /wp-admin/ only",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "None published",
+      "vendor_involvement": null,
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
+      "stable_identifiers": "Executive order number, prefix plus sequence plus two-digit year",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
+      "attribution_requirements": "None stated",
+      "completeness_method": "Parse sequence integer from each order number; require a dense run within each administration prefix. Missing integers are retrieval gaps to investigate.",
+      "currency_policy": "Re-poll page 1 at least every 24h. Alert if newest item exceeds 45 days old, indicating a broken feed.",
+      "known_omissions": [
+        "Historical coverage claims for the State Library database are unverified"
+      ],
+      "blocker": "library.ca.gov executive-orders page returned HTTP 403 to automated fetch; its coverage claims come from search summaries, not the page itself. Historical archive strategy unconfirmed.",
+      "evidence": [
+        "[S] gov.ca.gov confirms Gavin Newsom as current governor and lists 2026 orders",
+        "[T] robots.txt fetched verbatim",
+        "[T] library.ca.gov returned HTTP 403"
+      ]
+    },
+    {
+      "corpus_type": "attorney-general-opinion",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "official_publisher": "California Department of Justice, Office of the Attorney General",
+      "landing_page": "https://oag.ca.gov/opinions",
+      "artifact_urls": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "xml": null,
+        "json": null,
+        "html": null,
+        "pdf": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "update_frequency": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "robots_txt": {
+        "url": "https://oag.ca.gov/robots.txt",
+        "result": "Unreachable. curl returned HTTP code 000 on both oag.ca.gov and www.oag.ca.gov; WebFetch returned ECONNREFUSED 167.10.5.181:443. DNS resolves correctly.",
+        "blocks_target": null,
+        "tested": true
+      },
+      "terms_or_automation_guidance": null,
+      "vendor_involvement": null,
+      "authentication_required": null,
+      "api_key_required": null,
+      "rate_limit_recommendation": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution_requirements": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
+      "blocker": "Source unreachable from the research environment on every attempt. No source detail recorded because none could be verified. Fields deliberately left null rather than filled from memory.",
+      "requires_human_contact": false,
+      "requires_different_network": true,
+      "evidence": [
+        "[T] WebFetch ECONNREFUSED 167.10.5.181:443",
+        "[T] curl https://oag.ca.gov/robots.txt exit code 000",
+        "[T] curl https://www.oag.ca.gov/robots.txt exit code 000",
+        "[T] nslookup resolves oag.ca.gov to 167.10.5.181"
+      ]
+    },
+    {
+      "corpus_type": "case-law",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "official_publisher": "Judicial Council of California for slip opinions; LexisNexis for the bound Official Reports under Supreme Court supervised contract",
+      "landing_page": "https://courts.ca.gov/opinions/publishedcitable-opinions",
+      "artifact_urls": [
+        "https://courts.ca.gov/opinions",
+        "https://courts.ca.gov/opinions/unpublishednon-citable-opinions",
+        "https://courts.ca.gov/opinions/published-opinions-older-120-days",
+        "https://appellatecases.courtinfo.ca.gov/"
+      ],
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "xml": false,
+        "json": false,
+        "html": true,
+        "pdf": true
+      },
+      "current_through": "2026-08-04 opinions listed",
+      "historical_coverage": "Rolling 120-day window on the free official feed; complete corpus from 1850 is the LexisNexis-published Official Reports",
+      "update_frequency": "Each court filing day",
+      "expected_artifact_count": null,
+      "artifact_count_note": "Not sequentially numbered. Reconcile per court-day against the daily filing list.",
+      "pagination_discovery": "Date-descending listing; artifact pattern https://www.courts.ca.gov/opinions/documents/<CASE_NUMBER>.PDF",
+      "robots_txt": {
+        "url": "https://courts.ca.gov/robots.txt",
+        "result": "/opinions not disallowed; /search/ and faceted search disallowed",
+        "blocks_target": false,
+        "tested": true
+      },
+      "terms_or_automation_guidance": "None published beyond robots.txt. appellatecases.courtinfo.ca.gov robots.txt NOT tested.",
+      "vendor_involvement": "LexisNexis publishes the Official Reports under contract supervised by the Supreme Court",
+      "authentication_required": false,
+      "api_key_required": false,
+      "rate_limit_recommendation": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
+      "stable_identifiers": "Appellate case number; official citation for published opinions",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
+      "attribution_requirements": "None stated for slip opinions",
+      "completeness_method": "For every court day in the 120-day window, the daily filing list must match retrieved documents one-to-one. A court day with a non-empty list and zero retrieved documents is a gap.",
+      "currency_policy": "Alert if no new opinion retrieved across 3 consecutive business days.",
+      "known_omissions": [
+        "Anything older than 120 days is not in the free official feed",
+        "Published/unpublished status must be carried as first-class metadata - unpublished opinions generally cannot be cited"
+      ],
+      "blocker": "Complete historical corpus routes through LexisNexis. Retrieval policy of appellatecases.courtinfo.ca.gov untested.",
+      "evidence": [
+        "[S] 120-day retention statement on the published opinions page",
+        "[S] Official Reports and rule 8.1105 statements on courts.ca.gov/opinions",
+        "[S] LexisNexis identified as Official Reports publisher",
+        "[T] courts.ca.gov robots.txt fetched verbatim"
+      ]
+    }
+  ],
+  "unverified_items": [
+    "California Rules of Court current-through date",
+    "State Library executive orders database coverage (page returned 403)",
+    "Bound Statutes of California pagination versus chaptered bill text",
+    "ETag and Last-Modified HTTP headers on downloads.leginfo.legislature.ca.gov",
+    "robots.txt for appellatecases.courtinfo.ca.gov",
+    "Executive order PDF URL pattern on gov.ca.gov"
+  ],
+  "schema_note": "corpus_type per migration 007_expand_authority_corpus_types.sql; automation_status per the CHECK constraint in 006_us_state_authority_ingestion.sql. research_status is this researcher's finer-grained verdict."
+}
