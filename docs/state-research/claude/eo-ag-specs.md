@@ -1,5 +1,8 @@
 # Executive-order & AG-opinion source specs (new categories 5 & 6)
 
+> ⛔ **SUPERSEDED IN PART — read [CORRECTION-texas-permitted.md](CORRECTION-texas-permitted.md) first.**
+> The "BLOCKED (named-agent refusal)" classification for Texas below is **WRONG**, and the "owner override" framing is **unnecessary**. Full-file reads show both TX hosts carry permissive `User-agent: *` groups, so retrieval is compliance with the policy as written. Florida `flgov.com` is likewise PERMITTED. `lrl.texas.gov` is PARTIAL — its wildcard group disallows `/*.pdf`, `/*.doc`, `/*.txt`.
+
 **Date:** 2026-08-05 · **Scope change:** owner expanded to SIX categories for all 51 states — added **executive orders** and **attorney-general opinions** (still excluding judicial case law → CourtListener). EO/AG are **numbered series**, so completeness = a contiguous-sequence check on the numbering scheme (like DE register = 350 = months elapsed).
 
 Verified read-only from the VPS. Bar: document-level fetch + fake trap test before promotion.
