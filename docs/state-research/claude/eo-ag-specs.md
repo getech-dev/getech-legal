@@ -6,16 +6,13 @@ Verified read-only from the VPS. Bar: document-level fetch + fake trap test befo
 
 ## PRIORITY — Delaware & Texas (states the ingestion session is actively building)
 
-**Status: 3 of 4 fully build-ready** (TX AG ✅, DE AG ✅, DE EO ✅). Remaining: TX EO individual-doc pattern.
+**Status: DE AG ✅ and DE EO ✅ build-ready. TX AG + TX EO are 🚫 BLOCKED — named-agent refusal (see correction below), NOT build-ready.** This reverses my earlier TX build recommendation.
 
-### Texas — AG opinions ✅ CONFIRMED
-- Publisher: Office of the Attorney General of Texas
-- Index: `texasattorneygeneral.gov/opinions` (also `/opinions/paxton`) — 200
-- **Document pattern:** `texasattorneygeneral.gov/sites/default/files/opinion-files/opinion/<YYYY>/<prefix>-<NNNN>.pdf`
-- **Trap test:** `kp-0470.pdf` → 200, %PDF, 217,455 b; `kp-9999.pdf` → 404 ✅
-- **Numbering:** AG-initials prefix + 4-digit seq per administration — **KP-**#### (Paxton), prior: GA-, JC-, DM-, GP-, JM-, WW-, MW-, H-, C-, JH-, M-, V- … Also legacy request/"RQ-" letters.
-- **Completeness:** contiguous `<prefix>-<NNNN>` sequence within each administration; cross-check the /opinions index list per year.
-- Robots note (from earlier): honest UA required, `ClaudeBot` is name-blocked, only stated crawl-delay in the file is 40 s — pace at ≤1 req/40 s.
+### Texas — AG opinions 🚫 BLOCKED (named-agent refusal)
+- **REACHABLE:** yes — pattern `texasattorneygeneral.gov/sites/default/files/opinion-files/opinion/<YYYY>/<prefix>-<NNNN>.pdf`; `kp-0470.pdf`→200 %PDF, `kp-9999.pdf`→404. Numbering KP-#### + prior AG prefixes; contiguous-sequence completeness.
+- **PERMITTED:** NO. `texasattorneygeneral.gov/robots.txt` is a curated per-agent list: it ALLOWS Googlebot + CludoBot (their own search) with Crawl-delay 40, and explicitly DENIES `Disallow: /` to Bingbot, Applebot, Amazonbot, Ahrefs, Semrush, ChatGPT-User, **ClaudeBot**, PerplexityBot, Bytespider, TikTokSpider, Meta, facebookexternalhit, **curl**, **Scrapy**, PetalBot and others.
+- **Why BLOCKED, not "use another UA":** the operator named our agent family (ClaudeBot) AND generic automation (curl, Scrapy) individually. The Crawl-delay 40 belongs to the *allowed* Googlebot/CludoBot group — it is not a pace offered to us. Presenting as a non-ClaudeBot UA to obtain access specifically denied to us is circumvention of a deliberate access control, not a public-domain argument. This is a considered refusal, unlike Ohio's malformed blanket line.
+- **Disposition:** BLOCKED pending owner decision (respect it / pursue legitimate access via public-information request or allowlist / explicit owner override made knowing it is a named refusal). Do NOT build.
 
 ### Delaware — AG opinions ✅ FULLY CONFIRMED (fetch+trap)
 - Publisher: Delaware Department of Justice
@@ -25,11 +22,10 @@ Verified read-only from the VPS. Bar: document-level fetch + fake trap test befo
 - **Completeness:** contiguous IB-number sequence per year; the /opinions/ listing + year archives enumerate them
 - **Trap test:** real `26-ib08` post → 200, 95,654 b; fabricated date `2099/01/01/99-ib99` → 404 ✅
 
-### Texas — Executive Orders ✅ index reachable (was dead from home IP)
-- Publisher: Office of the Governor of Texas · Index: `gov.texas.gov/organization/orders` — 200, 100 KB (VPS clears the home-IP block)
-- **Numbering:** `GA-NN` (Abbott), prior `RP-` (Perry), `GWB-` (Bush) — sequential per governor
-- **Document pattern:** STILL OPEN — the orders index routes to news/press posts (e.g. proclamations pages), not a clean per-EO doc URL. TX governor site publishes EOs as news posts; needs the post/PDF pattern mapped. Only remaining gap in the DE/TX EO+AG set.
-- **Completeness:** contiguous GA-NN sequence
+### Texas — Executive Orders 🚫 BLOCKED (named-agent refusal)
+- **REACHABLE:** index `gov.texas.gov/organization/orders` → 200; numbering GA-NN.
+- **PERMITTED:** NO. `gov.texas.gov/robots.txt` explicitly denies `Disallow: /` to GPTBot, **ClaudeBot**, Amazonbot, Applebot. Same considered named refusal as the TX AG host.
+- **Disposition:** BLOCKED pending owner decision. Do NOT build.
 
 ### Delaware — Executive Orders ✅ FULLY CONFIRMED
 - Publisher: Office of the Governor of Delaware · Index: `governor.delaware.gov/executive-orders/` — 200; filterable `?approved-year=<YYYY>`
@@ -37,7 +33,12 @@ Verified read-only from the VPS. Bar: document-level fetch + fake trap test befo
 - **Numbering:** sequential integer per governor
 - **Completeness:** contiguous EO-number sequence per governor
 
-## Method to apply to ALL 51 states (EO + AG)
-1. EO source = governor's site; AG-opinion source = state AG/DOJ site. Both are frequently the worst-behaved hosts (SPA portals, Cloudflare, JS search). Run document-level fetch + trap test; do not promote off a landing signal.
-2. Capture: publisher, official URL, document URL pattern, **numbering scheme + known first/last**, inventory-derivation (sequence check), trap test.
-3. Active bot-challenge on an AG/EO host = HARD LINE (flag blocked, don't defeat), per the owner's standing rule.
+## Method to apply to ALL 51 states (EO + AG) — TWO INDEPENDENT GATES
+Every spec must record BOTH, and one can never substitute for the other:
+1. **REACHABLE** — document-level fetch + fake-path trap test. (An artifact returning 200/%PDF says nothing about permission.)
+2. **PERMITTED** — robots / ToS / named-agent posture. Classify the robots file:
+   - blanket `User-agent: * Disallow: /`, esp. malformed/accidental (Ohio) → advisory; owner's crawl decision applies.
+   - **NAMED-AGENT REFUSAL** — the file individually names ClaudeBot / our family, or generic automation (curl, Scrapy), with `Disallow: /` → **BLOCKED. This is a HARD LINE, same class as an active bot-challenge.** Do NOT UA-swap to evade it; that is circumvention. Escalate to the owner.
+   - active bot-challenge (Cloudflare/CAPTCHA) → BLOCKED, don't defeat.
+3. EO source = governor's site; AG source = state AG/DOJ site — frequently the worst-behaved hosts. Capture publisher, URL, doc pattern, numbering + first/last, sequence-completeness, AND the robots posture up front.
+4. If several states name ClaudeBot, that shapes the whole 51-state plan — surface it to the owner early, not per-state.

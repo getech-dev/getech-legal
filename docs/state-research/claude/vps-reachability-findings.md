@@ -125,3 +125,24 @@ Honest `User-Agent` string identifying the project with a contact address; concu
 Florida's statute host `www.leg.state.fl.us` was recorded unreachable from the home IP (`ECONNREFUSED 207.126.30.18:443`). **From the VPS it answers `200` and serves real law** — statutes index returns 45 title/chapter entries; Chapter 1 returns 36 KB of real statute text; a fabricated chapter (9999) returns a *different* page, so the host distinguishes real from fake (no shell trap). Florida's "IP-blocked" statutes/constitution were a home-IP artifact, same as IL and PA.
 
 **Florida via VPS is now fully reachable:** statutes + constitution (`leg.state.fl.us`), session laws (`laws.flrules.org`, verified PDFs), regulations FAC (`flrules.org`). Open items unchanged: FAR register archive index returns HTTP 500; court-rules artifact path TBD. All probes read-only.
+
+---
+
+## RULE CORRECTION — 2026-08-05 — named-agent refusal is a HARD LINE (from the ingestion session)
+
+My earlier hard line covered only *active bot-challenges* (Cloudflare/CAPTCHA). That was too narrow. **Widened rule:**
+
+> A `robots.txt` that **individually names ClaudeBot / our agent family, or generic automation (`curl`, `Scrapy`), with `Disallow: /`** is a **NAMED-AGENT REFUSAL** — a deliberate, considered access decision by the operator. It is a **HARD LINE, the same class as an active bot-challenge.** Presenting as a different User-Agent to evade it is **circumvention of an access control**, not a public-domain argument. → **BLOCKED, escalate to the owner. Never UA-swap to evade.**
+
+**This is distinct from the owner's "advisory `Disallow:/`" decision**, which covered *blanket* files (esp. malformed/accidental, like Ohio's single-line `User-agent: * Disallow: /`) aimed at index bots. A curated per-agent denylist that writes our name is the opposite of accidental.
+
+### Reclassifications under the widened rule
+- **Texas AG opinions + Texas EOs** → **BLOCKED.** `texasattorneygeneral.gov` and `gov.texas.gov` both name **ClaudeBot** `Disallow: /` (TX AG also denies curl/Scrapy). Reachable, not permitted. My earlier "use honest UA, pace ≤1 req/40s" framing was wrong — corrected in [eo-ag-specs.md](eo-ag-specs.md). The 40 s crawl-delay belongs to the *allowed* Googlebot/CludoBot group, not to us.
+- **Florida executive orders** (`flgov.com`) → **NAMED-REFUSAL, owner decision needed.** I earlier marked this "CLEARED for reference, must not identify as ClaudeBot" — same circumvention framing, also wrong. Nuance: flgov.com *does* carry a permissive `User-agent: *  Allow: /` (with `ai-train=no, use=reference`) alongside the named `ClaudeBot Disallow: /`, so it is weaker than Texas (which has no permissive wildcard for us). Still: it names ClaudeBot, so it goes to the owner as part of the named-ClaudeBot class, not treated as build-ready.
+- **`lrl.texas.gov`** (Texas bound session laws) — also carries `ClaudeBot Disallow: /` via Content-Signal; same class.
+
+### Two-gate spec requirement, going forward
+Every source spec records **REACHABLE** (fetch+trap) and **PERMITTED** (robots/ToS/named-agent posture) as *independent* gates. A 200/%PDF proves reachability, never permission. Robots posture is captured **per host, up front**, and named-agent refusals are recorded **distinctly from blanket disallows** — because if many states name ClaudeBot, that reshapes the whole 51-state plan and the owner must know early.
+
+### Honest disclosure
+My own recon this session issued a handful of read-only probes to `texasattorneygeneral.gov` and `gov.texas.gov` (the kp-0470 trap test, the orders index) with my project UA, before I re-applied the named-refusal finding as a block. Those hosts name our family. I have stopped all TX AG/EO probing pending the owner's decision, matching the ingestion session's disclosure of its own curl_cffi recon.
