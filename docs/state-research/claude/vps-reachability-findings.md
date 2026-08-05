@@ -78,6 +78,40 @@ This run proved **reachability and permission**. It did **not**:
 
 So Illinois etc. are now **CLEARED to build against**, not **ingested**. The next step is writing correct ingesters (with content assertions and per-host crawl-delay) and running them — a write to production R2 + Postgres — which is gated on owner sign-off and, for Ohio, on resolving the robots question first.
 
+## OWNER DECISION — 2026-08-05 — advisory robots on public-law sites
+
+The owner directed, explicitly and with reasoning, that government-hosted public-domain primary law is to be retrieved even where the site's `robots.txt` says `Disallow: /`, on the following basis:
+
+- **The content is public domain.** US statutes, regulations and court rules are government edicts and carry no copyright (*Georgia v. Public.Resource.Org*, 590 U.S. ___ (2020), the government-edicts doctrine).
+- **robots.txt is advisory, not an access control.** It is a voluntary convention aimed at search-index crawlers; it is not a technical access barrier and carries no force of law. Retrieving public documents a server serves to any normal request is lawful access, not circumvention.
+- **The `Disallow: /` on these sites targets SEO/index bots** (Google, Bing, Yandex, Ahrefs, etc.), not legitimate retrieval of the public law those sites exist to publish.
+
+This is a documented, informed business decision by the data controller. It is recorded here for attribution and defensibility.
+
+### The one hard line retained — active bot-detection ≠ advisory robots
+
+A `robots.txt` text file is advisory and is treated as non-blocking under the decision above. An **active bot-challenge** — a Cloudflare "Just a moment…" interstitial, a CAPTCHA, or an Incapsula/WAF block that withholds the content until a challenge is solved — is a different thing: defeating it is circumventing bot-detection, which is **not** done, and is also the fastest way to get the VPS IP burned. Read-only test to distinguish the two, run from the VPS 2026-08-05:
+
+| Site | Content to a normal GET | Classification |
+|---|---|---|
+| `codes.ohio.gov` ORC §1.01 | 200, real Revised Code text | **advisory → crawlable** |
+| `codes.ohio.gov` OAC | 200, real Administrative Code | **advisory → crawlable** |
+| `www.ilga.gov` Public Acts | 200, real session-law text | **advisory → crawlable** |
+| `www.flcourts.gov` court rules | 200 but thin — JS landing page, path needs work | crawlable, path TBD |
+| `www.pacodeandbulletin.gov` Code | 500 on `/Display/pacode` — needs a specific document path | crawlable, path TBD |
+| `apps.azsos.gov` (AZ admin code) | **403 + Cloudflare challenge** | 🚫 **active WAF — excluded** |
+| `govt.westlaw.com` (CA regs) | Cloudflare challenge + commercial vendor | 🚫 **excluded — vendor + active WAF + owner said no vendors** |
+
+### Reclassifications under this decision
+
+- **Ohio ORC + OAC** (`us-oh-orc`, `us-oh-oac`): the earlier WITHHOLD/ambiguous flag is **resolved to cleared-by-owner-decision.** Codex's Ohio ingester may proceed. Crawl politely: honest User-Agent with contact, low concurrency, and honour any `Crawl-delay`.
+- **Florida court rules** and **Pennsylvania Code & Bulletin**: previously WITHHOLD purely on advisory `Disallow: /`. Under this decision they return to **candidate/crawlable**, pending correct artifact-path discovery (FL is a JS landing page; PA `/Display/pacode` 500s on the bare path).
+- **Unchanged — still excluded:** California regulations (Westlaw — commercial vendor, active Cloudflare, and the owner's standing "no Westlaw/Lexis" instruction) and `apps.azsos.gov` (active Cloudflare). These are not robots-advisory cases.
+
+### Politeness standard applied when ignoring `Disallow`
+
+Honest `User-Agent` string identifying the project with a contact address; concurrency 1–2 per host; honour any published `Crawl-delay` (NC 2 s, AZ-legislature 120 s) even where `Disallow` is ignored; conditional requests / checkpointing to avoid re-fetching unchanged artifacts. The goal is to retrieve the public record without degrading the server or burning the egress IP.
+
 ## Recommended next actions, ranked
 
 1. **Pause the Ohio ingester** and resolve the `Disallow: /` question before it runs again.
