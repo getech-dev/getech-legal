@@ -27,6 +27,14 @@ const sources = [
     completePdf: (url) => /\/wac\s+[^/]+\s+title\.pdf$/i.test(decodeURIComponent(url)),
     extras: ["2025wacindex.pdf"],
   },
+  {
+    id: "us-wa-wac-current",
+    corpusType: "regulation",
+    year: "2026-08-05",
+    landing: "https://app.leg.wa.gov/WAC/default.aspx",
+    directCitations: true,
+    extras: [],
+  },
 ];
 
 function requireEnv(name) {
@@ -60,6 +68,15 @@ function titleId(url) {
 async function inventory(source) {
   const landingHtml = await fetchText(source.landing);
   const all = [...new Set(links(landingHtml, source.landing))];
+  if (source.directCitations) {
+    return all.flatMap((url) => {
+      const parsed = new URL(url);
+      const cite = parsed.searchParams.get("cite");
+      if (parsed.hostname !== "app.leg.wa.gov" || !/^[0-9]+[a-z]?$/i.test(cite || "")) return [];
+      parsed.searchParams.set("pdf", "true");
+      return [{ stableId: `title/${cite.toUpperCase()}`, url: parsed.toString() }];
+    }).sort((a, b) => a.stableId.localeCompare(b.stableId, undefined, { numeric: true }));
+  }
   const titlePages = all.filter((url) => url.toLowerCase().includes(source.archiveNeedle) && url.toLowerCase().endsWith(source.titleSuffix));
   const extras = all.filter((url) => source.extras.some((name) => url.toLowerCase().endsWith(name)));
   const titles = [];
@@ -98,7 +115,7 @@ async function ingest(source) {
      values ($1,'us-wa',$2,'Washington State Legislature',$3,'washington-certified-archive','candidate',
        'Washington State Legislature, Office of the Code Reviser','Annual certified archive',$4,current_date)
      on conflict (id) do update set official_url=excluded.official_url,updated_at=now()`,
-    [source.id, source.corpusType, source.landing, `Certified ${source.year} complete-title PDF snapshot.`],
+    [source.id, source.corpusType, source.landing, source.directCitations ? `Current complete-title PDF snapshot retrieved ${source.year}.` : `Certified ${source.year} complete-title PDF snapshot.`],
   );
   const runResult = await pool.query(
     `insert into authority_crawl_runs (source_id,run_kind,artifacts_planned,checkpoint)
