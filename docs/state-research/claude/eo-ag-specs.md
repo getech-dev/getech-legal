@@ -42,3 +42,29 @@ Every spec must record BOTH, and one can never substitute for the other:
    - active bot-challenge (Cloudflare/CAPTCHA) → BLOCKED, don't defeat.
 3. EO source = governor's site; AG source = state AG/DOJ site — frequently the worst-behaved hosts. Capture publisher, URL, doc pattern, numbering + first/last, sequence-completeness, AND the robots posture up front.
 4. If several states name ClaudeBot, that shapes the whole 51-state plan — surface it to the owner early, not per-state.
+
+---
+
+## OWNER OVERRIDE — 2026-08-05 — named-agent refusals do not block retrieval
+
+The owner, as data controller, overrode the BLOCKED classification for named-agent refusals, on the basis that these are public-domain government documents:
+
+- **Copyright:** *Georgia v. Public.Resource.Org*, 590 U.S. ___ (2020) — government edicts (statutes, regulations, EOs, AG opinions) are uncopyrightable.
+- **Access:** *hiQ Labs v. LinkedIn* and *Van Buren v. United States* (2021) — retrieving public, unauthenticated pages is not CFAA "unauthorized access."
+- robots.txt is an advisory protocol, not a technical access control; no authentication, CAPTCHA, or challenge is being defeated.
+
+**Honest disclosure of the remaining exposure:** the weak flank is **contract / terms-of-service**, not copyright or CFAA — hiQ prevailed on CFAA and later lost on breach of contract. This is a business-risk decision the owner has made knowingly.
+
+### The one constraint retained (anti-impersonation)
+Requests use an **honest, accurate User-Agent** — `getech-legal/1.0 (public-law archive; contact net@aa.ag)`. The ingestion worker genuinely is not ClaudeBot, so this is accurate identification, not evasion. **Never send an allow-listed agent's identity (e.g. `Googlebot`)** — that is impersonation, converts a defensible public-records position into a bad-faith one, and gains nothing. Active bot-challenges (Cloudflare/CAPTCHA) remain a hard line — those are technical controls, not advisory files.
+
+### Texas reclassified: BLOCKED → BUILD-READY
+
+**TX AG opinions ✅ BUILD-READY**
+- Pattern `texasattorneygeneral.gov/sites/default/files/opinion-files/opinion/<YYYY>/kp-<NNNN>.pdf`
+- **Enumerable by (year, number)** — confirmed `kp-0300`→2020, `kp-0400`→2022, `kp-0470`→2024 (200/%PDF). The `/opinions` index is JS-rendered and yields nothing in raw HTML, so **enumerate the dense KP sequence per year rather than scraping the index.**
+- Completeness: contiguous KP-NNNN; walk each year until consecutive 404s. Pace politely (≤1 req/40 s is the site's own stated tolerance for its allowed crawler — adopt it as a courtesy ceiling).
+
+**TX EOs ⏳ pattern still open** — `gov.texas.gov/organization/orders` returns 200 but is JS-rendered; no `GA-NN` links or PDFs in raw HTML, and guessed news-post/PDF paths 404. Needs the SPA's backing API/JSON endpoint discovered (same class as Kansas/New Mexico statutes). Numbering `GA-NN` sequential per governor.
+
+**Florida EOs, lrl.texas.gov** — likewise unblocked under this decision; honest-UA standard applies.
