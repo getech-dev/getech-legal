@@ -3,7 +3,7 @@
 // Same pattern as the sidebar preference and the research history: reading
 // localStorage during render is a hydration mismatch, and setting state from
 // an effect body is a cascading render. useSyncExternalStore serves the server
-// snapshot (everything) for hydration, then swaps to the stored choice.
+// snapshot (US) for hydration, then swaps to any choice the user stored.
 
 import { SELECTABLE_JURISDICTIONS } from "@getech/research/types";
 import type { Jurisdiction } from "@getech/research/types";
@@ -24,30 +24,31 @@ export const JURISDICTION_SHORT: Record<Jurisdiction, string> = {
 };
 
 const KEY = "getech.research.scope";
+const DEFAULT_SCOPE: Jurisdiction[] = ["us"];
 
 let cached: Jurisdiction[] | null = null;
 const listeners = new Set<() => void>();
 
 /**
- * Canonical order, no duplicates, never empty. An empty scope would mean
- * searching nothing, which is not a state the product should be able to reach.
+ * Canonical order, no duplicates, never empty. US is the first-use fallback;
+ * an explicit multi-jurisdiction choice remains persisted and is not reset.
  */
 function normalise(values: unknown): Jurisdiction[] {
   const requested = Array.isArray(values) ? values : [];
   const kept = SELECTABLE_JURISDICTIONS.filter((j) => requested.includes(j));
-  return kept.length > 0 ? kept : SELECTABLE_JURISDICTIONS;
+  return kept.length > 0 ? kept : DEFAULT_SCOPE;
 }
 
 function read(): Jurisdiction[] {
   try {
     const stored = localStorage.getItem(KEY);
-    if (!stored) return SELECTABLE_JURISDICTIONS;
+    if (!stored) return DEFAULT_SCOPE;
     const parsed = normalise(JSON.parse(stored));
     // Everything selected is the default — return the shared array so the
     // snapshot identity stays stable across reads.
     return parsed.length === SELECTABLE_JURISDICTIONS.length ? SELECTABLE_JURISDICTIONS : parsed;
   } catch {
-    return SELECTABLE_JURISDICTIONS;
+    return DEFAULT_SCOPE;
   }
 }
 
@@ -62,7 +63,7 @@ export function getScope(): Jurisdiction[] {
 }
 
 export function getServerScope(): Jurisdiction[] {
-  return SELECTABLE_JURISDICTIONS;
+  return DEFAULT_SCOPE;
 }
 
 export function setScope(next: Jurisdiction[]): void {

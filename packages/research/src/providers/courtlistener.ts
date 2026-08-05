@@ -3,9 +3,59 @@
 // Works unauthenticated at a lower rate limit; COURTLISTENER_API_TOKEN raises it.
 
 import type { LegalSource, SourceNote } from "../types";
+import { createRollingWindowLimiter, waitWithAbort } from "./rate-limit";
 
 const BASE = "https://www.courtlistener.com/api/rest/v4";
 const TIMEOUT_MS = 15_000;
+const MAX_QUEUE_WAIT_MS = 75_000;
+
+function positiveInteger(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+const limiter = createRollingWindowLimiter([
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_MINUTE", 5), windowMs: 60_500 },
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_HOUR", 50), windowMs: 3_600_500 },
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_DAY", 125), windowMs: 86_400_500 },
+], MAX_QUEUE_WAIT_MS);
+let blockedUntil = 0;
+
+function requestSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+function retryAfterMs(response: Response): number {
+  const raw = response.headers.get("retry-after");
+  if (!raw) return 60_500;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1_000);
+  const at = Date.parse(raw);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : 60_500;
+}
+
+async function waitForProviderCooldown(signal?: AbortSignal): Promise<void> {
+  const wait = Math.max(0, blockedUntil - Date.now());
+  if (wait <= 0) return;
+  if (wait > MAX_QUEUE_WAIT_MS) throw new Error("CourtListener asked us to retry later; the search is incomplete.");
+  await waitWithAbort(wait, signal);
+}
+
+async function courtListenerFetch(url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
+  await waitForProviderCooldown(signal);
+  await limiter.reserve(signal);
+  let response = await fetch(url, { ...init, signal: requestSignal(signal) });
+  if (response.status !== 429) return response;
+
+  const wait = retryAfterMs(response);
+  blockedUntil = Math.max(blockedUntil, Date.now() + wait);
+  if (wait > MAX_QUEUE_WAIT_MS) return response;
+  await waitForProviderCooldown(signal);
+  await limiter.reserve(signal);
+  response = await fetch(url, { ...init, signal: requestSignal(signal) });
+  return response;
+}
 
 function headers(): HeadersInit {
   // Current Free Law Project terms require product/team users of account
@@ -71,12 +121,11 @@ function opinionNotes(r: SearchResult): SourceNote[] | undefined {
   return notes.length > 0 ? notes : undefined;
 }
 
-export async function searchUsCaseLaw(query: string, limit = 8): Promise<LegalSource[]> {
+export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSignal): Promise<LegalSource[]> {
   const url = `${BASE}/search/?type=o&order_by=score%20desc&q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, {
+  const res = await courtListenerFetch(url, {
     headers: headers(),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }, signal);
   if (!res.ok) throw new Error(`CourtListener search HTTP ${res.status}`);
   const data = (await res.json()) as { results?: SearchResult[] };
   const results = data.results ?? [];
@@ -108,13 +157,12 @@ export async function searchUsCaseLaw(query: string, limit = 8): Promise<LegalSo
  * `plain_text` is the reliable field; `html_with_citations` is populated more
  * often for older imports, so it is the fallback with tags stripped.
  */
-export async function fetchOpinionText(clusterId: string): Promise<string> {
+export async function fetchOpinionText(clusterId: string, signal?: AbortSignal): Promise<string> {
   const id = clusterId.replace(/^cl-/, "");
   if (!/^\d+$/.test(id)) return "";
-  const res = await fetch(`${BASE}/opinions/?cluster=${id}`, {
+  const res = await courtListenerFetch(`${BASE}/opinions/?cluster=${id}`, {
     headers: headers(),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }, signal);
   if (!res.ok) throw new Error(`CourtListener opinions HTTP ${res.status}`);
   const data = (await res.json()) as {
     results?: Array<{ plain_text?: string; html_with_citations?: string; html?: string }>;
@@ -136,13 +184,12 @@ export type CitationCheck = {
   matched: boolean;
 };
 
-export async function lookupCitationsInText(text: string): Promise<CitationCheck[]> {
-  const res = await fetch(`${BASE}/citation-lookup/`, {
+export async function lookupCitationsInText(text: string, signal?: AbortSignal): Promise<CitationCheck[]> {
+  const res = await courtListenerFetch(`${BASE}/citation-lookup/`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ text: text.slice(0, 5_000) }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }, signal);
   if (!res.ok) throw new Error(`CourtListener citation-lookup HTTP ${res.status}`);
   const data = (await res.json()) as Array<{
     citation?: string;

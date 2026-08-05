@@ -28,6 +28,7 @@ import { run as targeted } from "./targeted";
 import { run as jurisdictionCoverage } from "./jurisdiction-coverage";
 import { run as canadaProviders } from "./canada-providers";
 import { run as canadaLive } from "./canada-live";
+import { run as courtlistenerRate } from "./courtlistener-rate";
 
 // `tsx --env-file-if-exists` is not a tsx option and was silently leaving live
 // provider checks without credentials. Node owns env-file loading; keep it
@@ -52,6 +53,7 @@ async function main(): Promise<void> {
   await jurisdictionCoverage();
   await canadaProviders();
   await canadaLive();
+  await courtlistenerRate();
   await degradation();
   await guard();
   await resolvers();

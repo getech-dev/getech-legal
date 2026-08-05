@@ -89,11 +89,11 @@ type SweepDef = {
   provider: Sweep["provider"];
   label: string;
   jurisdiction: Jurisdiction;
-  run: (q: string, forum?: string) => Promise<LegalSource[]>;
+  run: (q: string, forum?: string, signal?: AbortSignal) => Promise<LegalSource[]>;
 };
 
 const SWEEPS: SweepDef[] = [
-  { provider: "courtlistener", label: "US case law — CourtListener", jurisdiction: "us", run: (q) => searchUsCaseLaw(q) },
+  { provider: "courtlistener", label: "US case law — CourtListener", jurisdiction: "us", run: (q, _forum, signal) => searchUsCaseLaw(q, 8, signal) },
   { provider: "govinfo", label: "US statutes — Code, Public Laws, Statutes at Large", jurisdiction: "us", run: (q) => searchUsStatutes(q) },
   { provider: "ecfr", label: "US federal regulations — eCFR", jurisdiction: "us", run: (q) => searchUsRegulations(q) },
   { provider: "federalregister", label: "US federal rules as made — Federal Register", jurisdiction: "us", run: (q) => searchUsFederalRules(q) },
@@ -102,8 +102,8 @@ const SWEEPS: SweepDef[] = [
   { provider: "a2aj", label: "Canadian judgments — A2AJ + CanLII validation", jurisdiction: "ca", run: (q) => searchCaOpenCaseLaw(q) },
   { provider: "legislation", label: "UK legislation — legislation.gov.uk", jurisdiction: "uk", run: (q) => searchUkLegislation(q) },
   { provider: "findcaselaw", label: "UK judgments — Find Case Law", jurisdiction: "uk", run: (q) => searchUkCaseLaw(q) },
-  { provider: "scotcourts", label: "Scottish judgments — Scottish Courts", jurisdiction: "uk", run: searchScottishCaseLaw },
-  { provider: "judiciaryni", label: "Northern Irish judgments — Judiciary NI", jurisdiction: "uk", run: searchNorthernIrishCaseLaw },
+  { provider: "scotcourts", label: "Scottish judgments — Scottish Courts", jurisdiction: "uk", run: (q, forum) => searchScottishCaseLaw(q, forum) },
+  { provider: "judiciaryni", label: "Northern Irish judgments — Judiciary NI", jurisdiction: "uk", run: (q, forum) => searchNorthernIrishCaseLaw(q, forum) },
   { provider: "eurlex", label: "EU law & CJEU — EUR-Lex", jurisdiction: "eu", run: (q) => searchEuLaw(q) },
   { provider: "hudoc", label: "European human rights — ECHR (HUDOC)", jurisdiction: "eu", run: (q) => searchEchrCaseLaw(q) },
 ];
@@ -166,7 +166,7 @@ export function searchableProviders(): ProviderStatus[] {
 }
 
 /** Full-text fetchers, for providers whose search returns metadata only. */
-const DEEPENERS: Partial<Record<ProviderId, (sourceId: string) => Promise<string>>> = {
+const DEEPENERS: Partial<Record<ProviderId, (sourceId: string, signal?: AbortSignal) => Promise<string>>> = {
   courtlistener: fetchOpinionText,
   govinfo: fetchGranuleText,
 };
@@ -267,11 +267,11 @@ function deepenBudget(provider: ProviderId): number {
     : COURTLISTENER_FREE_TIER_DEEPEN;
 }
 
-async function deepen(source: LegalSource, rankingTerms: string[]): Promise<LegalSource> {
+async function deepen(source: LegalSource, rankingTerms: string[], signal?: AbortSignal): Promise<LegalSource> {
   const fetcher = DEEPENERS[source.provider];
   if (!fetcher) return source;
   try {
-    const text = await fetcher(source.id);
+    const text = await fetcher(source.id, signal);
     if (!text || text.length < MIN_USABLE_EXCERPT) return source;
     // Three 1,200-character passages cannot fit inside the old 1,800-character
     // cap after restoring reading order: an early introductory match consumed
@@ -806,6 +806,7 @@ export async function gatherEvidence(
         Promise.allSettled(providerUnits.map((unit) => def.run(
           providerQuery(def.provider, unit, plan?.forum, governing),
           plan?.forum,
+          signal,
         ))),
         SWEEP_TIMEOUT_MS,
         def.label,
@@ -999,7 +1000,7 @@ export async function gatherEvidence(
   }
   const toDeepen = new Set(chosen.map((s) => s.id));
   const rawDeepened = await Promise.all(
-    onSystem.map((s) => (toDeepen.has(s.id) ? deepen(s, rankingTerms) : Promise.resolve(s))),
+    onSystem.map((s) => (toDeepen.has(s.id) ? deepen(s, rankingTerms, signal) : Promise.resolve(s))),
   );
   // Direct statutory resolvers return an entire section. Keep that authoritative
   // text in the source object only as the passages that answer this matter, or
