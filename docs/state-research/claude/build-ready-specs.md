@@ -51,3 +51,28 @@ Unlike statutes, reg URL schemes could not be guessed — most states use search
 | Nevada, Minnesota, Maryland, WV, Alaska | index reachable; document pattern needs per-state scraping | NEEDS-DISCOVERY |
 
 **Takeaway for the ingestion session:** statute ingesters are pattern-driven (clean). Reg ingesters mostly need an index/search-scrape step first, then per-document fetch — budget more per-state work for regs than statutes.
+
+---
+
+## Tier B — document patterns (2026-08-05, VPS, fetch+trap-tested)
+
+Applying the stricter bar (real document fetch + fake-path trap test, not landing signals).
+
+### Statutes side — CONFIRMED (3)
+| State | Pattern | Trap test |
+|---|---|---|
+| **Michigan** | `legislature.mi.gov/Laws/MCL?objectName=mcl-<chap>-<sec>` — e.g. `mcl-8-1` | ✅ 16 marks, fake differs |
+| **Louisiana** | `legis.la.gov/legis/Law.aspx?d=<docid>` (docid opaque — map via TOC) | ✅ 23 marks, fake differs |
+| **Rhode Island** | `webserver.rilegislature.gov/Statutes/TITLE<N>/<chap>/INDEX.HTM` → section files | ✅ fake differs |
+
+### Statutes side — NEEDS-DISCOVERY (SPA/vendor)
+- **Kansas, New Mexico, Arkansas:** JS SPAs — links not in raw HTML; need the backend/API endpoint discovered.
+- **Colorado:** statutes route through Lexis (vendor) — excluded per no-vendor rule; find the official General Assembly source or record the gap.
+
+### Regs side — ALL need index-scraping (guesses failed: Idaho 301, Kentucky 404, Utah 404, Nebraska 404, Maine 301)
+Idaho (IDAPA), Kentucky (KAR), Maine, Nebraska, Utah — landing pages reachable and real (coarse survey), but document URLs must be derived from each index/search, not guessed. Same finding as Tier-A regs: **budget an index-scrape step per state for regulations.**
+
+## Running confirmed-pattern tally (statutes)
+Tier A: Nevada, Oregon, South Carolina, West Virginia, Minnesota⚠️, Maryland, Wyoming (7)
+Tier B: Michigan, Louisiana, Rhode Island (3)
+**= 10 statute patterns fetch+trap-verified and build-ready.** Regs remain index-scrape work across the board.
