@@ -6,6 +6,8 @@ Verified read-only from the VPS. Bar: document-level fetch + fake trap test befo
 
 ## PRIORITY — Delaware & Texas (states the ingestion session is actively building)
 
+**Status: 3 of 4 fully build-ready** (TX AG ✅, DE AG ✅, DE EO ✅). Remaining: TX EO individual-doc pattern.
+
 ### Texas — AG opinions ✅ CONFIRMED
 - Publisher: Office of the Attorney General of Texas
 - Index: `texasattorneygeneral.gov/opinions` (also `/opinions/paxton`) — 200
@@ -15,24 +17,24 @@ Verified read-only from the VPS. Bar: document-level fetch + fake trap test befo
 - **Completeness:** contiguous `<prefix>-<NNNN>` sequence within each administration; cross-check the /opinions index list per year.
 - Robots note (from earlier): honest UA required, `ClaudeBot` is name-blocked, only stated crawl-delay in the file is 40 s — pace at ≤1 req/40 s.
 
-### Delaware — AG opinions ✅ index + pattern confirmed
+### Delaware — AG opinions ✅ FULLY CONFIRMED (fetch+trap)
 - Publisher: Delaware Department of Justice
 - Index: `attorneygeneral.delaware.gov/opinions/` — 200
 - **Document pattern:** WordPress date-slug posts — `attorneygeneral.delaware.gov/<YYYY>/<MM>/<DD>/<slug>/` where slug begins `<YY>-ib<NN>-...` (FOIA "informal brief" opinions) — e.g. `26-ib08`, `26-ib09`, `26-ib10`
 - **Numbering:** `<YY>-IB<NN>` per year (plus other opinion series); "Opinion No. 25-…" appears in listings
 - **Completeness:** contiguous IB-number sequence per year; the /opinions/ listing + year archives enumerate them
-- Trap test: pending (date-slug URLs — verify a real post vs a fabricated date returns 404)
+- **Trap test:** real `26-ib08` post → 200, 95,654 b; fabricated date `2099/01/01/99-ib99` → 404 ✅
 
 ### Texas — Executive Orders ✅ index reachable (was dead from home IP)
 - Publisher: Office of the Governor of Texas · Index: `gov.texas.gov/organization/orders` — 200, 100 KB (VPS clears the home-IP block)
 - **Numbering:** `GA-NN` (Abbott), prior `RP-` (Perry), `GWB-` (Bush) — sequential per governor
-- **Document pattern:** NEEDS one more scrape — index links resolve through news/press pages; extract the actual EO doc/PDF href from the orders index
+- **Document pattern:** STILL OPEN — the orders index routes to news/press posts (e.g. proclamations pages), not a clean per-EO doc URL. TX governor site publishes EOs as news posts; needs the post/PDF pattern mapped. Only remaining gap in the DE/TX EO+AG set.
 - **Completeness:** contiguous GA-NN sequence
 
-### Delaware — Executive Orders ✅ index + numbering confirmed
-- Publisher: Office of the Governor of Delaware · Index: `governor.delaware.gov/executive-orders/` — 200, 88 KB; filterable `?approved-year=<YYYY>`
-- **Numbering:** "Executive Order Number <N>" — sequential integer per governor
-- **Document pattern:** NEEDS one more scrape — guessed `/executive-orders/eo10/` = 404; extract the real per-EO permalink from the index
+### Delaware — Executive Orders ✅ FULLY CONFIRMED
+- Publisher: Office of the Governor of Delaware · Index: `governor.delaware.gov/executive-orders/` — 200; filterable `?approved-year=<YYYY>`
+- **Document pattern:** `governor.delaware.gov/executive-orders/executive-order-<N>/` — confirmed `executive-order-1/`, `-10/`, `-11/` (my earlier `/eo10/` guess was the wrong slug)
+- **Numbering:** sequential integer per governor
 - **Completeness:** contiguous EO-number sequence per governor
 
 ## Method to apply to ALL 51 states (EO + AG)
