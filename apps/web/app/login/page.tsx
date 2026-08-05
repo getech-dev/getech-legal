@@ -4,9 +4,9 @@ import './login.css'
 
 export const metadata = { title: 'Sign in' }
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; invite?: string }> }) {
   if (await readSession()) redirect('/workspace?engine=legal')
-  const { error } = await searchParams
+  const { error, invite } = await searchParams
   return (
     <main className="pilot-login">
       <section className="pilot-card" aria-labelledby="pilot-title">
@@ -14,6 +14,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="pilot-kicker">Private pilot</p>
         <h1 id="pilot-title">Welcome to Getech</h1>
         <p className="pilot-copy">Legal work and research, grounded in verifiable authority.</p>
+        {invite === 'accepted' ? <p className="pilot-success" role="status">Your account is ready. Sign in with the password you just created.</p> : null}
+        {invite === 'unavailable' ? <p className="pilot-error" role="alert">That invitation is no longer available. Ask Getech for a new link.</p> : null}
         <form action="/api/auth/login" method="post">
           <label htmlFor="username">Username</label>
           <input id="username" name="username" autoComplete="username" required maxLength={64} autoFocus />
