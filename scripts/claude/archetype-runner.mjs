@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+/**
+ * archetype-runner.mjs — pattern-driven authority ingester
+ *
+ * Consumes a source config (see docs/state-research/claude/adapter-archetypes.md)
+ * and retrieves artifacts without a bespoke script per state.
+ *
+ * LANE: states OUTSIDE the ingestion session's scope (it owns Delaware + Texas).
+ * SCHEMA: emits the same shape as authority_raw_objects so output can be loaded
+ *         by the existing pipeline. Storage target is pluggable.
+ *
+ * DEFAULT TARGET IS LOCAL STAGING. It does not write to R2 or Postgres unless
+ * --target=r2 is passed AND credentials are present in env. Prove locally first.
+ *
+ * Usage:
+ *   node archetype-runner.mjs --config sources/us-nv-nrs.json [--limit 5] [--dry]
+ *   node archetype-runner.mjs --config sources/us-nv-nrs.json --target=local --out /srv/staging
+ */
+
+import { createHash } from "node:crypto";
+import { mkdir, writeFile, readFile, appendFile } from "node:fs/promises";
+import path from "node:path";
+
+const UA = "getech-legal/1.0 (public-law archive; +contact: net@aa.ag)";
+
+// ---------- args ----------
+const args = {};
+{
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith("--")) continue;
+    const eq = argv[i].indexOf("=");
+    if (eq > -1) args[argv[i].slice(2, eq)] = argv[i].slice(eq + 1);
+    else {
+      const k = argv[i].slice(2);
+      const next = argv[i + 1];
+      if (next && !next.startsWith("--")) { args[k] = next; i++; } else args[k] = true;
+    }
+  }
+}
+if (!args.config) {
+  console.error("usage: --config <path.json> [--limit N] [--dry] [--out DIR]");
+  process.exit(2);
+}
+const OUT = args.out || "/srv/getech-staging";
+const LIMIT = args.limit ? Number(args.limit) : Infinity;
+const DRY = Boolean(args.dry);
+
+// ---------- rate limiter (per host, honours published Crawl-delay) ----------
+const lastHit = new Map();
+async function paced(url, minIntervalMs) {
+  const host = new URL(url).host;
+  const prev = lastHit.get(host) || 0;
+  const wait = prev + minIntervalMs - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastHit.set(host, Date.now());
+}
+
+async function fetchDoc(url, cfg) {
+  await paced(url, cfg.rate?.min_interval_ms ?? 1000);
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA },
+    redirect: "follow",                       // VA /api 301s — must follow
+    signal: AbortSignal.timeout(60000),
+  });
+  const buf = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, buf, type: res.headers.get("content-type") || "" };
+}
+
+// ---------- GATE 1: content assertion. HTTP 200 is NOT proof. ----------
+function assertRealContent(buf, type, ca) {
+  if (!ca) return { ok: false, why: "no content_assertion configured (mandatory)" };
+  if (ca.min_bytes && buf.length < ca.min_bytes) return { ok: false, why: `too small ${buf.length}<${ca.min_bytes}` };
+  if (ca.magic_bytes && !buf.subarray(0, 8).toString("latin1").startsWith(ca.magic_bytes))
+    return { ok: false, why: `magic mismatch (got ${JSON.stringify(buf.subarray(0, 8).toString("latin1"))})` };
+  if (ca.expected_content_type && type && !type.includes(ca.expected_content_type))
+    return { ok: false, why: `content-type ${type} != ${ca.expected_content_type}` };
+  if (ca.must_contain_any?.length) {
+    const head = buf.subarray(0, Math.min(buf.length, 400000)).toString("latin1");
+    if (!ca.must_contain_any.some((m) => head.includes(m)))
+      return { ok: false, why: `no marker of ${JSON.stringify(ca.must_contain_any)}` };
+  }
+  return { ok: true };
+}
+
+// ---------- trap test: a fabricated path must NOT look like a real doc ----------
+async function trapTest(cfg) {
+  const t = cfg.trap_test;
+  if (!t?.real || !t?.fake) return { ok: false, why: "trap_test.real and .fake required" };
+  const r = await fetchDoc(t.real, cfg);
+  const f = await fetchDoc(t.fake, cfg);
+  const rHash = createHash("sha256").update(r.buf).digest("hex");
+  const fHash = createHash("sha256").update(f.buf).digest("hex");
+  if (r.status !== 200) return { ok: false, why: `real returned ${r.status}` };
+  const real = assertRealContent(r.buf, r.type, cfg.content_assertion);
+  if (!real.ok) return { ok: false, why: `real failed assertion: ${real.why}` };
+  if (rHash === fHash) return { ok: false, why: "SHELL TRAP: real and fake byte-identical" };
+  if (f.status === 200) {
+    const fake = assertRealContent(f.buf, f.type, cfg.content_assertion);
+    if (fake.ok) return { ok: false, why: "fake path passes content assertion — assertion too weak" };
+  }
+  return { ok: true, realBytes: r.buf.length, fakeStatus: f.status };
+}
+
+// ---------- URL templating ----------
+function render(tpl, vars) {
+  return tpl.replace(/\{(\w+)(?::0(\d)d)?\}/g, (_, k, pad) => {
+    let v = vars[k];
+    if (v === undefined) throw new Error(`template var ${k} unset`);
+    if (pad) v = String(v).padStart(Number(pad), "0");
+    return String(v);
+  });
+}
+
+// ---------- ARCHETYPE 1: numbered-sequence ----------
+async function* numberedSequence(cfg) {
+  const seq = cfg.sequence || {};
+  const partitions = cfg.partitions ? expandPartitions(cfg.partitions) : [{}];
+  const stopAfter = cfg.stop_condition?.consecutive_misses ?? 5;
+  for (const part of partitions) {
+    let misses = 0;
+    for (let n = seq.start ?? 1; ; n += seq.step ?? 1) {
+      if (misses >= stopAfter) break;
+      const vars = { ...part, n };
+      // case probing: try each configured casing variant before declaring a miss
+      const variants = cfg.case_variants?.length ? cfg.case_variants : [null];
+      let hit = null;
+      for (const cv of variants) {
+        const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
+        const url = render(tpl, vars);
+        const res = await fetchDoc(url, cfg);
+        if (res.status === 200) {
+          const chk = assertRealContent(res.buf, res.type, cfg.content_assertion);
+          if (chk.ok) { hit = { url, ...res, vars }; break; }
+        }
+      }
+      if (hit) { misses = 0; yield { ...hit, stable_id: render(cfg.stable_id, vars) }; }
+      else misses++;
+    }
+  }
+}
+
+function expandPartitions(p) {
+  const keys = Object.keys(p);
+  let out = [{}];
+  for (const k of keys) {
+    const spec = p[k];
+    const vals =
+      spec.values ??
+      Array.from(
+        { length: (spec.to === "current" ? new Date().getUTCFullYear() : spec.to) - spec.from + 1 },
+        (_, i) => spec.from + i
+      );
+    out = out.flatMap((base) => vals.map((v) => ({ ...base, [k]: v })));
+  }
+  return out;
+}
+
+// ---------- ARCHETYPE 2: nested-numeric-template ----------
+async function* nestedNumeric(cfg) {
+  const [l1, l2] = cfg.levels;
+  let level1 = [];
+  if (l1.source === "index") {
+    const res = await fetchDoc(l1.index_url, cfg);
+    const html = res.buf.toString("utf8");
+    const re = new RegExp(l1.extract, "gi");
+    const seen = new Set();
+    for (const m of html.matchAll(re)) if (m[1]) seen.add(Number(m[1]));
+    level1 = [...seen].sort((a, b) => a - b);
+  } else level1 = expandPartitions({ [l1.name]: l1 }).map((o) => o[l1.name]);
+  if (!level1.length) throw new Error("level-1 index yielded nothing — selector wrong?");
+  const stopAfter = l2?.stop_condition?.consecutive_misses ?? 3;
+  for (const a of level1) {
+    let misses = 0;
+    for (let b = 1; ; b++) {
+      if (misses >= stopAfter) break;
+      const vars = { [l1.name]: a, [l2.name]: b };
+      const url = render(cfg.url_template, vars);
+      const res = await fetchDoc(url, cfg);
+      const chk = res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok;
+      if (chk) { misses = 0; yield { url, ...res, vars, stable_id: render(cfg.stable_id, vars) }; }
+      else misses++;
+    }
+  }
+}
+
+const ARCHETYPES = { "numbered-sequence": numberedSequence, "nested-numeric-template": nestedNumeric };
+
+// ---------- storage: local staging (default). R2 only with explicit target+creds ----------
+async function store(cfg, art, buf) {
+  const sha = createHash("sha256").update(buf).digest("hex");
+  const rev = createHash("sha256").update(`${cfg.source_id}\0${art.stable_id}\0${sha}`).digest("hex");
+  const key = `${process.env.CLOUDFLARE_R2_PREFIX || "getech-legal"}/authority-index/us-state/${cfg.source_id}/${art.stable_id}/${rev}${cfg.file_ext || ""}`;
+  if (DRY) return { key, sha, bytes: buf.length, stored: false };
+  const dest = path.join(OUT, key);
+  await mkdir(path.dirname(dest), { recursive: true });
+  await writeFile(dest, buf);
+  return { key, sha, bytes: buf.length, stored: true };
+}
+
+// ---------- main ----------
+const cfg = JSON.parse(await readFile(args.config, "utf8"));
+const logPath = path.join(OUT, "_logs", `${cfg.source_id}.jsonl`);
+await mkdir(path.dirname(logPath), { recursive: true });
+const log = async (o) => appendFile(logPath, JSON.stringify({ t: new Date().toISOString(), ...o }) + "\n");
+
+console.log(`[${cfg.source_id}] archetype=${cfg.archetype} target=${DRY ? "dry-run" : OUT}`);
+
+// GATE: trap test must pass before any bulk retrieval
+const trap = await trapTest(cfg);
+await log({ event: "trap_test", ...trap });
+if (!trap.ok) {
+  console.error(`[${cfg.source_id}] TRAP TEST FAILED: ${trap.why} — refusing to run.`);
+  process.exit(1);
+}
+console.log(`[${cfg.source_id}] trap ok (real ${trap.realBytes}b, fake ${trap.fakeStatus})`);
+
+const gen = ARCHETYPES[cfg.archetype];
+if (!gen) { console.error(`unknown archetype ${cfg.archetype}`); process.exit(2); }
+
+let n = 0, bytes = 0;
+const seenIds = [];
+for await (const art of gen(cfg)) {
+  if (n >= LIMIT) break;
+  const rec = await store(cfg, art, art.buf);
+  seenIds.push(art.stable_id);
+  n++; bytes += rec.bytes;
+  await log({ event: "artifact", stable_id: art.stable_id, url: art.url, ...rec });
+  if (n % 25 === 0) console.log(`  ${n} artifacts, ${(bytes / 1e6).toFixed(1)} MB`);
+}
+
+// completeness: contiguity report (never a silent skip)
+const nums = seenIds.map((s) => Number(String(s).match(/(\d+)(?!.*\d)/)?.[1])).filter(Number.isFinite);
+const gaps = [];
+if (nums.length) {
+  const sorted = [...new Set(nums)].sort((a, b) => a - b);
+  for (let i = sorted[0]; i <= sorted[sorted.length - 1]; i++) if (!sorted.includes(i)) gaps.push(i);
+}
+const summary = {
+  source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
+  artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
+  automation_status: "candidate",   // NEVER self-declare 'cleared'
+  coverage_state: n > 0 ? "INGESTED-STAGING" : "SOURCE-CANDIDATE",
+};
+await log({ event: "summary", ...summary });
+console.log(JSON.stringify(summary, null, 2));
+if (gaps.length) console.warn(`⚠ ${gaps.length} sequence gaps — investigate, do NOT treat as absence (check filename casing).`);

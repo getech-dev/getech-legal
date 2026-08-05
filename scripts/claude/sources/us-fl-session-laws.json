@@ -1,0 +1,18 @@
+{
+  "source_id": "us-fl-session-laws",
+  "jurisdiction": "us-fl",
+  "corpus_type": "session-law",
+  "archetype": "numbered-sequence",
+  "publisher": "Florida Department of State, Division of Library and Information Services",
+  "official_url": "https://laws.flrules.org/",
+  "url_template": "https://laws.flrules.org/{year}/{n}",
+  "partitions": { "year": { "from": 2026, "to": 2026 } },
+  "sequence": { "start": 1, "step": 1 },
+  "stop_condition": { "consecutive_misses": 5 },
+  "stable_id": "{year}/ch-{n}",
+  "file_ext": ".pdf",
+  "content_assertion": { "magic_bytes": "%PDF", "expected_content_type": "application/pdf", "min_bytes": 3000 },
+  "trap_test": { "real": "https://laws.flrules.org/2026/1", "fake": "https://laws.flrules.org/2026/99999" },
+  "rate": { "concurrency": 1, "min_interval_ms": 10000 },
+  "permission": { "robots_posture": "permissive", "crawl_delay_s": 10, "user_agent_honest": true }
+}

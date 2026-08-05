@@ -1,0 +1,46 @@
+{
+  "source_id": "us-sc-code",
+  "jurisdiction": "us-sc",
+  "corpus_type": "statute",
+  "archetype": "nested-numeric-template",
+  "publisher": "South Carolina Legislature",
+  "official_url": "https://www.scstatehouse.gov/code/statmast.php",
+  "url_template": "https://www.scstatehouse.gov/code/t{title:02d}c{chapter:03d}.php",
+  "levels": [
+    {
+      "name": "title",
+      "source": "index",
+      "index_url": "https://www.scstatehouse.gov/code/statmast.php",
+      "extract": "title(\\d+)\\.php"
+    },
+    {
+      "name": "chapter",
+      "source": "enumerate",
+      "stop_condition": {
+        "consecutive_misses": 12
+      }
+    }
+  ],
+  "stable_id": "t{title}c{chapter}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "SECTION",
+      "Chapter",
+      "CHAPTER"
+    ],
+    "min_bytes": 1500
+  },
+  "trap_test": {
+    "real": "https://www.scstatehouse.gov/code/t01c001.php",
+    "fake": "https://www.scstatehouse.gov/code/t99c999.php"
+  },
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 1500
+  },
+  "permission": {
+    "robots_posture": "permissive",
+    "user_agent_honest": true
+  }
+}
