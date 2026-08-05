@@ -5,7 +5,7 @@ import { splitByUsableText } from "@getech/research/evidence";
 import { PROBLEMS, STATUS_FOR, problemFromError } from "@getech/research/problems";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
-import { SELECTABLE_JURISDICTIONS, isDegraded } from "@getech/research/types";
+import { SELECTABLE_JURISDICTIONS, isDegraded, withImpliedJurisdictions } from "@getech/research/types";
 import type { ResearchProblem, ResearchRun } from "@getech/research/types";
 import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
@@ -133,7 +133,11 @@ export async function POST(req: Request): Promise<Response> {
   const requested = Array.isArray(body.jurisdictions)
     ? body.jurisdictions
     : SELECTABLE_JURISDICTIONS;
-  const jurisdictions = SELECTABLE_JURISDICTIONS.filter((j) => requested.includes(j));
+  const chosen = SELECTABLE_JURISDICTIONS.filter((j) => requested.includes(j));
+  // Europe is not ticked, it is carried: a UK matter reaches Strasbourg because
+  // the Convention is UK law. Expanded here so the sweep filter and the run
+  // record the user reads are derived from the same set.
+  const jurisdictions = withImpliedJurisdictions(chosen);
   if (jurisdictions.length === 0) {
     return fail(
       PROBLEMS.invalidQuestion(

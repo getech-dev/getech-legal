@@ -5,6 +5,7 @@ import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent } from "@/lib/pilot/usage";
 import {
   SELECTABLE_JURISDICTIONS,
+  withImpliedJurisdictions,
   type Jurisdiction,
 } from "@getech/research/types";
 import { AlignmentSafetyError } from "@getech/research/alignment/safety";
@@ -77,7 +78,9 @@ export async function POST(request: Request): Promise<Response> {
           SELECTABLE_JURISDICTIONS.includes(item as Jurisdiction),
       )
     : [];
-  const jurisdictions = [...new Set(requested)];
+  // The planner must see the same scope the run will search, or it cannot name a
+  // Convention issue on a UK matter.
+  const jurisdictions = withImpliedJurisdictions([...new Set(requested)]);
 
   const verdict = guardResearchRequest(request, {
     authenticated: Boolean(pilotSession),

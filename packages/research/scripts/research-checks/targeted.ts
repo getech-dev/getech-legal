@@ -71,10 +71,21 @@ export async function run(): Promise<void> {
     plan({ jurisdictions: ["us"], governingSystems: ["us-fed", "uk-ew"] }).governingSystems,
     ["us-fed"],
   );
+  // The UK bucket carries Europe with it, and the two halves of Europe are not
+  // equal here. `echr` joins the fallback because the Convention is UK law — if
+  // it did not, every HUDOC result would come back tagged as a system the plan
+  // does not engage, searched and then discarded as foreign. `eu` stays out: the
+  // UK left the Union, so engaging EU law by default would weight Brussels
+  // material as governing on matters with no EU dimension.
   invariant(
-    "naming none engages every system in the bucket, rather than filtering all law away",
+    "naming none engages the UK systems and Strasbourg, and not the EU",
     plan({ jurisdictions: ["uk"], governingSystems: [] }).governingSystems,
-    ["uk-wide", "uk-ew", "uk-sc", "uk-ni"],
+    ["uk-wide", "uk-ew", "uk-sc", "uk-ni", "echr"],
+  );
+  invariant(
+    "…but a plan may still name EU law as governing, which is what opens EUR-Lex",
+    plan({ jurisdictions: ["uk"], governingSystems: ["eu"] }).governingSystems,
+    ["eu"],
   );
   invariant(
     "a resolvable US Code citation survives validation",

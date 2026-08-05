@@ -17,6 +17,7 @@
 // record, not from a spec. Where a signal proved insufficient in the real data,
 // the comment says so — see `uksi` and `NCN_UK`.
 
+import { impliedBy } from "./types";
 import type { Jurisdiction, LegalSource, ProviderId } from "./types";
 
 /**
@@ -351,6 +352,63 @@ export function authorityWeight(tag: SystemTag, governing: LegalSystem[]): numbe
   if (tag.systems.includes("unresolved")) return 1;
   // Another system's law. Persuasive at best, and frequently not even that.
   return 0.4;
+}
+
+/**
+ * What an IMPLIED bucket contributes to a plan that names no governing system.
+ *
+ * The `eu` bucket rides along with a UK selection so that both European
+ * repositories are reachable, but the two halves of it do not deserve the same
+ * standing on a UK matter and this is where they part company.
+ *
+ * `echr` is engaged by default because the Convention is UK law — the Human
+ * Rights Act 1998 domesticated it, so Strasbourg authority is not another
+ * system's law and must not be discounted as such.
+ *
+ * `eu` is deliberately absent. The UK left the Union, and the EU-derived
+ * legislation that still binds is published as UK law on legislation.gov.uk,
+ * which this engine already searches under licence — so EUR-Lex adds CJEU case
+ * law and little else to a UK matter. Engaging it by default would hand every EU
+ * document the on-system weight of 1.15 instead of 0.4 on questions with no EU
+ * dimension at all, which is the promotion-of-noise this file's `authorityWeight`
+ * comment was written about. A plan that genuinely turns on retained EU case law
+ * may still NAME `eu`, and `providerAppliesToSystems` opens EUR-Lex when it does.
+ */
+export const IMPLIED_ENGAGED_SYSTEMS: Partial<Record<Jurisdiction, LegalSystem[]>> = {
+  eu: ["echr"],
+};
+
+/**
+ * What a scope engages when nothing has said otherwise.
+ *
+ * Two callers, and they must not drift apart: the alignment validator uses it
+ * when a plan names no governing system, and the engine uses it when there is no
+ * plan at all. Before this existed the second case passed an empty list, and
+ * `providerAppliesToSystems` fails open on empty — so an unplanned UK run reached
+ * EUR-Lex, which is exactly what carrying Europe with the UK is not supposed to
+ * mean. Failing open is right in general (filtering all law away on a vague plan
+ * would invent an absence of law); it is wrong as a way of ADDING another
+ * system's law, and this is the difference.
+ */
+export function defaultGoverningSystems(
+  jurisdictions: readonly Jurisdiction[],
+): LegalSystem[] {
+  return [
+    ...new Set(
+      jurisdictions.flatMap((j) => {
+        // The narrowing applies to a bucket that CAME ALONG, not to one that is
+        // the subject. `["uk","eu"]` is a UK matter carrying Strasbourg, so `eu`
+        // contributes `echr` only. A scope of `["eu"]` on its own is a question
+        // about European law, and answering it without EUR-Lex would be absurd —
+        // so the carrier has to be present for the narrowing to bite.
+        const carrier = impliedBy(j);
+        const cameAlong = carrier !== undefined && jurisdictions.includes(carrier);
+        return cameAlong
+          ? (IMPLIED_ENGAGED_SYSTEMS[j] ?? [])
+          : SYSTEMS_BY_JURISDICTION[j];
+      }),
+    ),
+  ];
 }
 
 /** The systems a country bucket can resolve to, for validating a plan. */

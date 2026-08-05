@@ -10,9 +10,14 @@ import {
 import {
   ALL_JURISDICTIONS,
   SELECTABLE_JURISDICTIONS,
+  withImpliedJurisdictions,
   type Jurisdiction,
 } from "../types";
-import { SYSTEMS_BY_JURISDICTION, type LegalSystem } from "../legal-system";
+import {
+  defaultGoverningSystems,
+  SYSTEMS_BY_JURISDICTION,
+  type LegalSystem,
+} from "../legal-system";
 
 const AUTHORITY_KINDS: NamedAuthority["kind"][] = ["us-code", "cfr", "uk-legislation", "other"];
 const MAX_AUTHORITIES = 8;
@@ -32,11 +37,17 @@ const MAX_AUTHORITIES = 8;
  * open costs precision; failing closed invents an absence of law.
  */
 function governingSystems(value: unknown, jurisdictions: Jurisdiction[]): LegalSystem[] {
+  // What the plan MAY name is the full bucket — a UK matter that genuinely turns
+  // on retained EU case law is entitled to say so, and naming `eu` is what opens
+  // EUR-Lex for it.
   const allowed = new Set(jurisdictions.flatMap((j) => SYSTEMS_BY_JURISDICTION[j]));
   const named = strings(value, 12, 20).filter((item): item is LegalSystem =>
     allowed.has(item as LegalSystem),
   );
-  return named.length > 0 ? [...new Set(named)] : [...allowed];
+  // What is engaged when it names NOTHING is narrower for an implied bucket:
+  // `echr` yes, `eu` no. Shared with the engine's no-plan path so the two cannot
+  // drift — see `defaultGoverningSystems`.
+  return named.length > 0 ? [...new Set(named)] : defaultGoverningSystems(jurisdictions);
 }
 
 /**
@@ -184,11 +195,16 @@ export function validateAlignmentPlan(value: unknown): AlignmentPlan {
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== "alignment-v2") {
     throw new Error("This research plan uses an outdated alignment schema.");
   }
-  const jurisdictions = strings(raw.jurisdictions, ALL_JURISDICTIONS.length)
-    .filter((item): item is Jurisdiction =>
-      ALL_JURISDICTIONS.includes(item as Jurisdiction),
-    )
-    .filter((item) => SELECTABLE_JURISDICTIONS.includes(item));
+  // Selectable first, so the plan cannot widen the run to a jurisdiction the
+  // user did not choose; then implied, so a UK plan may name Convention issues
+  // and have `echr` survive as a governing system below.
+  const jurisdictions = withImpliedJurisdictions(
+    strings(raw.jurisdictions, ALL_JURISDICTIONS.length)
+      .filter((item): item is Jurisdiction =>
+        ALL_JURISDICTIONS.includes(item as Jurisdiction),
+      )
+      .filter((item) => SELECTABLE_JURISDICTIONS.includes(item)),
+  );
   const outputMode = ANALYSIS_MODES.includes(
     raw.outputMode as (typeof ANALYSIS_MODES)[number],
   )

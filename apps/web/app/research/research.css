@@ -698,6 +698,18 @@
   border-radius: 999px;
   padding: 1px 6px;
 }
+/* Carried by another jurisdiction rather than chosen. Inert like `.soon`, but
+   it ticks and unticks with its carrier, so it keeps full-strength text — it is
+   a live part of the search, not a roadmap entry. */
+.rs-scope-opt.implied,
+.rs-scope-opt.implied:hover {
+  background: transparent;
+  cursor: default;
+}
+.rs-scope-opt.implied .rs-scope-box {
+  opacity: 0.55;
+}
+
 .rs-scope-all {
   display: block;
   width: 100%;

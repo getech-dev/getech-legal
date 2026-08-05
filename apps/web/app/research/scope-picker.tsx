@@ -2,9 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Globe } from 'lucide-react'
-import { ALL_JURISDICTIONS, SELECTABLE_JURISDICTIONS, isComingSoon } from '@getech/research/types'
+import {
+  ALL_JURISDICTIONS,
+  SELECTABLE_JURISDICTIONS,
+  impliedBy,
+  isComingSoon,
+} from '@getech/research/types'
 import type { Jurisdiction, ProviderStatus } from '@getech/research/types'
-import { JURISDICTION_NAME, scopeLabel } from './scope-store'
+import { JURISDICTION_NAME, JURISDICTION_SHORT, scopeLabel } from './scope-store'
 
 // One quiet control that always says which law is being searched, and opens
 // only when asked. The panel exists to carry what a row of chips cannot: how
@@ -79,7 +84,7 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
   }, [open])
 
   function toggle(jurisdiction: Jurisdiction) {
-    if (isComingSoon(jurisdiction)) return
+    if (isComingSoon(jurisdiction) || impliedBy(jurisdiction)) return
     const on = scope.includes(jurisdiction)
     if (on && scope.length === 1) {
       // Searching nothing is not a state worth reaching.
@@ -106,23 +111,33 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
         >
           {ALL_JURISDICTIONS.map((jurisdiction) => {
             const soon = isComingSoon(jurisdiction)
-            const on = !soon && scope.includes(jurisdiction)
+            // Europe has no box of its own: it is carried by the UK, because
+            // Convention authority is UK law. Shown rather than hidden, so the
+            // repositories behind it stay visible and nobody has to guess
+            // whether a UK run reached Strasbourg.
+            const carrier = impliedBy(jurisdiction)
+            const on = carrier
+              ? scope.includes(carrier)
+              : !soon && scope.includes(jurisdiction)
             const cover = coverageFor(providers, jurisdiction)
             const partial = cover.connected < cover.total
+            const fixed = soon || Boolean(carrier)
             return (
               <button
                 key={jurisdiction}
-                className={`rs-scope-opt ${on ? 'on' : ''} ${soon ? 'soon' : ''}`}
+                className={`rs-scope-opt ${on ? 'on' : ''} ${soon ? 'soon' : ''} ${carrier ? 'implied' : ''}`}
                 onClick={() => toggle(jurisdiction)}
-                disabled={soon}
-                aria-pressed={soon ? undefined : on}
-                aria-disabled={soon || undefined}
+                disabled={fixed}
+                aria-pressed={fixed ? undefined : on}
+                aria-disabled={fixed || undefined}
                 title={
                   soon
                     ? 'Not yet offered — Canadian case-law coverage is too narrow to answer on'
-                    : partial
-                      ? `${cover.pending.join(', ')} awaiting a key`
-                      : undefined
+                    : carrier
+                      ? `Human rights judgments are searched with ${JURISDICTION_NAME[carrier]} — the Convention is part of UK law. EU law is searched only where the matter turns on it.`
+                      : partial
+                        ? `${cover.pending.join(', ')} awaiting a key`
+                        : undefined
                 }
               >
                 <span className="rs-scope-box">
@@ -131,6 +146,8 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
                 <span className="rs-scope-name">{JURISDICTION_NAME[jurisdiction]}</span>
                 {soon ? (
                   <span className="rs-scope-n soon">Soon</span>
+                ) : carrier ? (
+                  <span className="rs-scope-n">with {JURISDICTION_SHORT[carrier]}</span>
                 ) : (
                   cover.total > 0 && (
                     <span className={`rs-scope-n ${partial ? 'part' : ''}`}>

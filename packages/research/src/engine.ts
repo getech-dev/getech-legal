@@ -18,7 +18,13 @@ import type {
 } from "./types";
 import { isComingSoon } from "./types";
 import { computationalUsePermitted } from "./licensing";
-import { authorityWeight, engagedBy, systemOf, type LegalSystem } from "./legal-system";
+import {
+  authorityWeight,
+  defaultGoverningSystems,
+  engagedBy,
+  systemOf,
+  type LegalSystem,
+} from "./legal-system";
 import { fetchNamedAuthorities } from "./targeted";
 import type { NamedAuthority } from "./alignment/types";
 import { contentWords, expandQuery, searchQueries } from "./expand";
@@ -114,6 +120,13 @@ export function providerAppliesToSystems(provider: ProviderId, governing: readon
   if (provider === "vaquill") return governing.includes("us-state");
   if (provider === "scotcourts") return governing.includes("uk-sc");
   if (provider === "judiciaryni") return governing.includes("uk-ni");
+  // The European bucket splits here. Strasbourg is engaged on any UK matter
+  // because `echr` is in the default engagement set; EUR-Lex is not, so it runs
+  // only for a plan that positively says EU law governs. The UK left the Union,
+  // and the EU-derived legislation that still binds is UK law on
+  // legislation.gov.uk, which this engine already searches.
+  if (provider === "hudoc") return governing.includes("echr");
+  if (provider === "eurlex") return governing.includes("eu");
   return true;
 }
 
@@ -663,7 +676,14 @@ export async function gatherEvidence(
     forum?: string;
   },
 ): Promise<{ sweeps: Sweep[]; sources: LegalSource[]; retrieval: Retrieval }> {
-  const governing = [...(plan?.governingSystems ?? [])];
+  // No plan is not the same as no scope. `providerAppliesToSystems` fails open on
+  // an empty list, so passing one through here would let an unplanned UK run
+  // reach EUR-Lex — the one thing carrying Europe with the UK must not do. An
+  // absent plan therefore engages exactly what the scope engages by default,
+  // which is the same answer a plan naming nothing would have produced.
+  const governing = plan?.governingSystems?.length
+    ? [...plan.governingSystems]
+    : defaultGoverningSystems(jurisdictions);
   const issues: RetrievalIssue[] = propositions.length > 0
     ? propositions
         .map((issue, index) =>

@@ -49,13 +49,66 @@ export const ALL_JURISDICTIONS: Jurisdiction[] = ["us", "ca", "uk", "eu"];
  */
 export const COMING_SOON_JURISDICTIONS: Jurisdiction[] = ["ca"];
 
+/**
+ * Jurisdictions reached by implication rather than by choice, and what pulls
+ * them in.
+ *
+ * Europe is not a separate question for a UK matter. The European Convention on
+ * Human Rights is domesticated by the Human Rights Act 1998 — Strasbourg
+ * authority is UK law, not foreign law — so a UK run that omits HUDOC is
+ * under-retrieving on a question of UK law, and it does so silently. Asking the
+ * user to tick "Europe" made correct retrieval depend on them already knowing
+ * the Convention is in play, which is the knowledge the tool exists to supply.
+ *
+ * EUR-Lex rides along on the same tick. Post-Brexit it bites only on assimilated
+ * EU law, so it earns its place less often than HUDOC does — but the choice is
+ * between running it on UK matters and never running it at all, and a licensed
+ * repository that answers on retained EU law is worth a sweep. If the noise
+ * proves real, the fix is to gate it on the plan's governing systems in
+ * `providerAppliesToSystems`, not to hand the question back to the user.
+ */
+export const IMPLIED_JURISDICTIONS: Partial<Record<Jurisdiction, Jurisdiction[]>> = {
+  uk: ["eu"],
+};
+
+/** Reachable only by implication — never offered as a choice of its own. */
+export const IMPLIED_ONLY_JURISDICTIONS: Jurisdiction[] = [
+  ...new Set(Object.values(IMPLIED_JURISDICTIONS).flat()),
+];
+
 /** What a user may actually search. The picker shows the rest, disabled. */
 export const SELECTABLE_JURISDICTIONS: Jurisdiction[] = ALL_JURISDICTIONS.filter(
-  (j) => !COMING_SOON_JURISDICTIONS.includes(j),
+  (j) => !COMING_SOON_JURISDICTIONS.includes(j) && !IMPLIED_ONLY_JURISDICTIONS.includes(j),
 );
 
 export function isComingSoon(jurisdiction: Jurisdiction): boolean {
   return COMING_SOON_JURISDICTIONS.includes(jurisdiction);
+}
+
+/** Which selectable jurisdiction, if any, brings this one along. */
+export function impliedBy(jurisdiction: Jurisdiction): Jurisdiction | undefined {
+  return (Object.keys(IMPLIED_JURISDICTIONS) as Jurisdiction[]).find((source) =>
+    IMPLIED_JURISDICTIONS[source]?.includes(jurisdiction),
+  );
+}
+
+/**
+ * The jurisdictions a run actually covers, given what the user chose.
+ *
+ * Applied at the API boundary so that everything downstream — the sweep filter,
+ * the query expansion, and the run record shown to the user — agrees on one set.
+ * The run therefore reports that it searched Europe, because it did; a receipt
+ * that named only the ticked jurisdictions would understate the search as badly
+ * as the old behaviour overstated the user's knowledge.
+ */
+export function withImpliedJurisdictions(
+  selected: readonly Jurisdiction[],
+): Jurisdiction[] {
+  const out = new Set(selected);
+  for (const jurisdiction of selected) {
+    for (const implied of IMPLIED_JURISDICTIONS[jurisdiction] ?? []) out.add(implied);
+  }
+  return ALL_JURISDICTIONS.filter((j) => out.has(j) && !isComingSoon(j));
 }
 
 export type SourceType = "case" | "statute" | "regulation";
