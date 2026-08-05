@@ -1,0 +1,37 @@
+# Build-ready source specs — verified document URL patterns
+
+**Date:** 2026-08-05 · **Verified from:** VPS US egress, read-only · **For:** the state-law ingestion session.
+
+Each pattern below was confirmed by a live fetch from the VPS: the real document returns HTTP 200 with real statutory-language markers, **and** a fabricated variant returns a *different* response (no shell trap). Patterns marked *needs-discovery* returned 200 but too thin to confirm — do not build on them yet.
+
+Politeness standard for all: honest User-Agent with contact, concurrency ≤2 per host, honour any published `Crawl-delay`, checkpoint/conditional requests. Insert `authority_sources.automation_status = 'candidate'` — do not self-declare `cleared`.
+
+## Tier A statutes — CONFIRMED patterns (7 states)
+
+| State | Document URL pattern | Enumeration / completeness | Trap test |
+|---|---|---|---|
+| **Nevada** (NRS) | `leg.state.nv.us/NRS/NRS-<chap:3>.html` — e.g. `NRS-001.html` | Chapter list at `/NRS/`; assert every listed chapter resolves | ✅ 361 markers, fake differs |
+| **Oregon** (ORS) | `oregonlegislature.gov/bills_laws/ors/ors<chap:3>.html` — e.g. `ors001.html` | ORS volume TOC enumerates chapters | ✅ 471 markers |
+| **South Carolina** | `scstatehouse.gov/code/t<title:2>c<chap:3>.php` — e.g. `t01c001.php` | `code/statmast.php` lists titles→chapters | ✅ 244 markers |
+| **West Virginia** | `code.wvlegislature.gov/<chap>-<art>-<sec>/` — e.g. `1-1-1/` | Chapter index enumerates article/section | ✅ 153 markers |
+| **Minnesota** ⚠️ | `revisor.mn.gov/statutes/cite/<chapter>` — e.g. `cite/645` | `/statutes/` TOC. **⚠️ Revisor asserts compilation copyright — read terms first** | ✅ 14 markers |
+| **Maryland** | `mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=<abbr>&section=<n>` | Article list; section enumeration per article | ✅ fake differs |
+| **Wyoming** | `wyoleg.gov/statutes/compress/title<NN>.pdf` — whole-title PDFs | Titles 1..N; retrieve until 404 | ✅ PDF, fake differs |
+
+## Tier A statutes — NEEDS-DISCOVERY (2 states)
+
+- **Iowa:** `legis.iowa.gov/docs/code/<n>.pdf` returned 200 but thin (2 markers) — likely wrong path; the real Iowa Code is served per-chapter/section elsewhere. Map before building.
+- **Alaska:** `akleg.gov/basis/statutes.asp` uses in-page fragments (`#01.05`), not per-document URLs — the server returns the same page regardless of anchor. Alaska needs its real document/query mechanism (folio-style) discovered.
+
+## Regs (Tier A) — landing pages confirmed reachable, document patterns still to map
+
+All 9 Tier A regs hosts returned real law at the landing/index level in the coarse survey (Alaska AAC, Iowa admin rules, Maryland COMAR, Minnesota rules, Nevada NAC, Oregon OARD, SC coderegs, WV CSR, Wyoming rules). Document-level URL patterns not yet trap-tested — that is the next deep-pass.
+
+## Handoff notes
+
+- These 7 confirmed statute patterns are safe to build ingesters against now, with the politeness standard above.
+- Recommended build order for the ingestion session: **Nevada, Oregon, South Carolina, West Virginia** first (highest marker counts, simplest patterns), then Maryland/Minnesota/Wyoming, then map Iowa/Alaska.
+- The nationwide survey ([nationwide-survey.md](nationwide-survey.md)) has Tiers B–E for what comes after.
+- Defect fixes for the existing AZ/DE/NC/OH/VA/WI ingesters were relayed to the ingestion session directly (NC unpadded chapter numbers, VA API redirect, Ohio advisory-robots owner decision, self-declared `cleared`, Arizona crawl-delay).
+
+**No ingester built or run here. No production data written. All read-only from the VPS.**
