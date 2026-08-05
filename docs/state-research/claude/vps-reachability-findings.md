@@ -119,3 +119,9 @@ Honest `User-Agent` string identifying the project with a contact address; concu
 3. **Fix the two systemic defects** (self-declared `cleared`; Arizona 360× crawl rate) before any further ingestion.
 4. **Add per-host `Crawl-delay` pacing** — NC asks 2 s, AZ asks 120 s; neither is currently honoured.
 5. Re-probe the six still-blocked hosts by trying alternate official hosts (e.g. Ohio Register, PA session-law host).
+
+## Addendum — Florida statutes reachable via VPS (2026-08-05)
+
+Florida's statute host `www.leg.state.fl.us` was recorded unreachable from the home IP (`ECONNREFUSED 207.126.30.18:443`). **From the VPS it answers `200` and serves real law** — statutes index returns 45 title/chapter entries; Chapter 1 returns 36 KB of real statute text; a fabricated chapter (9999) returns a *different* page, so the host distinguishes real from fake (no shell trap). Florida's "IP-blocked" statutes/constitution were a home-IP artifact, same as IL and PA.
+
+**Florida via VPS is now fully reachable:** statutes + constitution (`leg.state.fl.us`), session laws (`laws.flrules.org`, verified PDFs), regulations FAC (`flrules.org`). Open items unchanged: FAR register archive index returns HTTP 500; court-rules artifact path TBD. All probes read-only.
