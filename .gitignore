@@ -11,3 +11,4 @@ npm-debug.log*
 apps/web/AGENTS.md
 apps/web/CLAUDE.md
 .DS_Store
+.authority-fixtures/

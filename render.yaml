@@ -49,3 +49,21 @@ services:
         sync: false
       - key: ADMIN_TELEMETRY_SECRET
         sync: false
+      - key: AUTHORITY_STORAGE
+        value: r2
+      - key: AUTHORITY_BACKFILL_ENABLED
+        value: false
+      - key: AUTHORITY_USER_AGENT
+        sync: false
+      - key: NYS_OPENLEG_API_KEY
+        sync: false
+      - key: CLOUDFLARE_R2_ENDPOINT
+        sync: false
+      - key: CLOUDFLARE_R2_ACCESS_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: CLOUDFLARE_R2_BUCKET
+        sync: false
+      - key: CLOUDFLARE_R2_PREFIX
+        value: getech-legal

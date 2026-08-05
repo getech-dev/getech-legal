@@ -1,6 +1,7 @@
 import { closeDatabase, database } from "@getech/database";
 import { createHmac } from "node:crypto";
 import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { executeAuthorityJob } from "./authority-ingestion";
 
 const workerId = `${process.env.RENDER_SERVICE_NAME ?? "local-worker"}:${process.pid}`;
 let stopping = false;
@@ -60,7 +61,7 @@ async function claimJob() {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      `SELECT id, kind, payload
+      `SELECT id, kind, payload, attempts, max_attempts
          FROM jobs
        WHERE attempts < max_attempts
          AND (
@@ -84,7 +85,7 @@ async function claimJob() {
       [job.id, workerId]
     );
     await client.query("COMMIT");
-    return job as { id: string; kind: string; payload: unknown };
+    return job as { id: string; kind: string; payload: unknown; attempts?: number; max_attempts?: number };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -93,11 +94,10 @@ async function claimJob() {
   }
 }
 
-async function execute(job: { id: string; kind: string; payload: unknown }) {
-  if (job.kind !== "system.healthcheck") {
-    throw new Error(`Unsupported job kind: ${job.kind}`);
-  }
-  return { ok: true, workerId, received: job.payload };
+async function execute(job: { id: string; kind: string; payload: unknown; attempts?: number; max_attempts?: number }) {
+  if (job.kind === "system.healthcheck") return { ok: true, workerId, received: job.payload };
+  if (job.kind === "authority.ingest") return executeAuthorityJob(job);
+  throw new Error(`Unsupported job kind: ${job.kind}`);
 }
 
 async function complete(id: string, result: unknown) {
