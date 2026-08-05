@@ -111,3 +111,31 @@ Plus the **8 already deep-mapped** (CA, TX, FL, IL, PA, + AZ/DE/NC/OH/VA/WI/WI v
 - **Delaware discovery/fetch split:** `legis.delaware.gov` 403s the worker on the `/SessionLaws` index but serves chapter pages + `GetPdfDocument` PDFs fine — so *discovery* runs VPS-side (curl_cffi) while *artifact fetch* runs in the worker. Useful pattern for other 403-on-index states.
 - **Owner-decision hygiene:** my "advisory robots → crawl" note records what the owner told **this** session directly. The ingestion session correctly declined to act on it second-hand — authorization to crawl `Disallow:/` sites must come to that session from the owner directly, not relayed through me. My recorded decision governs only my own read-only probing.
 - **Ingestion session scope:** currently Delaware then Texas only, by owner instruction. My defect reports for NC (unpadded `Chapter_<N>.pdf`), VA (API 301), and Arizona (Crawl-delay 120 vs concurrency 3) are **open items for the owner** — that session is not fixing them.
+
+---
+
+## SCOPE EXPANDED to six categories (owner, 2026-08-05, via ingestion session)
+
+Every state now needs SIX categories, not four: **1** constitution/statutes · **2** regulations · **3** court rules · **4** session laws + registers · **5** executive orders (NEW) · **6** AG opinions (NEW). Still excluded: judicial case law (CourtListener), municipal ordinances, agency guidance, secondary sources. EO/AG specs → [eo-ag-specs.md](eo-ag-specs.md).
+
+### The hallucination-by-omission hazard — coverage must be EXPLICIT
+The real risk is **inconsistency, not inclusion.** WA has 821 AG opinions + 539 EOs ingested; DE currently has zero of either. A user asking "any Delaware AG opinions on X?" gets an empty result and concludes **none exist** — an omission that reads as an answer. So per-category coverage must be recorded so **"not ingested" is distinguishable from "does not exist."**
+
+**Coverage-state vocabulary** (to attach per state × per category):
+- `INGESTED` — in the corpus, parity-verified
+- `SOURCE-VERIFIED` — document pattern + trap test confirmed, not yet ingested
+- `SOURCE-CANDIDATE` — reachable, pattern not yet confirmed
+- `BLOCKED` — active WAF / vendor-only (record the reason)
+- `NONE-EXIST` — the state genuinely does not produce this category (must be asserted from a source, never inferred from an empty crawl)
+
+The distinction between `SOURCE-CANDIDATE`/`BLOCKED` and `NONE-EXIST` is the whole point: only `NONE-EXIST`, sourced, may surface to a user as "there are none."
+
+### EO/AG coverage known so far
+| State | Executive orders | AG opinions |
+|---|---|---|
+| Washington | INGESTED (539) | INGESTED (821) |
+| Texas | SOURCE-VERIFIED (index; GA-NN) | **SOURCE-VERIFIED** (kp-NNNN.pdf, trap-confirmed) |
+| Delaware | SOURCE-VERIFIED (index; seq int) | SOURCE-VERIFIED (YY-IBNN date-slug) |
+| All other 48 | SOURCE-CANDIDATE (to survey) | SOURCE-CANDIDATE (to survey) |
+
+Filling this matrix for all 51 × 6 is the expanded research target. Every future deep-pass carries EO + AG columns.
