@@ -1,5 +1,18 @@
 # Pennsylvania — State Primary Law Source Research
 
+> ## ⚠️ SCOPE REVISED 2026-08-05 — read before using this file
+>
+> The project owner narrowed scope to **statutory law, regulations and statewide court rules**. Case law is served by CourtListener and is no longer part of this ingestion effort.
+>
+> **IN SCOPE (6):** constitution · codified statutes · session laws · administrative code · administrative register · statewide court rules
+>
+> **OUT OF SCOPE (3):** appellate opinions (case law) · Attorney General opinions · executive orders
+>
+> Out-of-scope sections below are **retained as reference research and must NOT be ingested.** They are left in place because they cost nothing to keep and record permission findings that would otherwise have to be re-derived. Verdicts and tallies in this file that predate the revision counted all nine categories — the authoritative post-revision tallies are in [source-matrix.md](source-matrix.md) and [HANDOFF.md](HANDOFF.md).
+>
+> **No artifacts were downloaded for any category, in scope or out.** There is nothing stored to delete.
+
+
 **Research date:** 2026-08-05
 **Researcher:** Claude (branch `claude/state-source-research-fl-il-pa`)
 **Overall status:** **PARTIAL** — 2 categories WITHHELD on explicit publisher prohibition, 7 unresolved. **This is the weakest result of the five states and I am not going to dress it up.**

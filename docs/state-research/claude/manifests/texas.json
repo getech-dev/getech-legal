@@ -28,7 +28,15 @@
       "terms_url": "http://statutes.capitol.texas.gov/information/",
       "robots_url": null,
       "robots_result": "No robots.txt exists - the host returns the Angular SPA shell for /robots.txt",
-      "access_mode": { "api": false, "bulk_download": true, "zip": true, "pdf": true, "html": true, "xml": false, "json": false },
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": true,
+        "pdf": true,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
       "current_through": "Amendments approved by voters November 2025",
       "historical_coverage": "Current text only",
       "cadence": "Following legislative sessions; no published schedule",
@@ -36,15 +44,28 @@
       "pagination_discovery": "Angular UI download control; underlying artifact endpoint NOT identified",
       "authentication_required": false,
       "vendor_involvement": null,
-      "rate_limit": { "concurrency": 1, "requests_per_second": 1 },
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 1
+      },
       "stable_identifiers": "Article and section",
-      "version_signals": { "etag": "served but MEANINGLESS on /Docs/ paths", "last_modified": "served but meaningless on /Docs/ paths" },
+      "version_signals": {
+        "etag": "served but MEANINGLESS on /Docs/ paths",
+        "last_modified": "served but meaningless on /Docs/ paths"
+      },
       "attribution": "Subject to Texas public information law, Chapter 552, Texas Government Code",
       "completeness_method": "Enumerate articles from the site code list; assert each retrieved document contains its own article heading (content assertion required).",
       "currency_policy": "Re-check after each legislative session and each November election",
-      "known_omissions": ["Artifact download endpoint not identified"],
+      "known_omissions": [
+        "Artifact download endpoint not identified"
+      ],
       "blocker": "Downloads demonstrably offered but the real artifact URL is hidden behind the SPA; legacy /Docs/ pattern is a decoy.",
-      "evidence": ["[S] information page states current-through November 2025 amendments", "[T] MD5 identity test across four /Docs/ paths", "[T] /api/* returns genuine 404 of 1245 bytes"]
+      "evidence": [
+        "[S] information page states current-through November 2025 amendments",
+        "[T] MD5 identity test across four /Docs/ paths",
+        "[T] /api/* returns genuine 404 of 1245 bytes"
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "statute",
@@ -55,7 +76,15 @@
       "terms_url": "http://statutes.capitol.texas.gov/information/",
       "robots_url": null,
       "robots_result": "No robots.txt exists",
-      "access_mode": { "api": false, "bulk_download": true, "zip": true, "pdf": true, "html": true, "xml": false, "json": false },
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": true,
+        "pdf": true,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
       "current_through": "89th 2nd Called Legislative Session, 2025",
       "historical_coverage": "Current text only",
       "cadence": "Following legislative sessions",
@@ -63,15 +92,27 @@
       "pagination_discovery": "Enumerate codes from the site code list, then chapters per code TOC",
       "authentication_required": false,
       "vendor_involvement": null,
-      "rate_limit": { "concurrency": 1, "requests_per_second": 1 },
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 1
+      },
       "stable_identifiers": "Code abbreviation plus chapter plus section",
-      "version_signals": { "etag": "unreliable", "last_modified": "unreliable" },
+      "version_signals": {
+        "etag": "unreliable",
+        "last_modified": "unreliable"
+      },
       "attribution": "Texas public information law, Chapter 552",
       "completeness_method": "Two checks: (1) every code in the published list resolves to an artifact; (2) every chapter in each code TOC resolves to text CONTAINING that code name and chapter heading.",
       "currency_policy": "Re-check after each session",
-      "known_omissions": ["Artifact endpoint unidentified"],
+      "known_omissions": [
+        "Artifact endpoint unidentified"
+      ],
       "blocker": "Same as constitution.",
-      "evidence": ["[S] Current through 89th 2nd Called Session, 2025", "[T] SPA shell decoy proven"]
+      "evidence": [
+        "[S] Current through 89th 2nd Called Session, 2025",
+        "[T] SPA shell decoy proven"
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "session-law",
@@ -82,7 +123,16 @@
       "terms_url": "ftp://ftp.legis.state.tx.us/Acceptable_Use_FTP_Public_Site.txt",
       "robots_url": null,
       "robots_result": "Not applicable - FTP. Governed by the Acceptable Use file.",
-      "access_mode": { "api": false, "bulk_download": true, "zip": false, "pdf": true, "html": true, "xml": true, "json": false, "other": "DOC, PDF, HTML per document; bill history as XML" },
+      "access_mode": {
+        "api": false,
+        "bulk_download": true,
+        "zip": false,
+        "pdf": true,
+        "html": true,
+        "xml": true,
+        "json": false,
+        "other": "DOC, PDF, HTML per document; bill history as XML"
+      },
       "current_through": "Current session",
       "historical_coverage": "Per-session directories, e.g. 81R (2009), 80R (2007), 79R (2005)",
       "cadence": "Updated during session; history.log records per-file update times",
@@ -92,9 +142,17 @@
       "authentication_required": false,
       "auth_note": "Anonymous FTP",
       "vendor_involvement": null,
-      "rate_limit": { "concurrency": 2, "requests_per_second": 1, "notes": "TLC monitors servers and will block persistent heavy automated use." },
+      "rate_limit": {
+        "concurrency": 2,
+        "requests_per_second": 1,
+        "notes": "TLC monitors servers and will block persistent heavy automated use."
+      },
       "stable_identifiers": "<chamber><type><5-digit suffix><version>, e.g. HB00001F. Version F = Enrolled = session law text.",
-      "version_signals": { "etag": null, "last_modified": null, "other": "history.log under the history folder identifies when individual bill files were updated" },
+      "version_signals": {
+        "etag": null,
+        "last_modified": null,
+        "other": "history.log under the history folder identifies when individual bill files were updated"
+      },
       "attribution": "Information is not intended to replace official versions and is subject to revision",
       "completeness_method": "Reconcile retrieved enrolled (F) artifacts against the independently generated per-session reports passed.htm, signedbygov.htm, vetoedbygov.htm. Second independent pass: dense five-digit suffix sequence within each bill type.",
       "currency_policy": "Poll history.log per session; alert if unchanged for 7 days while the legislature is in session.",
@@ -106,7 +164,8 @@
         "[T] FTP root listing retrieved 2026-08-05",
         "[T] Acceptable_Use_FTP_Public_Site.txt read verbatim",
         "[S] Directory structure and naming convention from filedownloads.aspx"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "regulation",
@@ -117,7 +176,15 @@
       "terms_url": null,
       "robots_url": "https://texreg.sos.state.tx.us/robots.txt",
       "robots_result": "Nine named-bot Disallow groups (FacebookExternalHit, bingbot, GPTBot, ChatGPT-User, OAI-SearchBot, Googlebot, AhrefsBot, meta-externalagent, DataForSeoBot). NO User-agent: * rule.",
-      "access_mode": { "api": false, "bulk_download": false, "zip": false, "pdf": false, "html": true, "xml": false, "json": false },
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "pdf": false,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
       "current_through": "Continuously codified after adoption",
       "historical_coverage": "Not established",
       "cadence": "As rulemaking actions are adopted",
@@ -126,16 +193,29 @@
       "authentication_required": false,
       "vendor_involvement": null,
       "vendor_note": "None - state-published. Structurally better than California, whose CCR is vendor-locked.",
-      "rate_limit": { "concurrency": 1, "requests_per_second": 1, "notes": "Hold pending written confirmation." },
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 1,
+        "notes": "Hold pending written confirmation."
+      },
       "stable_identifiers": "TAC title, part, chapter, rule",
-      "version_signals": { "etag": "not probed", "last_modified": "not probed" },
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
       "attribution": "SOS makes no representation as to sufficiency or accuracy",
       "completeness_method": "Walk the TAC hierarchy; assert every chapter listed in a title index resolves. Cross-check adopted rules against Texas Register adoption notices (independent publication).",
       "currency_policy": "Re-walk after each weekly Texas Register issue containing adoptions",
-      "known_omissions": ["Exact viewer path not individually verified"],
+      "known_omissions": [
+        "Exact viewer path not individually verified"
+      ],
       "blocker": "No wildcard robots rule exists, so a generic agent is not technically disallowed - but every major search and AI crawler is named and blocked. Ingesting on a 'you did not list me' theory is hostile. Request written confirmation from SOS.",
       "requires_human_contact": true,
-      "evidence": ["[S] statutes.capitol.texas.gov information page directs to SOS for the Administrative Code", "[T] texreg robots.txt retrieved verbatim and complete"]
+      "evidence": [
+        "[S] statutes.capitol.texas.gov information page directs to SOS for the Administrative Code",
+        "[T] texreg robots.txt retrieved verbatim and complete"
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "register",
@@ -146,7 +226,15 @@
       "terms_url": null,
       "robots_url": "https://www.sos.state.tx.us/robots.txt",
       "robots_result": "HTTP 200 with empty body - no restrictions",
-      "access_mode": { "api": false, "bulk_download": false, "zip": false, "pdf": true, "html": true, "xml": false, "json": false },
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "pdf": true,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
       "current_through": "2026-07-31 issue",
       "historical_coverage": "1 January 28, 2000 to present",
       "cadence": "Weekly",
@@ -155,15 +243,27 @@
       "pagination_discovery": "/texreg/archive/index.shtml (HTML), /texreg/pdf/backview/index.shtml (PDF)",
       "authentication_required": false,
       "vendor_involvement": null,
-      "rate_limit": { "concurrency": 2, "requests_per_second": 1 },
+      "rate_limit": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
       "stable_identifiers": "Volume year plus issue number",
-      "version_signals": { "etag": "not probed", "last_modified": "not probed" },
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
       "attribution": "SOS not responsible for content of notices",
       "completeness_method": "Two independent checks: (1) dense issue-number sequence within each volume; (2) every publication week from 2000-01-28 onward maps to exactly one issue.",
       "currency_policy": "A new issue must appear within 10 days of the prior issue date.",
-      "known_omissions": ["Pre-2000 issues not online"],
+      "known_omissions": [
+        "Pre-2000 issues not online"
+      ],
       "high_leverage_note": "The Texas Register also carries attorney general opinions and governor's appointments, giving a robots-clear secondary channel and an independent cross-check for two other categories.",
-      "evidence": ["[S] sos.state.tx.us/texreg states weekly publication, archive from 2000-01-28, current issue 2026-07-31", "[T] robots.txt empty"]
+      "evidence": [
+        "[S] sos.state.tx.us/texreg states weekly publication, archive from 2000-01-28, current issue 2026-07-31",
+        "[T] robots.txt empty"
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "court-rule",
@@ -174,7 +274,15 @@
       "terms_url": null,
       "robots_url": "https://www.txcourts.gov/robots.txt",
       "robots_result": "HTTP 403 - could not retrieve",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
       "current_through": null,
       "historical_coverage": null,
       "cadence": null,
@@ -184,14 +292,21 @@
       "vendor_involvement": null,
       "rate_limit": null,
       "stable_identifiers": null,
-      "version_signals": { "etag": null, "last_modified": null },
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
       "attribution": null,
       "completeness_method": "NOT ESTABLISHED",
       "currency_policy": "NOT ESTABLISHED",
       "known_omissions": [],
       "blocker": "txcourts.gov returned HTTP 403 to curl and an Azure-style 'The request is blocked' page to a real browser session. Environment egress appears blocked. No details recorded rather than guessed.",
       "requires_different_network": true,
-      "evidence": ["[T] curl 403 on www.txcourts.gov and search.txcourts.gov", "[T] browser navigation returned block page ref 20260805T145037Z-155bbdbc6445gqb7hC1MADgv6c0000000m4g00000000400t"]
+      "evidence": [
+        "[T] curl 403 on www.txcourts.gov and search.txcourts.gov",
+        "[T] browser navigation returned block page ref 20260805T145037Z-155bbdbc6445gqb7hC1MADgv6c0000000m4g00000000400t"
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "executive-order",
@@ -202,7 +317,15 @@
       "terms_url": null,
       "robots_url": "https://gov.texas.gov/robots.txt",
       "robots_result": "No response - curl exit code 000",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
       "current_through": null,
       "historical_coverage": null,
       "cadence": null,
@@ -212,7 +335,10 @@
       "vendor_involvement": null,
       "rate_limit": null,
       "stable_identifiers": null,
-      "version_signals": { "etag": null, "last_modified": null },
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
       "attribution": null,
       "completeness_method": "NOT ESTABLISHED",
       "currency_policy": "NOT ESTABLISHED",
@@ -220,7 +346,10 @@
       "blocker": "Host unreachable. The current officeholder's name was deliberately NOT recorded because it could not be verified from source.",
       "secondary_route": "The Texas Register publishes governor's appointments and gubernatorial documents; whether it carries full executive-order text is UNCONFIRMED.",
       "requires_different_network": true,
-      "evidence": ["[T] curl https://gov.texas.gov/robots.txt exit code 000"]
+      "evidence": [
+        "[T] curl https://gov.texas.gov/robots.txt exit code 000"
+      ],
+      "in_scope": false
     },
     {
       "corpus_type": "attorney-general-opinion",
@@ -231,7 +360,15 @@
       "terms_url": null,
       "robots_url": "https://www.texasattorneygeneral.gov/robots.txt",
       "robots_result": "23 User-agent groups. A wildcard group exists: User-agent: * with Disallow: /*?search-header= plus standard Drupal path exclusions. ClaudeBot, GPTBot, ChatGPT-User, PerplexityBot, Bytespider, Amazonbot, Applebot, Bingbot, SemrushBot, AhrefsBot and others are each Disallow: /. CludoBot allowed with Crawl-delay: 40.",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
       "current_through": null,
       "historical_coverage": null,
       "cadence": null,
@@ -239,15 +376,27 @@
       "pagination_discovery": null,
       "authentication_required": false,
       "vendor_involvement": null,
-      "rate_limit": { "concurrency": 1, "requests_per_second": 0.025, "notes": "40-second crawl-delay: the only delay the operator expresses anywhere in the file. Treat as the ceiling." },
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 0.025,
+        "notes": "40-second crawl-delay: the only delay the operator expresses anywhere in the file. Treat as the ceiling."
+      },
       "stable_identifiers": null,
-      "version_signals": { "etag": null, "last_modified": null },
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
       "attribution": null,
       "completeness_method": "AG opinions also appear in the Texas Register, giving a genuinely independent list to reconcile against.",
       "currency_policy": "NOT ESTABLISHED",
-      "known_omissions": ["Opinions section not fetched - numbering, coverage, formats unrecorded"],
+      "known_omissions": [
+        "Opinions section not fetched - numbering, coverage, formats unrecorded"
+      ],
       "blocker": "Permission analysis complete; source analysis absent. The agent must NOT identify as ClaudeBot or any named-blocked agent, and must use an honest project User-Agent.",
-      "evidence": ["[T] robots.txt retrieved; wildcard group located at lines 66-69; 23 User-agent groups counted"]
+      "evidence": [
+        "[T] robots.txt retrieved; wildcard group located at lines 66-69; 23 User-agent groups counted"
+      ],
+      "in_scope": false
     },
     {
       "corpus_type": "case-law",
@@ -258,7 +407,15 @@
       "terms_url": null,
       "robots_url": "https://search.txcourts.gov/robots.txt",
       "robots_result": "HTTP 403",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
       "current_through": null,
       "historical_coverage": null,
       "cadence": null,
@@ -268,7 +425,10 @@
       "vendor_involvement": null,
       "rate_limit": null,
       "stable_identifiers": null,
-      "version_signals": { "etag": null, "last_modified": null },
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
       "attribution": null,
       "completeness_method": "NOT ESTABLISHED",
       "currency_policy": "NOT ESTABLISHED",
@@ -276,7 +436,10 @@
       "blocker": "Same WAF block as court-rule.",
       "design_note": "Texas has a bifurcated court of last resort - Supreme Court for civil, Court of Criminal Appeals for criminal - plus 14 intermediate courts of appeals. Any Texas case-law model must support two apex courts. Flagged as a design consideration, NOT verified from source this session.",
       "requires_different_network": true,
-      "evidence": ["[T] curl 403 on search.txcourts.gov"]
+      "evidence": [
+        "[T] curl 403 on search.txcourts.gov"
+      ],
+      "in_scope": false
     }
   ],
   "unverified_items": [
@@ -285,5 +448,29 @@
     "Bound General and Special Laws of Texas volumes (lrl.texas.gov 403)",
     "Whether the Texas Register carries full executive-order text",
     "Exact TAC viewer path"
-  ]
+  ],
+  "scope": {
+    "revised": "2026-08-05",
+    "in_scope_corpus_types": [
+      "constitution",
+      "statute",
+      "session-law",
+      "regulation",
+      "register",
+      "court-rule"
+    ],
+    "out_of_scope_corpus_types": [
+      "executive-order",
+      "attorney-general-opinion",
+      "case-law"
+    ],
+    "rationale": "Scope narrowed by the project owner to statutory law, regulations and statewide court rules. Case law is served by CourtListener. Session laws and the register are retained because statute versioning and regulation effective-dating depend on them.",
+    "note": "Out-of-scope categories are retained as research for reference but must NOT be ingested. No artifacts were ever downloaded for any category."
+  },
+  "in_scope_summary": {
+    "total": 6,
+    "cleared": 2,
+    "candidate": 4,
+    "withheld": 0
+  }
 }

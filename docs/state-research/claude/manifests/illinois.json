@@ -7,169 +7,427 @@
   "branch": "claude/state-source-research-fl-il-pa",
   "status": "PARTIAL",
   "ready_for_implementation": false,
-  "blocker_count": 3,
+  "blocker_count": 5,
   "schema_note": "corpus_type per migration 007; automation_status per the CHECK constraint in 006.",
   "coverage_warning": "ilga.gov carries the constitution, compiled statutes, administrative code and public acts - four of nine categories on one host - and refused connections on every attempt from both egress paths. Illinois is the least complete state in this study and the gap is concentrated, not scattered.",
   "best_first_source": {
-    "corpus_type": "case-law",
-    "url": "https://www.illinoiscourts.gov/top-level-opinions/",
-    "rationale": "Permissive robots, and the site publishes an anticipated-opinions list that acts as an independent completeness oracle - the single best completeness signal found in any of the five states."
+    "corpus_type": "court-rule",
+    "url": "https://www.illinoiscourts.gov/rules-law/supreme-court-rules",
+    "rationale": "The only in-scope Illinois category that is cleared. Permissive robots (User-agent: * / Allow: /), article-level URL pattern, and rule amendments published independently at orders-and-announcements for a non-circular completeness check."
   },
   "categories": [
     {
-      "corpus_type": "constitution", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
-      "publisher": "Illinois General Assembly", "official_url": "https://www.ilga.gov/",
-      "terms_url": null, "robots_url": "https://www.ilga.gov/robots.txt",
+      "corpus_type": "constitution",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "publisher": "Illinois General Assembly",
+      "official_url": "https://www.ilga.gov/",
+      "terms_url": null,
+      "robots_url": "https://www.ilga.gov/robots.txt",
       "robots_result": "Unreachable - curl code 000; WebFetch ECONNREFUSED 12.43.67.2:443",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
-      "blocker": "Host refuses TCP/443 from both egress paths.", "requires_different_network": true,
-      "evidence": ["[T] curl 000 on www.ilga.gov and ilga.gov", "[T] WebFetch ECONNREFUSED 12.43.67.2:443"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
+      "blocker": "Host refuses TCP/443 from both egress paths.",
+      "requires_different_network": true,
+      "evidence": [
+        "[T] curl 000 on www.ilga.gov and ilga.gov",
+        "[T] WebFetch ECONNREFUSED 12.43.67.2:443"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "statute", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
-      "publisher": "Illinois General Assembly", "official_url": "https://www.ilga.gov/legislation/ilcs/ilcs.asp",
-      "terms_url": null, "robots_url": "https://www.ilga.gov/robots.txt",
+      "corpus_type": "statute",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "publisher": "Illinois General Assembly",
+      "official_url": "https://www.ilga.gov/legislation/ilcs/ilcs.asp",
+      "terms_url": null,
+      "robots_url": "https://www.ilga.gov/robots.txt",
       "robots_result": "Unreachable - same as constitution",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "Same unreachable host. This is the ILCS entry point listed in the nationwide matrix at WITHHOLD; candidate - still the candidate to verify.",
       "requires_different_network": true,
-      "evidence": ["[T] Same as constitution"]
+      "evidence": [
+        "[T] Same as constitution"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "session-law", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
-      "publisher": "Illinois General Assembly (Public Acts)", "official_url": "https://www.ilga.gov/",
-      "terms_url": null, "robots_url": "https://www.ilga.gov/robots.txt",
+      "corpus_type": "session-law",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "publisher": "Illinois General Assembly (Public Acts)",
+      "official_url": "https://www.ilga.gov/",
+      "terms_url": null,
+      "robots_url": "https://www.ilga.gov/robots.txt",
       "robots_result": "Unreachable",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
-      "blocker": "Same unreachable host.", "requires_different_network": true,
-      "evidence": ["[T] Same as constitution"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
+      "blocker": "Same unreachable host.",
+      "requires_different_network": true,
+      "evidence": [
+        "[T] Same as constitution"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "regulation", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "regulation",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Joint Committee on Administrative Rules (JCAR)",
       "official_url": "https://www.ilga.gov/commission/jcar/admincode/titles.html",
-      "terms_url": null, "robots_url": "https://www.ilga.gov/robots.txt",
+      "terms_url": null,
+      "robots_url": "https://www.ilga.gov/robots.txt",
       "robots_result": "Unreachable",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "Same unreachable host. Entry point taken from the nationwide matrix, not independently confirmed.",
       "requires_different_network": true,
-      "evidence": ["[T] Same as constitution", "[S] URL listed in docs/us-state-authority-source-matrix.md"]
+      "evidence": [
+        "[T] Same as constitution",
+        "[S] URL listed in docs/us-state-authority-source-matrix.md"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "register", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
-      "publisher": "Illinois Secretary of State", "official_url": "https://www.ilsos.gov/",
-      "terms_url": null, "robots_url": "https://www.ilsos.gov/robots.txt",
+      "corpus_type": "register",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
+      "publisher": "Illinois Secretary of State",
+      "official_url": "https://www.ilsos.gov/",
+      "terms_url": null,
+      "robots_url": "https://www.ilsos.gov/robots.txt",
       "robots_result": "WAF Access Denied page, reference #18.45f3d317.1785942954.90f28ef8",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "WAF denial rather than timeout. The reference id can be quoted to the Secretary of State if contacting them.",
       "requires_different_network": true,
-      "evidence": ["[T] curl returned an Access Denied HTML page with the reference id"]
+      "evidence": [
+        "[T] curl returned an Access Denied HTML page with the reference id"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "court-rule", "automation_status": "cleared", "research_status": "CLEARED",
+      "corpus_type": "court-rule",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
       "publisher": "Supreme Court of Illinois / Illinois Courts",
       "official_url": "https://www.illinoiscourts.gov/rules-law/supreme-court-rules",
-      "terms_url": null, "robots_url": "https://www.illinoiscourts.gov/robots.txt",
+      "terms_url": null,
+      "robots_url": "https://www.illinoiscourts.gov/robots.txt",
       "robots_result": "User-agent: * / Allow: / with only Disallow: /antilles/, /App_Code/, /Bin/ - ASP.NET framework directories containing no law. Explicit Allow: / groups for Googlebot and variants.",
-      "access_mode": { "api": false, "bulk_download": false, "zip": false, "pdf": null, "html": true, "xml": false, "json": false },
-      "current_through": "Not verified", "historical_coverage": "Current rules only; superseded versions not established",
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "pdf": null,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
+      "current_through": "Not verified",
+      "historical_coverage": "Current rules only; superseded versions not established",
       "cadence": "Amendments announced via orders-and-announcements",
       "expected_artifact_count": null,
       "artifact_count_note": "Open-ended. Articles identified by lowercase Roman numeral.",
       "pagination_discovery": "https://www.illinoiscourts.gov/rules/supreme-court-rules?a=<roman-numeral> - observed a=viii and a=xi",
-      "authentication_required": false, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 2, "requests_per_second": 1, "notes": "No crawl-delay published; conservative default." },
-      "stable_identifiers": "Supreme Court Rule number", "version_signals": { "etag": "not probed", "last_modified": "not probed" },
+      "authentication_required": false,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 2,
+        "requests_per_second": 1,
+        "notes": "No crawl-delay published; conservative default."
+      },
+      "stable_identifiers": "Supreme Court Rule number",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
       "attribution": "None stated",
       "completeness_method": "Enumerate articles from the rules landing page and assert each resolves via ?a=<numeral>. Cross-check independently against /courts/supreme-court/orders-and-announcements/, which publishes amendments separately - a rule amended there but absent from the tree is a staleness bug.",
       "currency_policy": "Poll orders-and-announcements weekly; re-walk the rules tree after any announced amendment effective date.",
-      "known_omissions": ["Current-through date not verified", "Document formats not verified"],
-      "related_urls": ["https://www.illinoiscourts.gov/courts/appellate-court/appellate-court-local-rules/", "https://www.illinoiscourts.gov/rules-law/ipi-jury-instructions/"],
-      "evidence": ["[T] robots.txt retrieved verbatim", "[T] rule and article URL patterns discovered from the live site"]
+      "known_omissions": [
+        "Current-through date not verified",
+        "Document formats not verified"
+      ],
+      "related_urls": [
+        "https://www.illinoiscourts.gov/courts/appellate-court/appellate-court-local-rules/",
+        "https://www.illinoiscourts.gov/rules-law/ipi-jury-instructions/"
+      ],
+      "evidence": [
+        "[T] robots.txt retrieved verbatim",
+        "[T] rule and article URL patterns discovered from the live site"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "executive-order", "automation_status": "cleared", "research_status": "CLEARED",
+      "corpus_type": "executive-order",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
       "publisher": "Office of the Governor of Illinois",
       "official_url": "https://www.illinois.gov/government/executive-orders.html",
-      "terms_url": null, "robots_url": "https://www.illinois.gov/robots.txt",
+      "terms_url": null,
+      "robots_url": "https://www.illinois.gov/robots.txt",
       "robots_result": "User-agent: * / Allow: / and nothing else. gov.illinois.gov robots.txt is identical.",
-      "access_mode": { "api": false, "bulk_download": false, "zip": false, "pdf": null, "html": true, "xml": false, "json": false },
-      "current_through": "Not verified", "historical_coverage": "Year links from 2002 to present observed in the index",
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "pdf": null,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
+      "current_through": "Not verified",
+      "historical_coverage": "Year links from 2002 to present observed in the index",
       "cadence": "Irregular",
       "expected_artifact_count": null,
       "artifact_count_note": "Open-ended. YYYY-NN is a dense per-year sequence - observed 2003-01, 2003-10, 2010-10.",
       "pagination_discovery": "Year-based index on the executive-orders page",
-      "authentication_required": false, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 2, "requests_per_second": 1 },
+      "authentication_required": false,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
       "stable_identifiers": "Executive Order <year>-<sequence>",
-      "version_signals": { "etag": "not probed", "last_modified": "not probed" }, "attribution": "None stated",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
+      "attribution": "None stated",
       "completeness_method": "Assert 1..max present per year; flag missing integers as retrieval failures rather than absences.",
       "currency_policy": "Re-poll the current year index every 24h. Alert if the index page itself stops responding, rather than if no new order appears - orders are irregular by nature.",
-      "known_omissions": ["Current Governor not recorded", "Document formats not verified", "Whether orders link signed PDFs not verified"],
-      "evidence": ["[T] robots.txt for www.illinois.gov and gov.illinois.gov", "[T] EO numbering and year coverage read from the live index"]
+      "known_omissions": [
+        "Current Governor not recorded",
+        "Document formats not verified",
+        "Whether orders link signed PDFs not verified"
+      ],
+      "evidence": [
+        "[T] robots.txt for www.illinois.gov and gov.illinois.gov",
+        "[T] EO numbering and year coverage read from the live index"
+      ],
+      "in_scope": false
     },
     {
-      "corpus_type": "attorney-general-opinion", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "attorney-general-opinion",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Office of the Attorney General of Illinois",
       "official_url": "https://illinoisattorneygeneral.gov/",
-      "terms_url": null, "robots_url": "https://illinoisattorneygeneral.gov/robots.txt",
+      "terms_url": null,
+      "robots_url": "https://illinoisattorneygeneral.gov/robots.txt",
       "robots_result": "No robots.txt exists - the host returned an HTML document instead of a text file",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": false, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 1, "requests_per_second": 1, "notes": "No published guidance; conservative default." },
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED",
-      "known_omissions": ["Opinions section not fetched - numbering, coverage, formats and pagination unrecorded"],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": false,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 1,
+        "notes": "No published guidance; conservative default."
+      },
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [
+        "Opinions section not fetched - numbering, coverage, formats and pagination unrecorded"
+      ],
       "blocker": "Permission picture is clear (no robots.txt means no robots-based prohibition); source picture is empty. Low-effort follow-up.",
-      "evidence": ["[T] robots.txt request returned an HTML page, not a robots file"]
+      "evidence": [
+        "[T] robots.txt request returned an HTML page, not a robots file"
+      ],
+      "in_scope": false
     },
     {
-      "corpus_type": "case-law", "automation_status": "cleared", "research_status": "CLEARED",
-      "publisher": "Illinois Courts", "official_url": "https://www.illinoiscourts.gov/top-level-opinions/",
-      "terms_url": null, "robots_url": "https://www.illinoiscourts.gov/robots.txt",
+      "corpus_type": "case-law",
+      "automation_status": "cleared",
+      "research_status": "CLEARED",
+      "publisher": "Illinois Courts",
+      "official_url": "https://www.illinoiscourts.gov/top-level-opinions/",
+      "terms_url": null,
+      "robots_url": "https://www.illinoiscourts.gov/robots.txt",
       "robots_result": "Same permissive wildcard as court-rule",
-      "access_mode": { "api": false, "bulk_download": false, "zip": false, "pdf": null, "html": true, "xml": false, "json": false },
-      "current_through": "Not verified", "historical_coverage": "Not established",
+      "access_mode": {
+        "api": false,
+        "bulk_download": false,
+        "zip": false,
+        "pdf": null,
+        "html": true,
+        "xml": false,
+        "json": false
+      },
+      "current_through": "Not verified",
+      "historical_coverage": "Not established",
       "cadence": "As opinions are filed",
       "expected_artifact_count": null,
       "artifact_count_note": "Open-ended and not sequentially numbered. Use the anticipated-opinions oracle instead.",
       "pagination_discovery": "Listing at /top-level-opinions/ covering Supreme Court and Appellate Court",
-      "authentication_required": false, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 2, "requests_per_second": 1 },
+      "authentication_required": false,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 2,
+        "requests_per_second": 1
+      },
       "stable_identifiers": "Not verified - citation format not confirmed from source",
-      "version_signals": { "etag": "not probed", "last_modified": "not probed" }, "attribution": "None stated",
+      "version_signals": {
+        "etag": "not probed",
+        "last_modified": "not probed"
+      },
+      "attribution": "None stated",
       "completeness_method": "Reconcile retrieved opinions against https://www.illinoiscourts.gov/courts/supreme-court/anticipated-opinions/ - a published list of opinions expected to be filed. This converts completeness from an unanswerable question into a checkable one, using a page independent of the opinions listing.",
       "currency_policy": "Alert when an anticipated opinion's expected date passes by more than 3 business days with no retrieved document.",
-      "known_omissions": ["Citation format, file formats, retention window, archive depth and pagination not recorded - listing read, documents not fetched"],
-      "related_urls": ["https://www.illinoiscourts.gov/courts/supreme-court/anticipated-opinions/", "https://www.illinoiscourts.gov/courts/supreme-court/orders-and-announcements/"],
-      "evidence": ["[T] Listing page confirms Supreme Court and Appellate Court coverage", "[T] anticipated-opinions URL discovered on the live site", "[T] robots.txt permissive"]
+      "known_omissions": [
+        "Citation format, file formats, retention window, archive depth and pagination not recorded - listing read, documents not fetched"
+      ],
+      "related_urls": [
+        "https://www.illinoiscourts.gov/courts/supreme-court/anticipated-opinions/",
+        "https://www.illinoiscourts.gov/courts/supreme-court/orders-and-announcements/"
+      ],
+      "evidence": [
+        "[T] Listing page confirms Supreme Court and Appellate Court coverage",
+        "[T] anticipated-opinions URL discovered on the live site",
+        "[T] robots.txt permissive"
+      ],
+      "in_scope": false
     }
   ],
   "unverified_items": [
@@ -178,5 +436,33 @@
     "Illinois AG opinions source detail",
     "Illinois neutral citation format",
     "Document formats across all reachable categories"
-  ]
+  ],
+  "scope": {
+    "revised": "2026-08-05",
+    "in_scope_corpus_types": [
+      "constitution",
+      "statute",
+      "session-law",
+      "regulation",
+      "register",
+      "court-rule"
+    ],
+    "out_of_scope_corpus_types": [
+      "executive-order",
+      "attorney-general-opinion",
+      "case-law"
+    ],
+    "rationale": "Scope narrowed by the project owner to statutory law, regulations and statewide court rules. Case law is served by CourtListener. Session laws and the register are retained because statute versioning and regulation effective-dating depend on them.",
+    "note": "Out-of-scope categories are retained as research for reference but must NOT be ingested. No artifacts were ever downloaded for any category."
+  },
+  "in_scope_summary": {
+    "total": 6,
+    "cleared": 1,
+    "candidate": 5,
+    "withheld": 0
+  },
+  "superseded_best_first_source": {
+    "corpus_type": "case-law",
+    "reason": "Removed from scope 2026-08-05 - CourtListener serves case law."
+  }
 }

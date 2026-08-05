@@ -8,6 +8,46 @@ This file is **additive**. It does not modify [docs/us-state-authority-source-ma
 
 ---
 
+## ⚠️ SCOPE REVISION — 2026-08-05
+
+The project owner narrowed scope after this research was completed. **Case law is served by CourtListener** and is no longer part of state ingestion.
+
+| | Categories |
+|---|---|
+| **IN SCOPE (6)** | `constitution` · `statute` · `session-law` · `regulation` · `register` · `court-rule` |
+| **OUT OF SCOPE (3)** | `case-law` · `attorney-general-opinion` · `executive-order` |
+
+`session-law` and `register` are retained deliberately: statute versioning depends on session laws, and regulation effective-dating depends on the register. They are load-bearing for the two categories actually requested, not separate ambitions.
+
+Out-of-scope rows remain in the master matrix below, marked, because the permission findings cost nothing to keep and would otherwise have to be re-derived. **They must not be ingested.** No artifact was ever downloaded for any category, so there is nothing stored to remove.
+
+### Revised in-scope tallies — these are authoritative
+
+| State | cleared | candidate | withheld | In-scope verdict |
+|---|---|---|---|---|
+| California | 4 | 1 | 1 | **PARTIAL** |
+| Texas | 2 | 4 | 0 | **PARTIAL** |
+| Florida | 2 | 3 | 1 | **PARTIAL** |
+| Illinois | 1 | 5 | 0 | **PARTIAL** |
+| Pennsylvania | 0 | 4 | 2 | **PARTIAL** |
+| **Total (30)** | **9** | **17** | **4** | **0 of 5 ready** |
+
+**The narrowed scope does not make any state ready.** It removes 15 category-investigations from the denominator, but every state still has at least one unresolved in-scope category. California comes closest — 4 of 6 cleared, blocked only by the vendor-locked CCR and unsourced bound session laws.
+
+**Which in-scope categories are cleared:**
+
+- **CA (4):** constitution, statutes, register, court rules
+- **TX (2):** session laws, register
+- **FL (2):** session laws, administrative code
+- **IL (1):** court rules
+- **PA (0):** none
+
+**In-scope blockers that remain:** CA regulations (vendor), FL court rules (prohibited), PA regulations + register (prohibited), plus 17 candidate rows — of which roughly 14 exist solely because hosts refused this environment.
+
+**Revised best first source for Illinois:** court rules (`illinoiscourts.gov/rules-law/supreme-court-rules`). The previous nomination was appellate opinions, now out of scope.
+
+---
+
 ## How this relates to the existing matrix
 
 The nationwide matrix states that administrative-code authentication, registers and historical holdings *"require a second-pass artifact-level inventory before an adapter is enabled."* **This document is that second pass, for five states.** The nationwide matrix answers *who publishes it*; this answers *can we retrieve it, how do we know we got all of it, and are we allowed*.

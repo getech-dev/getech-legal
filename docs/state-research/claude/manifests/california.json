@@ -7,9 +7,9 @@
   "branch": "claude/state-source-research",
   "status": "PARTIAL",
   "ready_for_implementation": false,
-  "blocker_count": 3,
+  "blocker_count": 2,
   "best_first_source": {
-    "category": "codified_statutes",
+    "corpus_type": "statute",
     "url": "https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip",
     "rationale": "Public domain by statute, no robots restriction on the downloads host, no authentication, deterministic filenames, delivers constitution plus all codes plus bill and session data in one artifact."
   },
@@ -97,7 +97,8 @@
         "[T] Read pubinfo_Readme.pdf pages 1-3 directly",
         "[T] robots.txt returned HTTP 404",
         "[S] Public domain statement on leginfo home page"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "statute",
@@ -150,7 +151,8 @@
       "evidence": [
         "[T] Directory listing",
         "[T] README table listing CODES_TBL, LAW_SECTION_TBL, LAW_TOC_TBL"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "session-law",
@@ -206,7 +208,8 @@
       "evidence": [
         "[T] README lists BILL_TBL, BILL_VERSION_TBL, BILL_VERSION_TBL_1.lob",
         "[S] Legacy site pointer on leginfo home page"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "regulation",
@@ -263,7 +266,8 @@
         "[S] OAL CCR page names Barclays/Thomson-Reuters and gives the Westlaw URL as the official online version",
         "[S] OAL disclaims authenticity of copies from other sites",
         "[T] govt.westlaw.com/robots.txt returned HTTP 403 with Cloudflare challenge markup"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "register",
@@ -319,7 +323,8 @@
         "[S] OAL notice register page states weekly Friday publication",
         "[S] Archive index lists 2018-2026",
         "[T] robots.txt fetched verbatim"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "court-rule",
@@ -378,7 +383,8 @@
       "evidence": [
         "[T] robots.txt fetched verbatim",
         "[S] Rule URL patterns and amendment dates from courts.ca.gov"
-      ]
+      ],
+      "in_scope": true
     },
     {
       "corpus_type": "executive-order",
@@ -438,7 +444,8 @@
         "[S] gov.ca.gov confirms Gavin Newsom as current governor and lists 2026 orders",
         "[T] robots.txt fetched verbatim",
         "[T] library.ca.gov returned HTTP 403"
-      ]
+      ],
+      "in_scope": false
     },
     {
       "corpus_type": "attorney-general-opinion",
@@ -489,7 +496,8 @@
         "[T] curl https://oag.ca.gov/robots.txt exit code 000",
         "[T] curl https://www.oag.ca.gov/robots.txt exit code 000",
         "[T] nslookup resolves oag.ca.gov to 167.10.5.181"
-      ]
+      ],
+      "in_scope": false
     },
     {
       "corpus_type": "case-law",
@@ -550,7 +558,8 @@
         "[S] Official Reports and rule 8.1105 statements on courts.ca.gov/opinions",
         "[S] LexisNexis identified as Official Reports publisher",
         "[T] courts.ca.gov robots.txt fetched verbatim"
-      ]
+      ],
+      "in_scope": false
     }
   ],
   "unverified_items": [
@@ -561,5 +570,29 @@
     "robots.txt for appellatecases.courtinfo.ca.gov",
     "Executive order PDF URL pattern on gov.ca.gov"
   ],
-  "schema_note": "corpus_type per migration 007_expand_authority_corpus_types.sql; automation_status per the CHECK constraint in 006_us_state_authority_ingestion.sql. research_status is this researcher's finer-grained verdict."
+  "schema_note": "corpus_type per migration 007_expand_authority_corpus_types.sql; automation_status per the CHECK constraint in 006_us_state_authority_ingestion.sql. research_status is this researcher's finer-grained verdict.",
+  "scope": {
+    "revised": "2026-08-05",
+    "in_scope_corpus_types": [
+      "constitution",
+      "statute",
+      "session-law",
+      "regulation",
+      "register",
+      "court-rule"
+    ],
+    "out_of_scope_corpus_types": [
+      "executive-order",
+      "attorney-general-opinion",
+      "case-law"
+    ],
+    "rationale": "Scope narrowed by the project owner to statutory law, regulations and statewide court rules. Case law is served by CourtListener. Session laws and the register are retained because statute versioning and regulation effective-dating depend on them.",
+    "note": "Out-of-scope categories are retained as research for reference but must NOT be ingested. No artifacts were ever downloaded for any category."
+  },
+  "in_scope_summary": {
+    "total": 6,
+    "cleared": 4,
+    "candidate": 1,
+    "withheld": 1
+  }
 }

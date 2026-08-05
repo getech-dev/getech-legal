@@ -14,145 +14,401 @@
   "best_first_source_note": "NONE IDENTIFIED. Every reachable Pennsylvania source is either prohibited or was never located. Nominating a best source without evidence would be fabrication.",
   "categories": [
     {
-      "corpus_type": "constitution", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "constitution",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Pennsylvania General Assembly / Legislative Reference Bureau (EXPECTED, not source-verified)",
-      "official_url": "https://www.palegis.us/", "terms_url": null, "robots_url": "https://www.palegis.us/robots.txt",
+      "official_url": "https://www.palegis.us/",
+      "terms_url": null,
+      "robots_url": "https://www.palegis.us/robots.txt",
       "robots_result": "Unreachable - curl code 000; WebFetch ECONNREFUSED 216.157.112.153:443",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
-      "blocker": "Host refuses TCP/443 from both egress paths.", "requires_different_network": true,
-      "evidence": ["[T] curl 000", "[T] WebFetch ECONNREFUSED 216.157.112.153:443"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
+      "blocker": "Host refuses TCP/443 from both egress paths.",
+      "requires_different_network": true,
+      "evidence": [
+        "[T] curl 000",
+        "[T] WebFetch ECONNREFUSED 216.157.112.153:443"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "statute", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "statute",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Pennsylvania General Assembly / Legislative Reference Bureau (EXPECTED, not source-verified)",
-      "official_url": "https://www.palegis.us/statutes", "terms_url": null, "robots_url": "https://www.palegis.us/robots.txt",
+      "official_url": "https://www.palegis.us/statutes",
+      "terms_url": null,
+      "robots_url": "https://www.palegis.us/robots.txt",
       "robots_result": "Unreachable - same as constitution",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED",
-      "known_omissions": ["The distinction between consolidated and unconsolidated Pennsylvania statutes was NOT confirmed from source and is not asserted here"],
-      "blocker": "Same unreachable host.", "requires_different_network": true,
-      "evidence": ["[T] Same as constitution"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [
+        "The distinction between consolidated and unconsolidated Pennsylvania statutes was NOT confirmed from source and is not asserted here"
+      ],
+      "blocker": "Same unreachable host.",
+      "requires_different_network": true,
+      "evidence": [
+        "[T] Same as constitution"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "session-law", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "session-law",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Legislative Reference Bureau (EXPECTED, not source-verified)",
-      "official_url": "https://palrb.us/", "terms_url": null, "robots_url": "https://palrb.us/robots.txt",
+      "official_url": "https://palrb.us/",
+      "terms_url": null,
+      "robots_url": "https://palrb.us/robots.txt",
       "robots_result": "Unreachable - curl code 000",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "Host unreachable. No coverage years, numbering scheme or formats recorded.",
       "requires_different_network": true,
-      "evidence": ["[T] curl https://palrb.us/robots.txt exit code 000"]
+      "evidence": [
+        "[T] curl https://palrb.us/robots.txt exit code 000"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "regulation", "automation_status": "withheld", "research_status": "WITHHOLD",
+      "corpus_type": "regulation",
+      "automation_status": "withheld",
+      "research_status": "WITHHOLD",
       "publisher": "Legislative Reference Bureau (Pennsylvania Code)",
       "official_url": "https://www.pacodeandbulletin.gov/Display/pacode",
       "terms_url": "https://www.pacodeandbulletin.gov/robots.txt",
       "robots_url": "https://www.pacodeandbulletin.gov/robots.txt",
       "robots_result": "Wildcard group is 'User-agent: * / Disallow: /'. Googlebot is separately barred from /Display/pabull and /Display/pacode - the paths that serve the law itself. Amazonbot, SemrushBot, GPTBot, FacebookExternalHit, meta-externalagent, node-spider and HeadlessChrome are each Disallow: /. ChatGPT-User is barred from /Display/.",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 0, "requests_per_second": 0, "notes": "Do not fetch." },
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 0,
+        "requests_per_second": 0,
+        "notes": "Do not fetch."
+      },
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "Blanket publisher prohibition in the canonical machine-readable location. The explicit naming of node-spider and HeadlessChrome forecloses the 'use a real browser instead' workaround as a matter of stated intent, not just technique. Requires written permission from the Legislative Reference Bureau.",
       "requires_human_contact": true,
       "strategic_note": "This single host carries BOTH the administrative code and the administrative register, so one robots file closes two of Pennsylvania's nine categories.",
-      "evidence": ["[T] robots.txt retrieved verbatim and complete 2026-08-05"]
+      "evidence": [
+        "[T] robots.txt retrieved verbatim and complete 2026-08-05"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "register", "automation_status": "withheld", "research_status": "WITHHOLD",
+      "corpus_type": "register",
+      "automation_status": "withheld",
+      "research_status": "WITHHOLD",
       "publisher": "Legislative Reference Bureau (Pennsylvania Bulletin)",
       "official_url": "https://www.pacodeandbulletin.gov/Display/pabull",
       "terms_url": "https://www.pacodeandbulletin.gov/robots.txt",
       "robots_url": "https://www.pacodeandbulletin.gov/robots.txt",
       "robots_result": "Same file, same blanket prohibition as regulation",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 0, "requests_per_second": 0, "notes": "Do not fetch." },
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
-      "blocker": "Same as regulation.", "requires_human_contact": true,
-      "evidence": ["[T] robots.txt retrieved verbatim"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 0,
+        "requests_per_second": 0,
+        "notes": "Do not fetch."
+      },
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
+      "blocker": "Same as regulation.",
+      "requires_human_contact": true,
+      "evidence": [
+        "[T] robots.txt retrieved verbatim"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "court-rule", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "court-rule",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Administrative Office of Pennsylvania Courts (EXPECTED, not source-verified)",
-      "official_url": "https://www.pacourts.us/", "terms_url": null, "robots_url": "https://www.pacourts.us/robots.txt",
+      "official_url": "https://www.pacourts.us/",
+      "terms_url": null,
+      "robots_url": "https://www.pacourts.us/robots.txt",
       "robots_result": "WAF Access Denied page, reference #18.b6c01302.1785942978.6bc7e4",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "WAF denial. Same product and denial format as Illinois ilsos.gov, suggesting a shared vendor blocking one address range rather than two independent policy decisions.",
       "requires_different_network": true,
-      "evidence": ["[T] curl returned Access Denied HTML with the reference id"]
+      "evidence": [
+        "[T] curl returned Access Denied HTML with the reference id"
+      ],
+      "in_scope": true
     },
     {
-      "corpus_type": "executive-order", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "executive-order",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Office of Administration / Office of the Governor (EXPECTED, not source-verified)",
-      "official_url": "https://www.oa.pa.gov/", "terms_url": null, "robots_url": "https://www.oa.pa.gov/robots.txt",
+      "official_url": "https://www.oa.pa.gov/",
+      "terms_url": null,
+      "robots_url": "https://www.oa.pa.gov/robots.txt",
       "robots_result": "HTTP 301; following redirects landed on a generic PA.gov search page. No robots.txt served.",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null,
-      "rate_limit": { "concurrency": 1, "requests_per_second": 1, "notes": "No published guidance; conservative default if the index is located." },
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED",
-      "known_omissions": ["Numbering, coverage and formats unrecorded - the executive-orders index was never located"],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": {
+        "concurrency": 1,
+        "requests_per_second": 1,
+        "notes": "No published guidance; conservative default if the index is located."
+      },
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [
+        "Numbering, coverage and formats unrecorded - the executive-orders index was never located"
+      ],
       "blocker": "No robots-based prohibition exists, but the index was not found. Host reachable; source not located.",
-      "evidence": ["[T] curl -L returned a PA.gov search page, HTTP 301 at origin"]
+      "evidence": [
+        "[T] curl -L returned a PA.gov search page, HTTP 301 at origin"
+      ],
+      "in_scope": false
     },
     {
-      "corpus_type": "attorney-general-opinion", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "attorney-general-opinion",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Office of Attorney General of Pennsylvania",
-      "official_url": "https://www.attorneygeneral.gov/", "terms_url": null, "robots_url": "https://www.attorneygeneral.gov/robots.txt",
+      "official_url": "https://www.attorneygeneral.gov/",
+      "terms_url": null,
+      "robots_url": "https://www.attorneygeneral.gov/robots.txt",
       "robots_result": "Redirected to https://www.attorneygeneral.gov/blocked/ with HTTP 403",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED", "known_omissions": [],
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [],
       "blocker": "The site did not 404 or time out - it redirected the request to a page literally named /blocked/. That is an intentional block-and-explain response to an unrecognised client, a stronger signal than a bare 403. Whether it keys on IP range or User-Agent is unknown.",
       "requires_different_network": true,
-      "evidence": ["[T] curl -L final URL https://www.attorneygeneral.gov/blocked/ HTTP 403"]
+      "evidence": [
+        "[T] curl -L final URL https://www.attorneygeneral.gov/blocked/ HTTP 403"
+      ],
+      "in_scope": false
     },
     {
-      "corpus_type": "case-law", "automation_status": "candidate", "research_status": "NEEDS-CONFIRMATION",
+      "corpus_type": "case-law",
+      "automation_status": "candidate",
+      "research_status": "NEEDS-CONFIRMATION",
       "publisher": "Administrative Office of Pennsylvania Courts (EXPECTED, not source-verified)",
-      "official_url": "https://www.pacourts.us/", "terms_url": null, "robots_url": "https://www.pacourts.us/robots.txt",
+      "official_url": "https://www.pacourts.us/",
+      "terms_url": null,
+      "robots_url": "https://www.pacourts.us/robots.txt",
       "robots_result": "WAF Access Denied - same as court-rule",
-      "access_mode": { "api": null, "bulk_download": null, "zip": null, "pdf": null, "html": null, "xml": null, "json": null },
-      "current_through": null, "historical_coverage": null, "cadence": null,
-      "expected_artifact_count": null, "pagination_discovery": null,
-      "authentication_required": null, "vendor_involvement": null, "rate_limit": null,
-      "stable_identifiers": null, "version_signals": { "etag": null, "last_modified": null }, "attribution": null,
-      "completeness_method": "NOT ESTABLISHED", "currency_policy": "NOT ESTABLISHED",
-      "known_omissions": ["Pennsylvania's appellate structure (Superior Court and Commonwealth Court alongside the Supreme Court) was NOT confirmed from source and is deliberately not asserted"],
-      "blocker": "Same WAF block as court-rule.", "requires_different_network": true,
-      "evidence": ["[T] Same as court-rule"]
+      "access_mode": {
+        "api": null,
+        "bulk_download": null,
+        "zip": null,
+        "pdf": null,
+        "html": null,
+        "xml": null,
+        "json": null
+      },
+      "current_through": null,
+      "historical_coverage": null,
+      "cadence": null,
+      "expected_artifact_count": null,
+      "pagination_discovery": null,
+      "authentication_required": null,
+      "vendor_involvement": null,
+      "rate_limit": null,
+      "stable_identifiers": null,
+      "version_signals": {
+        "etag": null,
+        "last_modified": null
+      },
+      "attribution": null,
+      "completeness_method": "NOT ESTABLISHED",
+      "currency_policy": "NOT ESTABLISHED",
+      "known_omissions": [
+        "Pennsylvania's appellate structure (Superior Court and Commonwealth Court alongside the Supreme Court) was NOT confirmed from source and is deliberately not asserted"
+      ],
+      "blocker": "Same WAF block as court-rule.",
+      "requires_different_network": true,
+      "evidence": [
+        "[T] Same as court-rule"
+      ],
+      "in_scope": false
     }
   ],
   "unverified_items": [
@@ -162,5 +418,29 @@
     "Pennsylvania executive orders index location",
     "Pennsylvania AG opinions (redirected to /blocked/)",
     "Pennsylvania appellate court structure"
-  ]
+  ],
+  "scope": {
+    "revised": "2026-08-05",
+    "in_scope_corpus_types": [
+      "constitution",
+      "statute",
+      "session-law",
+      "regulation",
+      "register",
+      "court-rule"
+    ],
+    "out_of_scope_corpus_types": [
+      "executive-order",
+      "attorney-general-opinion",
+      "case-law"
+    ],
+    "rationale": "Scope narrowed by the project owner to statutory law, regulations and statewide court rules. Case law is served by CourtListener. Session laws and the register are retained because statute versioning and regulation effective-dating depend on them.",
+    "note": "Out-of-scope categories are retained as research for reference but must NOT be ingested. No artifacts were ever downloaded for any category."
+  },
+  "in_scope_summary": {
+    "total": 6,
+    "cleared": 0,
+    "candidate": 4,
+    "withheld": 2
+  }
 }

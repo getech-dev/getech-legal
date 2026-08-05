@@ -9,7 +9,39 @@
 
 ---
 
-## Bottom line
+## ⚠️ SCOPE REVISION — 2026-08-05 (read first)
+
+Scope was narrowed by the project owner **after** this research was completed: **statutory law, regulations and statewide court rules only.** Case law is served by CourtListener.
+
+| | Categories |
+|---|---|
+| **IN SCOPE (6)** | constitution · statutes · session laws · regulations · register · court rules |
+| **OUT OF SCOPE (3)** | case law · AG opinions · executive orders |
+
+Session laws and the register are retained because statute versioning and regulation effective-dating depend on them.
+
+**Revised in-scope tallies — authoritative, superseding the all-nine numbers below:**
+
+| State | cleared | candidate | withheld | In-scope cleared categories |
+|---|---|---|---|---|
+| California | 4 | 1 | 1 | constitution, statutes, register, court rules |
+| Texas | 2 | 4 | 0 | session laws, register |
+| Florida | 2 | 3 | 1 | session laws, administrative code |
+| Illinois | 1 | 5 | 0 | court rules |
+| Pennsylvania | 0 | 4 | 2 | none |
+| **Total (30)** | **9** | **17** | **4** | |
+
+**Narrowing scope did not make any state ready.** It removes 15 category-investigations from the denominator; every state still has at least one unresolved in-scope category. California is closest at 4 of 6.
+
+**Two things changed as a consequence:**
+1. Illinois's best first source moves from appellate opinions to **court rules** — its only cleared in-scope category.
+2. Florida loses one cleared category (AG opinions) and Illinois loses two (opinions, executive orders), so the practical picture is thinner than the original nine-category tallies suggested.
+
+**Nothing was deleted.** No artifacts were ever downloaded for any category, in or out of scope, so there is no stored corpus, no R2 object and no database row attributable to this research. Out-of-scope sections are retained as marked reference material and must not be ingested.
+
+---
+
+## Bottom line (original nine-category assessment — superseded above for scope, still accurate per category)
 
 **0 of 5 states are READY-FOR-IMPLEMENTATION.** All five are **PARTIAL**.
 
