@@ -35,3 +35,19 @@ All 9 Tier A regs hosts returned real law at the landing/index level in the coar
 - Defect fixes for the existing AZ/DE/NC/OH/VA/WI ingesters were relayed to the ingestion session directly (NC unpadded chapter numbers, VA API redirect, Ohio advisory-robots owner decision, self-declared `cleared`, Arizona crawl-delay).
 
 **No ingester built or run here. No production data written. All read-only from the VPS.**
+
+---
+
+## Tier A regulations — document patterns (2026-08-05, VPS)
+
+Unlike statutes, reg URL schemes could not be guessed — most states use search interfaces or non-obvious paths. Document-level status after index-driven discovery:
+
+| State | Reg document pattern | Status |
+|---|---|---|
+| **Oregon** | `secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=<N>` | ✅ confirmed 200 |
+| **Iowa** | `legis.iowa.gov/docs/iac/chapter/<agency:2>/<chap>.pdf` — e.g. `/01/11.1.pdf` | ✅ confirmed 200 (PDF) |
+| **Wyoming** | `rules.wyo.gov` search interface | landing 200; doc pattern = search-driven |
+| **South Carolina** | `scstatehouse.gov/coderegs/query.php?...&category=CODEOFREGS` | search-interface only, not per-chapter files |
+| Nevada, Minnesota, Maryland, WV, Alaska | index reachable; document pattern needs per-state scraping | NEEDS-DISCOVERY |
+
+**Takeaway for the ingestion session:** statute ingesters are pattern-driven (clean). Reg ingesters mostly need an index/search-scrape step first, then per-document fetch — budget more per-state work for regs than statutes.
