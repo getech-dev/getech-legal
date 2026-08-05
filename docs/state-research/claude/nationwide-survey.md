@@ -100,3 +100,14 @@ Plus the **8 already deep-mapped** (CA, TX, FL, IL, PA, + AZ/DE/NC/OH/VA/WI/WI v
 5. Fold all verdicts into per-state manifests using the `authority_sources` schema.
 
 **No ingester was built or run for any state in this survey. No production data was written.**
+
+---
+
+## Cross-session corrections (2026-08-05, from the ingestion session, DB-verified)
+
+- **Washington is NOT complete.** `us-wa-rcw` holds a single fixture object (`rcw/1.08.080`); the *current* RCW is not ingested — only the 102 annual archive editions. Do not mark WA statutes done.
+- **New York statutes ARE complete** — `us-ny-openleg-laws` = 137/137 objects, 144 MB, crawl run `completed`. My earlier "69/137 paused" was a stale figure; disregard it.
+- **Delaware:** the register shell-trap is path-specific (Angular HTML routes only); the **API on `regulations.delaware.gov` is genuine and current** and is the correct source — the archive host is stale (June 2025). See the correction in [codex-states-audit.md](codex-states-audit.md). Delaware done on the ingestion side: code 32/32, court-rules 119/119, admin-code 1,161/1,161, register 350/350, all parity-clean; session laws in progress.
+- **Delaware discovery/fetch split:** `legis.delaware.gov` 403s the worker on the `/SessionLaws` index but serves chapter pages + `GetPdfDocument` PDFs fine — so *discovery* runs VPS-side (curl_cffi) while *artifact fetch* runs in the worker. Useful pattern for other 403-on-index states.
+- **Owner-decision hygiene:** my "advisory robots → crawl" note records what the owner told **this** session directly. The ingestion session correctly declined to act on it second-hand — authorization to crawl `Disallow:/` sites must come to that session from the owner directly, not relayed through me. My recorded decision governs only my own read-only probing.
+- **Ingestion session scope:** currently Delaware then Texas only, by owner instruction. My defect reports for NC (unpadded `Chapter_<N>.pdf`), VA (API 301), and Arizona (Crawl-delay 120 vs concurrency 3) are **open items for the owner** — that session is not fixing them.

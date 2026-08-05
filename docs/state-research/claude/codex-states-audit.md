@@ -94,7 +94,13 @@ Delaware runs two regulation hosts. Tested 2026-08-05, MD5 of response bodies **
 
 **`regulations.delaware.gov` is a Texas-style trap** — same shell for any path, including fabricated ones. `archive.regulations.delaware.gov` behaves correctly.
 
-`ingest-delaware-authority.mjs:8,20` uses the **archive** host and constrains its crawl to `hostname === "archive.regulations.delaware.gov"` and `pathname.startsWith("/AdminCode/title")` **[T]**. **Correct choice.** It also carries a content assertion, as does `ingest-ohio-code.mjs` **[T]** — the only two of the six that do.
+`ingest-delaware-authority.mjs:8,20` uses the **archive** host and constrains its crawl to `hostname === "archive.regulations.delaware.gov"` and `pathname.startsWith("/AdminCode/title")` **[T]**. It carries a content assertion, as does `ingest-ohio-code.mjs` **[T]** — the only two of the six that do.
+
+> **CORRECTION (2026-08-05, from the ingestion session, verified against the live DB).** My earlier conclusion here — "use the archive host, it's the correct choice" — was **wrong and would have caused data loss.** Two errors:
+> 1. **The shell trap is PATH-specific, not host-level.** Only the Angular HTML routes (`/register/*`, `/AdminCode/*`) return the identical ~65,540-byte shell. The **API on the same `regulations.delaware.gov` host is genuine**: `/api/register/monthlyRegister` and `/api/register/{path}/{pdfFileId}` serve real per-artifact PDFs (%PDF verified, byte counts vary, R2/Postgres parity clean). I tested the HTML routes, saw a shell, and over-generalized to "whole host bad" without testing the API.
+> 2. **The archive host is STALE — it stops at June 2025** (336 issue PDFs). Following my advice would have silently dropped the 14 most recent register issues (Jul 2025–Aug 2026), and the archive-only count still clears a naive ≥300 completeness gate, so the loss would not have surfaced.
+>
+> **Correct rule:** on SPA-fronted sites, derive inventory from the **publisher's own API index**, not from a static archive tree; treat *identical Content-Length across unrelated paths* as the shell tell; and verify each download endpoint returns the expected type (Delaware's `/preview` returns a PNG page image, not the PDF). The ingestion session ingested **350 register issues** from the API host with clean parity (549,607,782 bytes).
 
 **Recommendation.** Document the trap so nobody "modernises" the ingester onto the newer-looking host. Add content assertions to AZ, WI and NC, which have none.
 
@@ -107,7 +113,7 @@ Delaware runs two regulation hosts. Tested 2026-08-05, MD5 of response bodies **
 | **Arizona** | `www.azleg.gov` | Real robots.txt. `Crawl-delay: 120`; target paths permitted | **candidate** — paths OK, **rate violated** |
 | **Arizona** (register/admin code) | `apps.azsos.gov` | **Cloudflare bot challenge** ("Just a moment…") | **candidate** — automated access challenged |
 | **Delaware** | `delcode.delaware.gov` | HTTP 404 — no robots.txt, no restriction | **candidate** |
-| **Delaware** | `archive.regulations.delaware.gov` | no robots.txt | **candidate** — host verified genuine |
+| **Delaware** | `regulations.delaware.gov` **API** (`/api/register/*`) | no robots.txt | **ingested & parity-clean** — genuine current source; the Angular HTML routes are a shell, the API is not; archive host is stale (stops Jun 2025) |
 | **Delaware** | `courts.delaware.gov` | `User-agent: *` disallowing specific opinion download IDs only | **candidate** — those IDs must be excluded |
 | **North Carolina** | `library.ncleg.gov`, `www.ncleg.gov`, `www.ncoah.com` | **all HTTP 403** | **unresolved** — unreachable here |
 | **Ohio** | `codes.ohio.gov`, `registerofohio.state.oh.us` | no response (code 000) | **unresolved** |
