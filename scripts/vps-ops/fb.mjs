@@ -1,0 +1,18 @@
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import pg from 'pg';
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+const need=n=>process.env[n];
+const s3=new S3Client({region:'auto',endpoint:need('CLOUDFLARE_R2_ENDPOINT'),credentials:{accessKeyId:need('CLOUDFLARE_R2_ACCESS_KEY_ID'),secretAccessKey:need('CLOUDFLARE_R2_SECRET_ACCESS_KEY')}});
+const r=await pool.query("select object_key,stable_id from authority_raw_objects where source_id='us-de-session-laws' and stable_id='volume/47/chapter/33584'");
+const key=r.rows[0].object_key;
+const o=await s3.send(new GetObjectCommand({Bucket:need('CLOUDFLARE_R2_BUCKET'),Key:key}));
+const body=await o.Body.transformToString();
+console.log('stored bytes:',body.length);
+console.log('TITLE:',(body.match(/<title>([\s\S]*?)<\/title>/)||[])[1]?.trim().slice(0,80));
+const stripped=body.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'');
+const text=stripped.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+console.log('textlen:',text.length);
+console.log('HEAD:',text.slice(0,200));
+console.log('TAIL:',text.slice(-300));
+console.log('mentions Chapter?id=33584:', body.includes('id=33584'));
+await pool.end();

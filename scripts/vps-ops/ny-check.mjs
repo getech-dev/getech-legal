@@ -1,0 +1,13 @@
+import pg from "pg";
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const s = await pool.query(`select id, adapter, automation_status, created_at, updated_at from authority_sources where id='us-ny-court-rules'`);
+console.log("SOURCE:", JSON.stringify(s.rows));
+const r = await pool.query(`select id, status, artifacts_downloaded, started_at from authority_crawl_runs where source_id='us-ny-court-rules' order by started_at`);
+console.log("RUNS:"); for (const x of r.rows) console.log(" ", x.id, x.status, "downloaded=" + x.artifacts_downloaded, x.started_at.toISOString());
+const g = await pool.query(`select crawl_run_id, count(*)::int n, min(retrieved_at) mn, max(retrieved_at) mx from authority_raw_objects where source_id='us-ny-court-rules' group by 1 order by 3`);
+console.log("ROWS BY RUN:"); for (const x of g.rows) console.log(" ", x.crawl_run_id, "n=" + x.n, x.mn.toISOString(), "->", x.mx.toISOString());
+const d = await pool.query(`select count(*)::int c from (select sha256 from authority_raw_objects where source_id='us-ny-court-rules' group by sha256 having count(distinct stable_id)>1) t`);
+console.log("cross-stable_id duplicate sha256 count:", d.rows[0].c);
+const t = await pool.query(`select count(*)::int n, count(distinct stable_id)::int ds, count(distinct sha256)::int dh from authority_raw_objects where source_id='us-ny-court-rules'`);
+console.log("TOTALS:", JSON.stringify(t.rows[0]));
+await pool.end();

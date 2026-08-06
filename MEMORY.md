@@ -5,6 +5,99 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-06 — The corpus moves to VPS disk; the product runs on the open snapshot
+
+**Decided (Ife).** Two separate things, deliberately decoupled.
+
+**1. Storage moves off R2 onto the VPS disk.** 22.4 GB and growing, none of it
+read by anything yet, all of it billed per byte. It now lives at
+`/var/lib/getech-authority/<object_key>`, bind-mounted into a sidecar container
+`getech-authority-store` at `/authority-store`. The object key is UNCHANGED, so
+`authority_raw_objects` still resolves without a database rewrite — the key was
+always relative, only its root moved. 119 GB free against a 22 GB corpus.
+
+*Rejected: deleting any of it.* The published snapshot carries statutes and
+constitutions only. Session laws, registers, executive orders and AG opinions —
+including the two largest holdings, `us-wa-register` (8.9 GB) and
+`us-tx-ag-opinions` (3.7 GB) — exist nowhere else and would cost hundreds of
+hours of deliberately-slow re-crawling. Storage is cheap; that corpus is not.
+
+*Rejected: redeploying the Coolify worker to add a mount.* It has no mounts, so a
+rebuild would destroy `/staging` (3.3 GB mid-promotion) and the 40 ingest scripts
+that exist only inside the container. A sidecar costs nothing and touches
+neither.
+
+**2. The product runs on `vaquill/open-us-law`, not on this corpus.** 1.98M
+statute sections across 52 jurisdictions, section-level, CC BY 4.0, with
+Apache-2.0 scrapers. Our own corpus reaches 20 jurisdictions at artifact
+granularity and would need a parser per publisher to be section-addressable. One
+scraper family and one schema beats 55 bespoke ingesters.
+
+**Two things verified rather than assumed** (6 Aug 2026): the mirror at
+`oss-data-us.vaquill.ai` answers HTTP range requests (`206 Partial Content`), so
+Parquet can be queried in place without downloading — right for evaluation,
+wrong for serving, because it puts a third party's bucket in the request path.
+And the scrapers are runnable per jurisdiction, so the quarterly cadence is their
+publication schedule, not our ceiling.
+
+**Ordering rule, recorded because it is easy to get wrong.** The R2→disk mirror
+must complete BEFORE the live crawls are switched to disk. The ingester's resume
+path verifies every already-recorded artifact against the store before skipping
+it; switch first and each one reads as missing, trips `MAX_FAILURE_RATIO`, and
+kills a healthy run.
+
+**3. The two corpora swapped storage, on purpose.** The 1.19 GB snapshot went to
+R2 (`getech-legal/open-us-law/v2026.07/`, 106 files, every one SHA256-verified
+on arrival); the 22.6 GB crawl corpus went to VPS disk. Cost follows use, not
+size: the snapshot serves lawyers, the crawl corpus is read by nothing yet.
+
+**4. Scrapers vendored and scheduled.** `/opt/open-us-law` at `c7270a8`, plus a
+tarball beside the data. `cron 0 4 1 * *` pulls the repo and re-verifies the
+snapshot monthly. Snapshots are quarterly, so most runs are an integrity check —
+which is the intent. New versions land in their own directory; promoting one is
+a separate act.
+
+**Correction to the 2026-08-05 Texas entry.** `ftp.legis.state.tx.us` does NOT
+time out — it answers from both the VPS and a UK connection. It is still useless:
+`/statutes/` is empty and `/pub/<code>/html/` holds zips dated 2006-2007.
+Reachable and twenty years stale is a different rejection from unreachable, and
+the next person should not re-test it for the wrong reason.
+
+**Latent bug found and fixed.** `supervise-ingest.sh` built its `docker exec`
+arguments by word-splitting the env file, so any value containing a space
+(`PUBLISHER=Office of the Attorney General of Texas`) made docker read `of` as a
+container name. It never surfaced because the long backfills were started by
+hand and the supervisor had never actually had to restart one. Now built as a
+bash array. Also observed: TWO `promote-staging.mjs` processes running against
+`us-md-statutes` concurrently (08:31 and 09:55) — the double-writer hazard the
+supervisor guard exists to prevent, left running rather than killed mid-flight.
+
+**5. Executed 6 Aug 2026, 11:08 UTC.** R2 `authority-index/us-state/` is now
+**0 objects**; 78,925 objects / 22.84 GB deleted after each one was individually
+re-checked against its copy on disk immediately before deletion. `kept: 0`,
+`refusedScope: 0`. R2 under `getech-legal/` now holds 107 objects / 1.19 GB —
+the snapshot, and nothing else. Disk corpus: 24 GB, still growing.
+
+**6. `promote-staging.mjs` patched and the stranded staging landed.** Same
+`AUTHORITY_FS_ROOT` switch as the manifest ingester, and the script is now in
+git instead of only inside a container. Staging itself was moved from the old
+worker's writable layer (where a redeploy would have destroyed it) onto the
+mounted disk at `/var/lib/getech-authority/_staging`, which is also what made it
+reachable from the sidecar. Promoted with `safe_to_delete_staging: true`:
+us-md-statutes +20,161, us-wv-code +7,931, us-ny-executive-orders 0 new
+(all 230 already held), **0 failed**.
+
+Corpus is now **122,397 objects / 25.5 GB on disk, 0 missing, 0 mismatched, and
+R2 still holds 0 authority objects** — the patch verified by the thing it was
+meant to prevent.
+
+*Not deleted:* `_staging` (3.1 GB on disk) and the original `/staging` inside
+the old worker. Both are now redundant, but deleting them is a separate call.
+
+Full detail: `docs/authority-corpus-archive.md`.
+
+---
+
 ## 2026-08-05 — Europe is carried by a UK selection; the tickbox is gone
 
 **Decided, final.** Selecting `uk` searches Strasbourg automatically and does NOT
@@ -150,3 +243,88 @@ That cost dwarfs every licensing question involved.
 under Licence Ouverte 2.0, and its bar on reusing judge identity data to evaluate
 or predict professional practice is already satisfied by our no-judge-analytics
 design. Its CGU (CGU_open_data_V8.pdf) has NOT been read.
+
+---
+
+## 2026-08-05 — Delaware completion + Texas discovery
+
+**Decided: derive inventory from the publisher's own index, never from a threshold.**
+The un-deployed `build-delaware-provenance-manifests.py` gated Register
+completeness on `len(items) < 300`. The archive site yields 336 issue PDFs, so
+that gate passed while capturing **zero** post-June-2025 issues. Replaced with
+`/api/register/monthlyRegister`, which returns every issue from Vol 1 Issue 1
+(July 1997). Result: 350 issues, volumes 1-30 contiguous, monthsSpanned == issue
+count == 350. A count that equals an independently-derived expectation is
+evidence; a count above an arbitrary floor is not.
+
+**Decided: PDF-less routes are captured, not skipped.**
+18 of Delaware's 1,161 active regulation routes have no `pdfId`. They return
+official `htmlBody` (5.1 MB total; `title7/80` alone is 1 MB of DNREC rules —
+only `title7/20` is a real "Reserved" stub). Stored as HTML artifacts under the
+same source, so `us-de-admin-code` = 1,143 PDF + 18 HTML = full active-route
+coverage.
+
+**Decided: patch the proven ingester rather than swap in the new generic one.**
+Finishing `us-de-admin-code` with `ingest-authority-manifest.mjs` would have
+changed `adapter`, `history_note` and the metadata shape halfway through a
+corpus. Added local-file + WAF-backoff support to `ingest-delaware-authority.mjs`
+instead, so all 1,161 objects share one adapter and one metadata shape.
+
+**Verified, contradicting the handoff:** Washington's `partial` crawl runs on
+`us-wa-register` and `us-wa-session-laws` are superseded leftovers — later
+`completed` runs cover the full planned inventory (1137 = 1128 + 9 unchanged;
+197 = 13 + 184 unchanged). Storage parity passes on all 10 WA sources.
+
+**Open WA gap:** `us-wa-rcw` holds exactly ONE object (`rcw/1.08.080`,
+run_kind `fixture`, note says "citation-bounded"). Washington's *current* RCW is
+not ingested; only `us-wa-rcw-archive` (102 annual editions) exists. Core scope
+hole — do not call WA complete.
+
+**Rejected for Texas statutes:** `data.capitol.texas.gov` (redistricting CKAN
+only), `ftp.legis.state.tx.us` (times out), and every guessed same-origin path
+(`/Docs`, `/zips`, `/sdocs`, `/assets/config.json` …) — statutes.capitol.texas.gov
+is an Angular SPA that returns an identical 250,874-byte shell for ALL unknown
+paths. `FileServerPath`/`TCASCore` are relative prefixes baked into the bundle
+and still unresolved. Code inventory IS available at
+`/assets/StatuteCodes.json` (30 codes + Constitution + Vernon's Civil Statutes).
+
+## 2026-08-05 — Scope expanded to six categories, all 51 jurisdictions
+
+**Owner decision.** Executive orders and attorney-general opinions are now in
+scope for EVERY state, retroactively. Target is all 51 jurisdictions
+(50 states + DC). Categories:
+
+1. Constitution / statutory code
+2. Administrative regulations
+3. Statewide court rules
+4. Session laws + registers (provenance/versioning)
+5. Executive orders            *(added 2026-08-05)*
+6. Attorney-general opinions   *(added 2026-08-05)*
+
+Still excluded: judicial opinions / case law (CourtListener). Also out:
+municipal ordinances, agency guidance/FAQs, secondary sources.
+
+**Why, so the reasoning survives.** The product goal is preventing hallucinated
+law. The inclusion test is therefore NOT "is it binding" but "would a lawyer
+cite it, and does its absence leave the model ungrounded." AG opinions are
+persuasive-not-binding, yet carry a rigidly citable format
+(`Tex. Att'y Gen. Op. No. KP-0123`) that models confabulate fluently precisely
+because the pattern is so learnable — holding the real corpus is what makes a
+citation checkable. Executive orders are binding within the executive branch and
+create/abolish agencies.
+
+**No schema change needed.** `authority_sources.corpus_type` already permits
+`executive-order` and `attorney-general-opinion` as distinct types, so retrieval
+can weight them as persuasive rather than binding. That type separation IS the
+safeguard — the risk of including them is mislabeling, not inclusion.
+
+**The real hazard is inconsistency, not inclusion.** us-wa has 821 AG opinions +
+539 EOs; us-de has zero. A user asking "any Delaware AG opinions on X" gets an
+empty result and concludes none exist — hallucination-by-omission, which reads
+as an answer rather than a gap. Per-state, per-category coverage must be recorded
+explicitly so "not ingested" is distinguishable from "does not exist."
+
+**Completeness bar unchanged:** an inventory count is only evidence when it
+equals an independently derived expectation. For numbered series like EOs and AG
+opinions that means a contiguous-sequence check, the same shape as
+DE register = 350 = months elapsed Jul-1997..Aug-2026.

@@ -1,0 +1,1 @@
+import pg from "pg";const p=new pg.Pool({connectionString:process.env.DATABASE_URL});const r=await p.query("select id,status,artifacts_planned,artifacts_downloaded,artifacts_unchanged,artifacts_failed,checkpoint from authority_crawl_runs where source_id='us-wa-register' order by started_at desc limit 1");console.log(JSON.stringify(r.rows));await p.end();

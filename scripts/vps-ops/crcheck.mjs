@@ -1,0 +1,10 @@
+import pg from 'pg';
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,application_name:'cr-check'});
+const c=await pool.query("select count(*)::int n, count(distinct stable_id)::int stables, count(distinct sha256)::int shas from authority_raw_objects where source_id='us-tx-court-rules'");
+console.log('counts:',JSON.stringify(c.rows[0]));
+const d=await pool.query("select stable_id, count(*)::int n, array_agg(distinct byte_length) bytes, array_agg(distinct left(sha256,10)) shas from authority_raw_objects where source_id='us-tx-court-rules' group by 1 having count(*)>1 order by 1 limit 10");
+console.log('duplicated stable_ids:',d.rowCount);
+for(const r of d.rows) console.log('  ',JSON.stringify(r));
+const runs=await pool.query("select id,status,artifacts_planned,artifacts_downloaded,artifacts_unchanged,started_at from authority_crawl_runs where source_id='us-tx-court-rules' order by started_at");
+console.log('runs:'); for(const r of runs.rows) console.log('  ',JSON.stringify(r));
+await pool.end();
