@@ -44,3 +44,26 @@ Both hosts are permitted for a truthfully-identified agent — `texasattorneygen
 ## Handover
 - **TX EOs:** needs one browser-devtools session. Everything else is ready.
 - **TX TAC:** needs a decision — request bulk access from the SOS, or accept the gap. Recommend the request; it is the only route that yields an authoritative, maintainable corpus.
+
+---
+
+## UPDATE — TAC source comparison completed by the ingestion session (2026-08-06)
+
+**The Appian portal serves NO rule text to any client.** Headless chromium renders it fine, so this is not a JS-execution problem. The hierarchy *is* deep-linkable — `?interface=VIEW_TAC` → 17 titles → `&title=1` parts → `&part=1&title=1` chapters → `&chapter=3&part=1&title=1` subchapters → `&subchapter=A` rule list. But **clicking an individual rule changes neither the URL nor the DOM — body text delta exactly 0 characters.** The text is never delivered.
+
+**That split is the strategy.** The portal is authoritative and fast for **inventory** (title/part/chapter/subchapter/rule-number tree, no crawl-delay); it is useless for **text**.
+
+**Cornell LII is the only viable text source.** Structure mirrors the official tree, plus flat per-section URLs `/regulations/texas/{title}-Tex-Admin-Code-SS-{chapter}-{section}`. Standard Drupal robots, no named-agent blocks, **`Crawl-delay: 10`** — so tens of thousands of sections is a multi-day job. That is the whole cost.
+
+**Ruled out with evidence:** Justia (Cloudflare challenge — hard line) · Casetext (410 Gone) · texas.public.law (statutes only) · law.resource.org (names ClaudeBot; no TAC anyway) · openstates / data.texas.gov (no TAC) · legacy `readtac$ext.*` (all "Site Has Moved").
+
+**⚠️ Cornell's TAC trap is the INVERSE of the usual one:** a fabricated section returns **200**, not 404 — a 1,540-char generic page against a real section's 2,707. Recorded as checklist **B1c**: *a 200 is not evidence of presence.*
+
+### Recommended build shape
+1. **Inventory from the official SOS portal** (fast, authoritative, no delay) — this anchors the completeness proof to the publisher even though the text is third-party.
+2. **Text from Cornell LII** against that inventory, at 1 req/10 s.
+3. Any section listed by the publisher but unfetchable from LII → recorded as an **anomaly**, never dropped.
+Same shape as the TX AG build: publisher's index sets the expectation, documents come from elsewhere.
+
+### Do this first, in parallel
+**Send the Texas SOS a bulk-data / public-records request for the TAC.** The text is a public-domain government edict and the SOS demonstrably holds it in structured form behind Appian. One email; if it lands it yields authoritative text with real provenance and no multi-day crawl. Start the LII crawl in parallel rather than instead — but the request is the higher-value move.

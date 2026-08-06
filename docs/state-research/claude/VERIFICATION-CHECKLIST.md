@@ -37,6 +37,8 @@
 ### A4b. Parity proves consistency, not correctness — and the duplicate check must be WITHIN source
 **Observed:** `us-tx-court-rules` held **38 objects for 19 documents** — the same rules ingested twice under two identity schemes (`rule/<slug>` and `media/<cms-id>`). The parity audit **PASSED**: DB=38, R2=38, zero missing, zero extra, zero size mismatch. **A duplicated corpus is perfectly consistent.**
 **Test:** assert `count(*) == count(distinct sha256)` **per source**, alongside stable-id uniqueness. Parity between DB and R2 is necessary and nowhere near sufficient.
+**Second-order value — the flagged pairs are DATA, not just noise.** The 171 WA overlaps are evidence that **171 WAC rules were unchanged between the archive snapshot and the current edition**. That is versioning signal worth keeping: it tells you which rules are stable and lets you date a rule's last substantive change without diffing text. **Suppress the alert, keep the fact.**
+
 **Important nuance — do NOT run this check across sources.** A corpus-wide sha256 comparison flagged 171 "duplicates" that are entirely legitimate: `us-wa-wac-archive` and `us-wa-wac-current` share bytes for every rule unchanged between the snapshot and the current edition. Identical content in a current corpus and an archive corpus is correct, not a defect. Scope the check to `group by source_id`.
 
 ### A5. `--limit` / truncation claiming completeness
@@ -74,6 +76,11 @@
 ### B9. Two index panes — current vs prior release
 **Observed:** each Cornell page carries `tab_default_1` (current quarterly release) and `compare` (prior release). Inventorying the wrong pane, or both, mixes superseded text into the current corpus.
 **Test:** inventory the current pane only; record prior-pane-only ids as deltas, never as current content.
+
+### B1c. HTTP 200 is not evidence of PRESENCE (the inverse trap)
+**Observed:** Cornell LII returns **200 for a fabricated Texas rule**: `/regulations/texas/1-Tex-Admin-Code-SS-9-9999` → 200, 1,540 chars (a generic page), while a real section `/1-Tex-Admin-Code-SS-3-1` → 200, 2,707 chars. No 404 is ever issued.
+**Why this matters:** we already hold the rule "a 404 is not evidence of absence." This is its mirror — **a 200 is not evidence of presence.** An ingester that treats status as truth records thousands of generic pages as law.
+**Test:** presence must be established by content — length floor plus self-identification (the page names the identifier the URL claims). Status code is not an input to that decision in either direction.
 
 ### B3. Filename case variance → phantom 404s
 **Observed:** TX AG `1943/O-5740.pdf` → 200; `1943/o-5740.pdf` → 404. Case is **not uniform across eras**.
