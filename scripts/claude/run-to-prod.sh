@@ -28,13 +28,22 @@ for SRC in "$@"; do
   [ -f "$cfg" ] || { echo "  ✗ no config $cfg"; overall=1; continue; }
 
   # 1. fetch
-  key=""
-  [ -f "$WORK/.nyc-key" ] && key=$(cat "$WORK/.nyc-key")
-  docker run --rm --network host -e SOURCE_API_KEY="$key" \
+  # SECURITY: never pass a secret as a docker run argument. Process arguments
+  # are world-readable via `ps` to every user on the host. Use a 0600 env-file
+  # that exists only for the duration of this run and is removed immediately.
+  ENVF=$(mktemp)
+  chmod 600 "$ENVF"
+  if [ -f "$WORK/.nyc-key" ]; then
+    printf 'SOURCE_API_KEY=%s\n' "$(cat "$WORK/.nyc-key")" > "$ENVF"
+  else
+    : > "$ENVF"
+  fi
+  docker run --rm --network host --env-file "$ENVF" \
     -v "$WORK":/work:ro -v "$STAGE":/staging -w /work "$IMG" \
     node /work/archetype-runner.mjs --config="/work/sources/$SRC.json" --out=/staging \
     > "$LOG/$SRC.log" 2>&1
   rc=$?
+  rm -f "$ENVF"
   grep -E '"artifacts"|"completeness"|"anomalies"|CIRCUIT BREAKER|TRAP TEST FAILED' "$LOG/$SRC.log" | head -5 | sed 's/^/  /'
   if [ $rc -ne 0 ]; then echo "  ✗ fetch exited $rc — NOT promoting, staging kept"; overall=1; continue; fi
 
