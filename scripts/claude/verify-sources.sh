@@ -27,7 +27,9 @@ SOURCES=(
 "us-sc-code|https://www.scstatehouse.gov/code/t01c001.php|https://www.scstatehouse.gov/code/t99c999.php|SECTION"
 "us-or-ors|https://www.oregonlegislature.gov/bills_laws/ors/ors001.html|https://www.oregonlegislature.gov/bills_laws/ors/ors999.html|ORS"
 "us-wv-code|https://code.wvlegislature.gov/1-1-1/|https://code.wvlegislature.gov/99-99-99/|Chapter"
-"us-mi-mcl|https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-8-1|https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-999-999|MCL"
+# us-mi-mcl REMOVED 2026-08-05: host began serving an active CAPTCHA (error 426,
+# "User validation required"). Active bot-challenge = hard line. Do not probe or
+# ingest. Reclassified BLOCKED in build-ready-specs.md. Stop hitting this host.
 "us-ri-statutes|https://webserver.rilegislature.gov/Statutes/TITLE1/1-1/INDEX.HTM|https://webserver.rilegislature.gov/Statutes/TITLE99/99-9/INDEX.HTM|1-1-"
 "us-la-rs|https://www.legis.la.gov/legis/Law.aspx?d=108719|https://www.legis.la.gov/legis/Law.aspx?d=99999999|RS"
 "us-wy-statutes|https://www.wyoleg.gov/statutes/compress/title01.pdf|https://www.wyoleg.gov/statutes/compress/title99.pdf|PDF"

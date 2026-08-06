@@ -76,3 +76,19 @@ Idaho (IDAPA), Kentucky (KAR), Maine, Nebraska, Utah — landing pages reachable
 Tier A: Nevada, Oregon, South Carolina, West Virginia, Minnesota⚠️, Maryland, Wyoming (7)
 Tier B: Michigan, Louisiana, Rhode Island (3)
 **= 10 statute patterns fetch+trap-verified and build-ready.** Regs remain index-scrape work across the board.
+
+---
+
+## ⛔ MICHIGAN RECLASSIFIED — BLOCKED (active bot-challenge), 2026-08-05
+
+**Michigan MCL was verified build-ready earlier today and must now be treated as BLOCKED.**
+
+`legislature.mi.gov/Laws/MCL?objectName=...` now returns a **1,021-byte CAPTCHA interstitial** — *"Validation request. User validation required to continue… Please type the text you see in the image"*, `error code : 426`, `Number of attempts left : 5`. Real and fabricated object names return **byte-identical** bodies (`md5 ebb4dee247…`), i.e. it is now a shell for every path. A 20-second pause did not clear it.
+
+**This is an active bot-challenge, not an advisory robots file.** It remains a hard line under the standing rule — the owner's override covers advisory `Disallow:` directives on public-law sites, explicitly **not** CAPTCHAs or challenge pages. **Do not attempt to solve or bypass it.**
+
+**Cause:** almost certainly my own verification probing tripped the host's rate/bot defence. Michigan has been removed from the monitor rotation so we stop hitting it, and it must not be ingested.
+
+**Remediation:** leave the host alone and let any block age out. If Michigan is wanted later, pursue it through a legitimate channel (a public-records request to the Legislative Council, or their bulk/FTP offering if one exists) rather than by retrying.
+
+**Lesson for the survey — a source verdict is perishable.** "Verified build-ready" is true as of a timestamp, not permanently. This is precisely why the hourly verification job exists: it caught the regression the same day, rather than an ingester later storing 1,021-byte CAPTCHA pages as Michigan statutes and reporting success. Note the failure signature it flagged — `trap_ok=0`, meaning real and fake became identical. That single check is what distinguishes "the site changed" from "we fetched law".
