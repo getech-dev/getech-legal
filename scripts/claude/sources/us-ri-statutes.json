@@ -5,7 +5,7 @@
   "archetype": "nested-numeric-template",
   "publisher": "Rhode Island General Assembly",
   "official_url": "https://webserver.rilegislature.gov/Statutes/",
-  "url_template": "https://webserver.rilegislature.gov/Statutes/TITLE{title}/{title}-{chapter}/INDEX.HTM",
+  "url_template": "https://webserver.rilegislature.gov/Statutes/TITLE{title}/{chapter}/INDEX.HTM",
   "levels": [
     {
       "name": "title",
@@ -15,13 +15,12 @@
     },
     {
       "name": "chapter",
-      "source": "enumerate",
-      "stop_condition": {
-        "consecutive_misses": 6
-      }
+      "source": "index",
+      "index_url": "https://webserver.rilegislature.gov/Statutes/TITLE{title}/INDEX.HTM",
+      "extract": "(\\d+-\\d+(?:\\.\\d+)?)/INDEX"
     }
   ],
-  "stable_id": "t{title}-c{chapter}",
+  "stable_id": "{chapter}",
   "file_ext": ".html",
   "content_assertion": {
     "must_contain_any": [

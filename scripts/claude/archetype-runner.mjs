@@ -237,16 +237,39 @@ async function* nestedNumeric(cfg) {
   } else level1 = expandPartitions({ [l1.name]: l1 }).map((o) => o[l1.name]);
   if (!level1.length) throw new Error("level-1 index yielded nothing — selector wrong?");
   const stopAfter = l2?.stop_condition?.consecutive_misses ?? 3;
+  const conc = Math.max(1, cfg.rate?.concurrency ?? 1);
   for (const a of level1) {
+    // level 2 from the publisher's per-level-1 index where available
+    if (l2?.source === "index") {
+      const idxUrl = render(l2.index_url, { [l1.name]: a });
+      const res = await fetchDoc(idxUrl, cfg);
+      if (res.status !== 200) { yield { anomaly: true, stable_id: `${l1.name}-${a}`, why: `level-2 index ${idxUrl} -> ${res.status}` }; continue; }
+      const re2 = new RegExp(l2.extract, "gi");
+      const items = [...new Set([...res.buf.toString("utf8").matchAll(re2)].map(m => m[1]).filter(Boolean))];
+      if (!items.length) { yield { anomaly: true, stable_id: `${l1.name}-${a}`, why: `level-2 index matched nothing at ${idxUrl}` }; continue; }
+      for (let i = 0; i < items.length; i += conc) {
+        const results = await Promise.all(items.slice(i, i + conc).map(async (b) => {
+          const vars = { [l1.name]: a, [l2.name]: b };
+          const url = render(cfg.url_template, vars);
+          const r = await fetchDoc(url, cfg);
+          if (r.status === 200 && assertRealContent(r.buf, r.type, cfg.content_assertion).ok)
+            return { url, ...r, vars, stable_id: render(cfg.stable_id, vars) };
+          return { anomaly: true, stable_id: render(cfg.stable_id, vars), why: `listed in level-2 index but ${r.status}` };
+        }));
+        for (const r of results) yield r;
+      }
+      continue;
+    }
+    // fallback: enumerate level 2
     let misses = 0;
     for (let b = 1; ; b++) {
       if (misses >= stopAfter) break;
       const vars = { [l1.name]: a, [l2.name]: b };
       const url = render(cfg.url_template, vars);
       const res = await fetchDoc(url, cfg);
-      const chk = res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok;
-      if (chk) { misses = 0; yield { url, ...res, vars, stable_id: render(cfg.stable_id, vars) }; }
-      else misses++;
+      if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
+        misses = 0; yield { url, ...res, vars, stable_id: render(cfg.stable_id, vars) };
+      } else misses++;
     }
   }
 }
@@ -329,7 +352,7 @@ if (nums.length) {
 //    numbering (Nevada has 166 with zero anomalies) and are informational.
 //  - enumeration mode: there is no independent expectation, so contiguity is
 //    the only (weak) signal available and gaps are genuinely suspicious.
-const indexMode = cfg.inventory?.source === "index";
+const indexMode = cfg.inventory?.source === "index" || cfg.levels?.[1]?.source === "index";
 const completeness = indexMode
   ? (anomalies.length === 0 ? "COMPLETE-vs-publisher-index" : "INCOMPLETE-vs-publisher-index")
   : "UNVERIFIED-no-index";
