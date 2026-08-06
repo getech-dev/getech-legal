@@ -1,0 +1,40 @@
+{
+  "source_id": "us-wy-constitution",
+  "jurisdiction": "us-wy",
+  "corpus_type": "constitution",
+  "archetype": "numbered-sequence",
+  "publisher": "Wyoming Legislature (Legislative Service Office)",
+  "official_url": "https://www.wyoleg.gov/StateStatutes/StatutesConstitution",
+  "coverage_note": "The Constitution of the State of Wyoming, complete, as one document. The publisher files it inside the statute-title series as title97.pdf, but it is not a statute title: the download component says 'a complete set of 43 titles PLUS the Constitution', and the file's own text opens 'TITLE 97 - WYOMING CONSTITUTION / ARTICLE 1 - DECLARATION OF RIGHTS / Article 1, Section 1 Power inherent in the people.' It is split out here so corpus_type is 'constitution' rather than 'statute' - a user asking for Wyoming statutes should not be handed the constitution, and vice versa.",
+  "index_root_evidence": "Verified 2026-08-06 from the VPS, same derivation as us-wy-statutes: the Angular StateStatutesModule bundle chunk-DVqF_V5g.js hard-codes all 44 title PDF URLs; title97 is the constitution. Single-document corpus, so the 'root' question (checklist A1) is settled by the publisher's own list containing exactly one constitution file.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.wyoleg.gov/chunk-DVqF_V5g.js",
+    "extract": "compress/(title97)\\.pdf",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "index_staleness_warning": "chunk-DVqF_V5g.js is a CONTENT-HASHED Angular bundle name and changes on every site rebuild. It fails loudly (runner throws on a non-200 index) rather than silently producing an empty corpus. Re-derive via StateStatutesConstitution -> main-*.js -> main-<hash>.js -> loadChildren for StateStatutesModule.",
+  "url_template": "https://www.wyoleg.gov/statutes/compress/{n}.pdf",
+  "stable_id": "{n}",
+  "file_ext": ".pdf",
+  "content_assertion": {
+    "expected_content_type": "application/pdf",
+    "magic_bytes": "%PDF",
+    "min_bytes": 100000
+  },
+  "trap_test": {
+    "real": "https://www.wyoleg.gov/statutes/compress/title97.pdf",
+    "fake": "https://www.wyoleg.gov/statutes/compress/title98.pdf"
+  },
+  "trap_evidence_note": "Real title97.pdf: 200, application/pdf, %PDF, 313,619 bytes, text opens 'TITLE 97 - WYOMING CONSTITUTION'. Fake title98.pdf: 200 but Content-Type text/html, 11,028 bytes, magic '<!doctype' - the Angular shell, which fails content-type, magic bytes and min_bytes. title98 is a genuinely absent identifier adjacent to two real ones (97 and 99), so it is a strong fake: it proves the gate rejects a plausible neighbour, not merely an absurd number.",
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 500,
+    "notes": "One document. No robots.txt is published by the host (404)."
+  },
+  "permission": {
+    "robots_posture": "https://www.wyoleg.gov/robots.txt returns HTTP 404 - no robots.txt exists, so there is no wildcard group, no Crawl-delay and no disallowed path. Recorded as 'no robots published', not as 'permissive by assumption'.",
+    "user_agent_honest": true
+  }
+}

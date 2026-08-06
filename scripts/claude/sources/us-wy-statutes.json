@@ -3,33 +3,40 @@
   "jurisdiction": "us-wy",
   "corpus_type": "statute",
   "archetype": "numbered-sequence",
-  "publisher": "Wyoming Legislature",
+  "publisher": "Wyoming Legislature (Legislative Service Office)",
   "official_url": "https://www.wyoleg.gov/StateStatutes/StatutesConstitution",
-  "url_template": "https://www.wyoleg.gov/statutes/compress/title{n:02d}.pdf",
-  "sequence": {
-    "start": 1,
-    "step": 1
+  "coverage_note": "43 titles: the 42 codified titles (1-42) plus Title 99, Noncodified Statutes. The Wyoming Constitution is published in the same series as title97.pdf and is ingested separately as us-wy-constitution so that corpus_type stays honest. Currency, from the publisher's own statement on the page: 'This version of the Wyoming Statutes contains changes from the 2026 Budget Session and reflects the contents of the statutes as they exist as of July 1, 2026.'",
+  "index_root_evidence": "Verified 2026-08-06 from the VPS. wyoleg.gov is an Angular SPA - /StateStatutes/StatutesConstitution is an 11,028-byte shell with no title links in raw HTML, which is why this source previously had no index. The publisher's list is real but shipped as JavaScript: the lazy-loaded StateStatutesModule bundle (routed from main-BirlKzmc.js as chunk-DVqF_V5g.js) hard-codes all 44 absolute URLs https://wyoleg.gov/statutes/compress/titleNN.pdf. That bundle IS the publisher's index, in the same way the Texas AG inventory lived in <option> labels rather than hrefs (checklist E1). Extracted set: title01-title42, title97, title99 = 44 ids.",
+  "completeness_crosscheck": "Two INDEPENDENT methods agree, which is what checklist A1 asks for. (1) The JS index yields 44 ids. (2) A manual sweep of every id from title00 to title100 inclusive, classifying each response by magic bytes, found real PDFs at exactly 01-42, 97 and 99 and nothing else; 43-60, 61-96, 98, 100 and 00 all return the 11,028-byte Angular shell. (3) The publisher states its own size in the download component: 'Statutes are available as a complete set of 43 titles plus the Constitution.' 42 codified titles + title99 (Noncodified Statutes) = 43 titles, and title97 IS the Constitution. All three agree exactly.",
+  "prior_verdict_corrected": "This source was previously REFUSED by the trap test and recorded SOURCE-CANDIDATE on the ground that 'a fabricated title99.pdf returns 200 + a real 2.18 MB PDF, so neither 404 nor magic bytes distinguishes real from invented'. The refusal was correct behaviour by the runner but the premise was wrong: title99 IS NOT FABRICATED. Its own text reads 'TITLE 99 - NONCODIFIED STATUTES ... CHAPTER 1 - MISCELLANEOUS WATER PROJECTS ... 99-1-101. Definitions.' It is genuine Wyoming law. The old config simply chose a real document as its fake. Genuinely absent ids (43-60, 98, 100) return Content-Type text/html and an 11,028-byte '<!doctype' Angular shell, so magic bytes DO discriminate perfectly. Checklist E2 applies in reverse here: the evidence was re-read before the verdict was changed, by extracting the PDF's own text rather than trusting its size.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.wyoleg.gov/chunk-DVqF_V5g.js",
+    "extract": "compress/(title(?:0[1-9]|[1-3][0-9]|4[0-2]|99))\\.pdf",
+    "first_page": 0,
+    "max_pages": 1
   },
-  "stop_condition": {
-    "consecutive_misses": 8
-  },
-  "stable_id": "title-{n:02d}",
+  "index_staleness_warning": "chunk-DVqF_V5g.js is a CONTENT-HASHED Angular bundle name. It changes whenever the site is rebuilt. This fails LOUDLY, never silently: the runner throws 'inventory index ... -> 404' and refuses to run, rather than producing a partial corpus. On failure, re-derive by fetching https://www.wyoleg.gov/StateStatutes/StatutesConstitution, reading main-*.js, following its re-export to main-<hash>.js, and finding the loadChildren import for StateStatutesModule.",
+  "url_template": "https://www.wyoleg.gov/statutes/compress/{n}.pdf",
+  "stable_id": "{n}",
   "file_ext": ".pdf",
   "content_assertion": {
+    "expected_content_type": "application/pdf",
     "magic_bytes": "%PDF",
-    "min_bytes": 10000
+    "min_bytes": 50000
   },
   "trap_test": {
     "real": "https://www.wyoleg.gov/statutes/compress/title01.pdf",
-    "fake": "https://www.wyoleg.gov/statutes/compress/title99.pdf"
+    "fake": "https://www.wyoleg.gov/statutes/compress/title55.pdf"
   },
+  "trap_evidence_note": "Real title01.pdf: 200, application/pdf, %PDF-1.6, 718,511 bytes, and its extracted text opens 'TITLE 1 - CODE OF CIVIL PROCEDURE CHAPTER 1 - GENERAL PROVISIONS AS TO CIVIL ACTIONS 1-1-101.' Fake title55.pdf: 200 but Content-Type text/html, 11,028 bytes, magic '<!doctype' - the Angular shell. It fails on all three of content-type, magic bytes and min_bytes. The smallest genuine title is title38 at ~92 KB, comfortably above the 50 KB floor, so no real title can be rejected by it.",
   "rate": {
-    "concurrency": 6,
-    "min_interval_ms": 150,
-    "notes": "no published Crawl-delay; measured safe at conc=8 with zero throttling. Adaptive backoff + circuit breaker active."
+    "concurrency": 3,
+    "min_interval_ms": 500,
+    "notes": "www.wyoleg.gov serves NO robots.txt (404), so nothing is published to honour and nothing is disallowed. Held to 2 req/s anyway. 43 PDFs totalling ~34 MB is about 25 seconds of traffic."
   },
   "permission": {
-    "robots_posture": "permissive",
+    "robots_posture": "https://www.wyoleg.gov/robots.txt returns HTTP 404 with an IIS error page - the publisher has no robots.txt at all, so there is no wildcard group, no Crawl-delay and no disallowed path (checklist C3/C4 both vacuous here). Recorded as 'no robots published', NOT as 'permissive by assumption'. Directory listing at /statutes/compress/ is 403, which is a normal server posture and not a crawl restriction.",
     "user_agent_honest": true
   }
 }
