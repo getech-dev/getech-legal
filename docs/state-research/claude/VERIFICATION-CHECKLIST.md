@@ -26,6 +26,14 @@
 **Observed:** NYCRR nests **Part → Subpart → Section** ("Rules Applicable to All Courts" sits between Part 200 and § 200.1), though the section URL stays flat. An extractor that only reads ungrouped links, or the first grouping, silently drops every section under later subparts.
 **Test:** validate the inventory selector on a node known to have **multiple** child groupings before trusting the walk. This is A1 in a new disguise — a partial inventory that reports COMPLETE.
 
+### A2d. Flat section URLs — a descendant filter drops 100% of the corpus
+**Observed:** California CCR sections are **siblings of the title**, not descendants: `/regulations/california/1-CCR-250` sits alongside `/regulations/california/title-1`, despite belonging to a chapter deep inside it. A walker filtering children by "descendant of the parent path" would have dropped **every single California section** — and reported a clean run with zero errors.
+**Test:** never assume URL depth mirrors document hierarchy. Confirm the section URL shape against a real leaf before building the walker, and assert a non-zero section count per container.
+
+### A2e. A third index pane
+**Observed:** Cornell pages carry `tab_default_1` (current), **`tab_default_2`** and `compare` (prior release). A slicer that only knew the first and last ran straight through the middle pane. Harmless today — it is an empty 505-byte shell — but it would silently absorb prior-release items as current.
+**Test:** enumerate **all** panes and assert each is either consumed or explicitly ignored. Never slice between two known markers and assume nothing lies between.
+
 ### A3. Stale mirror vs current source
 **Observed:** `archive.regulations.delaware.gov` stops at **June 2025**; the API host carries the current 350 register issues. An archive-only crawl misses 14 issues *and* still clears a naive `>=300` gate.
 **Test:** compare the newest retrieved artifact's date against the publisher's latest published date. Any lag beyond one publication cycle is a stale-source alarm.
@@ -81,6 +89,14 @@
 **Observed:** Cornell LII returns **200 for a fabricated Texas rule**: `/regulations/texas/1-Tex-Admin-Code-SS-9-9999` → 200, 1,540 chars (a generic page), while a real section `/1-Tex-Admin-Code-SS-3-1` → 200, 2,707 chars. No 404 is ever issued.
 **Why this matters:** we already hold the rule "a 404 is not evidence of absence." This is its mirror — **a 200 is not evidence of presence.** An ingester that treats status as truth records thousands of generic pages as law.
 **Test:** presence must be established by content — length floor plus self-identification (the page names the identifier the URL claims). Status code is not an input to that decision in either direction.
+
+### B1d. Substring matching inside a semantic gate
+**Observed:** the self-identification gate tested whether the page contained section `125`, and matched the `1250` that appears when "Tit. 1, § 250" renders without a separator. A fabricated section would have passed its own authenticity check.
+**Test:** match identifiers **exactly** (anchored `§`-number comparison), never by substring. A semantic gate built on `includes()` is not a gate.
+
+### B1e. Non-numeric identifiers rejected as fake
+**Observed:** Cornell publishes ids like `§ - NOTE FROM THE EDITORS`. A strict numeric regex classified these real documents as fabrications and would have discarded them — and on the word-id code path the title cross-check was silently skipped, so the gate was weaker precisely where it was most needed.
+**Test:** the authenticity gate needs a path for non-numeric ids, and every path must run the full check. Assert the gate's own test suite covers each branch — this was caught only by a dedicated trap suite (11 cases, 0 network requests).
 
 ### B3. Filename case variance → phantom 404s
 **Observed:** TX AG `1943/O-5740.pdf` → 200; `1943/o-5740.pdf` → 404. Case is **not uniform across eras**.
