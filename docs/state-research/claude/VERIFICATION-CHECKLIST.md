@@ -17,6 +17,15 @@
 **Observed:** Nevada NRS contains lettered chapters — `NRS-001A`, `NRS-233F`, `NRS-233G`, `NRS-623A`, `NRS-629A`. A `NRS-{n:03d}` template is **structurally incapable** of reaching them; the run finishes clean while omitting every lettered chapter.
 **Test:** compare the retrieved id set against the publisher index's id set as **strings**, never as integers. Assert no index id is unmatched.
 
+### A2b. Category overlap — the same law published under two taxonomies
+**Observed:** New York's **court rules ARE NYCRR Title 22 (Judiciary)**. The breadcrumb makes it explicit: `NYCRR > tit. 22 > Subtitle A > Chapter II - UNIFORM RULES FOR THE NEW YORK STATE TRIAL COURTS > Part 200 > Rules Applicable to All Courts > § 200.1`. So the `court-rule` and `regulation` categories overlap for NY, and two independent crawls would ingest the same law twice under different `source_id`s and different provenance.
+**Why it matters both ways:** duplication inflates coverage counts and can present the same rule twice in results; but the two copies are **not equivalent** — `nycourts.gov` is the court system publishing its own rules (authoritative, full text, 114 requests), while Cornell's Title 22 is an *unofficial reproduction* requiring thousands of section fetches at 1 req/10 s.
+**Test:** before crawling a regulation corpus, check whether another category already covers part of it. Where two publishers carry the same law, prefer the **body that promulgated it**, and record the overlap explicitly so coverage is not double-counted.
+
+### A2c. Hidden intermediate hierarchy level
+**Observed:** NYCRR nests **Part → Subpart → Section** ("Rules Applicable to All Courts" sits between Part 200 and § 200.1), though the section URL stays flat. An extractor that only reads ungrouped links, or the first grouping, silently drops every section under later subparts.
+**Test:** validate the inventory selector on a node known to have **multiple** child groupings before trusting the walk. This is A1 in a new disguise — a partial inventory that reports COMPLETE.
+
 ### A3. Stale mirror vs current source
 **Observed:** `archive.regulations.delaware.gov` stops at **June 2025**; the API host carries the current 350 register issues. An archive-only crawl misses 14 issues *and* still clears a naive `>=300` gate.
 **Test:** compare the newest retrieved artifact's date against the publisher's latest published date. Any lag beyond one publication cycle is a stale-source alarm.
