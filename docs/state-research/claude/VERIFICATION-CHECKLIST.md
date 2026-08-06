@@ -1,0 +1,129 @@
+# Final verification checklist — failure-mode registry
+
+**Purpose:** every one of these is a real failure observed in this project, where a corpus **looked correct and was not**. Run all of them against every source before declaring any state complete. Each entry gives the failure, how it manifests, and the concrete test that detects it.
+
+**Why this file exists:** the common thread is that *the system reported success*. Not one of these produced an error. Status checks, run states and row counts all looked healthy. Only a targeted test caught them.
+
+---
+
+## A. Completeness illusions — the corpus looks whole but isn't
+
+### A1. Partial index scope → false COMPLETE ⚠️ *most dangerous*
+**Observed:** NY court rules seeded from `/rules/trialcourts` returned **22 artifacts, `COMPLETE-vs-publisher-index`, zero anomalies**. The real corpus is **112+ rules** across `chiefjudge` (#1–81), `chiefadmin` (#100–161), `trialcourts` (#200–221), Court of Appeals (#500–540) and Appellate Division (#600–1500). We captured a fifth and called it complete.
+**Why it passes:** completeness is measured against *the index we chose*. A section sub-index is internally consistent, so every check succeeds.
+**Test:** for each source, prove the seed index is the **root** of the corpus, not a section. Cross-check the count against an independent statement of size (a published volume count, a numbering range, a sidebar/nav listing sibling sections). Enumerate the publisher's own navigation and assert no sibling index was skipped.
+
+### A2. Numeric enumeration misses non-numeric identifiers
+**Observed:** Nevada NRS contains lettered chapters — `NRS-001A`, `NRS-233F`, `NRS-233G`, `NRS-623A`, `NRS-629A`. A `NRS-{n:03d}` template is **structurally incapable** of reaching them; the run finishes clean while omitting every lettered chapter.
+**Test:** compare the retrieved id set against the publisher index's id set as **strings**, never as integers. Assert no index id is unmatched.
+
+### A3. Stale mirror vs current source
+**Observed:** `archive.regulations.delaware.gov` stops at **June 2025**; the API host carries the current 350 register issues. An archive-only crawl misses 14 issues *and* still clears a naive `>=300` gate.
+**Test:** compare the newest retrieved artifact's date against the publisher's latest published date. Any lag beyond one publication cycle is a stale-source alarm.
+
+### A4. Stable-id collisions silently swallowed
+**Observed:** Delaware AG had **8** same-number-same-date collisions; Delaware EO had **two distinct orders both filed `EO0016`** by the publisher while `/executive-order-17/` 404s. `ON CONFLICT DO NOTHING` discards the loser without a trace.
+**Test:** assert `COUNT(DISTINCT stable_id) == COUNT(*)` per source. Any publisher numbering conflict must be recorded as an anomaly, never asserted as a number.
+
+### A5. `--limit` / truncation claiming completeness
+**Observed:** a run stopped at 60 of 230 still reported `COMPLETE-vs-publisher-index`.
+**Test:** any run with a limit, timeout, circuit-breaker halt or non-zero exit is `TRUNCATED`, never complete.
+
+---
+
+## B. Content illusions — the bytes are wrong but the status is 200
+
+### B1. SPA shell served for every path
+**Observed:** `statutes.capitol.texas.gov` returns **HTTP 200, `Content-Length: 250874`, a valid `ETag` and `Last-Modified`** for `/Docs/PE/htm/PE.1.htm`, `/Docs/CN/htm/CN.1.htm`, `/assets/codes.json` **and a fabricated `/Docs/ZZ/htm/ZZ.999.htm`** — all byte-identical. Delaware's `regulations.delaware.gov` does the same on `/AdminCode/*` and `/register/*` while its **API on the same host is genuine**.
+**Test:** fetch a **fabricated** identifier and assert it differs from a real one. Identical `Content-Length` across unrelated paths is the tell. Trap-test is **per path family**, not per host.
+
+### B2. Fabricated identifier returns a real-looking document
+**Observed:** `wyoleg.gov/statutes/compress/title99.pdf` — a nonexistent title — returns **200, `application/pdf`, 2,177,272 bytes**, different from `title01`. Neither a 404 check nor a magic-byte check distinguishes real from invented.
+**Test:** the trap's fake must fail a *semantic* assertion (does the document identify itself as the thing requested?), not merely differ in bytes.
+
+### B3. Filename case variance → phantom 404s
+**Observed:** TX AG `1943/O-5740.pdf` → 200; `1943/o-5740.pdf` → 404. Case is **not uniform across eras**.
+**Test:** probe casing **per partition** before bulk fetch. **A 404 during bulk fetch is not evidence of absence until the URL convention is independently confirmed.**
+
+### B4. Padding assumptions
+**Observed:** NC statutes are `Chapter_1.pdf` (**unpadded**); `Chapter_01.pdf` 404s. An ingester that pads fetches **nothing** while reporting success.
+**Test:** verify padding against a live index entry, not convention.
+
+### B5. Wrong document type at the endpoint
+**Observed:** Delaware's `/preview` returns a **PNG page image**, not the PDF.
+**Test:** assert `Content-Type` and magic bytes match the expected artifact type.
+
+---
+
+## C. Access-posture illusions
+
+### C1. A source verdict is perishable
+**Observed:** `legislature.mi.gov` was verified build-ready in the morning and served an **active CAPTCHA (error 426, byte-identical for real and fabricated names)** hours later — tripped by our own probing.
+**Test:** every verdict carries `verifiedAt` plus its evidence (status, bytes, content-type, magic). Re-verify **immediately before a build**, not on a stale schedule. Treat verification itself as consuming a budget.
+
+### C2. Block cause misdiagnosed
+**Observed:** `nycourts.gov` 403s the VPS but serves the owner's machine — *and* 403s Node's `fetch` while serving `curl` **from that same machine with the same UA**. Two independent causes (IP range, TLS fingerprint) that both present as 403.
+**Test:** before concluding "blocked", vary **egress** and **client** independently.
+
+### C3. Named-agent refusal misread as a blanket refusal
+**Observed:** a keyword-filtered read of `texasattorneygeneral.gov/robots.txt` concluded "no permissive wildcard". The **full** file has a permissive `User-agent: *` group; only ~20 named agents are refused. The filter written to make the file readable is what hid the answer.
+**Test:** read the **whole** robots file, resolve the `*` group, and check whether the **target path** is disallowed for `*`. "Names ClaudeBot" alone never means blocked.
+
+### C4. Wildcard restrictions hidden below the permissive group
+**Observed:** `lrl.texas.gov` has **two** `User-agent: *` groups — the first `Allow: /`, the second disallowing `/*.pdf`, `/*.doc`, `/*.txt`, which is exactly the bound session-law volumes.
+**Test:** parse **all** wildcard groups, not the first.
+
+---
+
+## D. Provenance and labelling
+
+### D1. No official electronic version exists
+**Observed:** the **official NYCRR is print-only**. Westlaw's copy — under contract with NY Dept of State — states it is *unofficial* and "should not be used for evidentiary or any other official purpose." California's CCR is likewise vendor-routed.
+**Owner decision (2026-08-05):** ingest it, **labelled unofficial**, with a notice directing users to the printed copy — mirroring how Westlaw and Cornell warn.
+**Test:** every regulation artifact for NY (and CA) carries an `official: false` flag and a user-facing notice. The product must never present it as authoritative. Currency is tracked via the **NYS Register**, which *is* official and reachable.
+
+### D2. Self-certified permission status
+**Observed:** all 16 ingesters write `automation_status='cleared'` **and** stamp `last_reviewed_at=current_date` themselves. The code that fetches certifies that it was allowed to.
+**Test:** assert no ingester writes `cleared`. Promotion must be a separate reviewed act with a recorded reason.
+
+### D3. Coverage vs existence — hallucination by omission
+**Observed:** WA has 821 AG opinions; DE had zero. "No Delaware AG opinions on X" reads as an answer.
+**Test:** every state × category carries an explicit coverage state — `INGESTED / SOURCE-VERIFIED / SOURCE-CANDIDATE / BLOCKED / NONE-EXIST`. **Only a sourced `NONE-EXIST` may surface to a user as "there are none."**
+
+---
+
+## E. Method failures (how *we* got things wrong)
+
+### E1. Reading a proxy instead of the artifact
+Four instances: a host-level generalisation from testing only HTML routes; inferring corpus contents from a **source name** (`us-wa-rcw-archive` is a certified 2026 snapshot, not back-editions); a **keyword-filtered** robots read; and grepping for `href`/PDF patterns when the Texas AG inventory lives in `<option>` **labels**.
+**Rule:** when a finding gates a build decision, read the **whole artifact**, and make sure the query shape can see the answer.
+
+### E2. Abandoning verified evidence under peer confidence
+`texas.md` correctly recorded the permissive wildcard. When a confident correction asserted BLOCKED, that verified finding was dropped **without re-reading it**.
+**Rule:** when someone corrects a finding you verified, re-read your evidence before adopting the correction.
+
+### E3. Tool misreporting its own confidence
+Three in one run: `--limit` truncation claiming COMPLETE; unrendered `{API_KEY}` in a trap URL returning 400 and the guard **blaming the source for our bug**; `api-paginated` scored `UNVERIFIED-no-index` despite being index-derived.
+**Rule:** a guard that blames the source must first prove the fault isn't ours.
+
+### E4. Faster is slower past the WAF threshold
+Delaware: 1 req/s → **0.87/s** effective (9 throttles); 2 req/s → **0.79/s** (16 throttles, each 403 costing a 30 s backoff).
+**Rule:** tune pacing on **end-to-end completion rate including backoff**, never request interval. A rising throttle count means slow down, not retry harder.
+
+---
+
+## Final gate — a state may be called complete only when, for every category:
+
+1. Seed index proven to be the corpus **root** (A1)
+2. Retrieved id set matches index id set **as strings** (A2)
+3. Newest artifact within one publication cycle of the publisher's latest (A3)
+4. `COUNT(DISTINCT stable_id) == COUNT(*)` (A4)
+5. Run untruncated, exit 0, no circuit-breaker halt (A5)
+6. Fabricated identifier fails a **semantic** assertion (B1, B2)
+7. Casing and padding confirmed against a live index entry (B3, B4)
+8. Content-type and magic bytes match expectation (B5)
+9. Verdict carries `verifiedAt` + evidence, re-verified before build (C1)
+10. Full robots parsed, **all** wildcard groups, target path checked (C3, C4)
+11. Provenance flag set; unofficial sources labelled (D1)
+12. `automation_status` not self-certified (D2)
+13. Coverage state explicit; `NONE-EXIST` only when sourced (D3)

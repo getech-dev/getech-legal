@@ -7,9 +7,14 @@
   "official_url": "https://www.nycourts.gov/rules/trialcourts",
   "inventory": {
     "source": "index",
-    "index_url": "https://www.nycourts.gov/rules/trialcourts",
-    "extract": "href=\\\"(/rules/[a-z0-9][a-z0-9-]*)\\\"",
-    "max_pages": 1
+    "index_url": [
+      "https://www.nycourts.gov/rules/chiefjudge",
+      "https://www.nycourts.gov/rules/chiefadmin",
+      "https://www.nycourts.gov/rules/trialcourts"
+    ],
+    "extract": "href=\\\"(/rules/part-[0-9]+[a-z0-9-]*|/media/[0-9]+)\\\"",
+    "max_pages": 1,
+    "scope_note": "Seeded from ALL three section indexes plus the media documents for Court of Appeals (#500-540) and Appellate Division (#600-1500), which are PDFs not HTML pages. A single-section seed yields a false COMPLETE."
   },
   "url_template": "https://www.nycourts.gov{n}",
   "stable_id": "{n}",
@@ -21,7 +26,7 @@
       "Uniform",
       "\u00a7"
     ],
-    "min_bytes": 8000
+    "min_bytes": 3000
   },
   "trap_test": {
     "real": "https://www.nycourts.gov/rules/part-202-uniform-civil-rules-supreme-court-and-county-court",

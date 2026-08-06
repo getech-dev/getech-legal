@@ -209,15 +209,22 @@ async function* numberedSequence(cfg) {
     if (cfg.inventory?.source === "index") {
       const ids = new Set();
       const maxPages = cfg.inventory.max_pages ?? 1;
+      // index_url may be a LIST of seeds. A single sub-index is only complete
+      // for its own section: seeding NY court rules from /rules/trialcourts
+      // alone yielded 22 of 112 real rules while reporting COMPLETE, because
+      // completeness was measured against a partial index.
+      const seeds = Array.isArray(cfg.inventory.index_url) ? cfg.inventory.index_url : [cfg.inventory.index_url];
+      for (const seed of seeds) {
       let emptyPages = 0;
       for (let pg = cfg.inventory.first_page ?? 0; pg < (cfg.inventory.first_page ?? 0) + maxPages; pg++) {
-        const idxUrl = render(cfg.inventory.index_url, { ...part, page: pg });
+        const idxUrl = render(seed, { ...part, page: pg });
         const res = await fetchDoc(idxUrl, cfg);
         if (res.status !== 200) { if (pg === (cfg.inventory.first_page ?? 0)) throw new Error(`inventory index ${mask(idxUrl)} -> ${res.status}`); break; }
         const re = new RegExp(cfg.inventory.extract, "gi");
         const before = ids.size;
         for (const m of res.buf.toString("utf8").matchAll(re)) if (m[1]) ids.add(m[1]);
         if (ids.size === before) { if (++emptyPages >= 2) break; } else emptyPages = 0;
+      }
       }
       if (!ids.size) throw new Error(`inventory extract matched nothing — selector wrong? (labels vs hrefs?)`);
       inventory = [...ids];
