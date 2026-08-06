@@ -160,6 +160,12 @@
 Four instances: a host-level generalisation from testing only HTML routes; inferring corpus contents from a **source name** (`us-wa-rcw-archive` is a certified 2026 snapshot, not back-editions); a **keyword-filtered** robots read; and grepping for `href`/PDF patterns when the Texas AG inventory lives in `<option>` **labels**.
 **Rule:** when a finding gates a build decision, read the **whole artifact**, and make sure the query shape can see the answer.
 
+### E1b. A stale LABEL used to overturn a correct VERDICT
+**Observed:** `us-ri-statutes` and `us-sc-code` carried summaries reading **both** `COMPLETE-vs-publisher-index` **and** `inventory_source: enumeration` — an apparent self-contradiction. An audit concluded the completeness claim was unearned and moved to downgrade both.
+**The verdict was right and the label was wrong.** Both configs have `levels[1].source == "index"`, so both were genuinely index-derived at *both* levels. The `inventory_source` field in that runner build only inspected `cfg.inventory` and ignored `cfg.levels`, so it printed "enumeration" for a two-level index walk. The bug was in the label, fixed later.
+**Verified from the publisher, not the config:** summing chapters across every SC title index gives **1,304**; the corpus holds **1,304 objects, 1,304 distinct**. Exact match, independently derived.
+**Test:** when a record contradicts itself, determine **which half is stale** before acting on either. Re-derive the fact from the source — here, from the publisher's own index — rather than trusting whichever half is more alarming. Downgrading a correct corpus is a real cost, not a safe default.
+
 ### E2. Abandoning verified evidence under peer confidence
 `texas.md` correctly recorded the permissive wildcard. When a confident correction asserted BLOCKED, that verified finding was dropped **without re-reading it**.
 **Rule:** when someone corrects a finding you verified, re-read your evidence before adopting the correction.
@@ -167,6 +173,10 @@ Four instances: a host-level generalisation from testing only HTML routes; infer
 ### E3. Tool misreporting its own confidence
 Three in one run: `--limit` truncation claiming COMPLETE; unrendered `{API_KEY}` in a trap URL returning 400 and the guard **blaming the source for our bug**; `api-paginated` scored `UNVERIFIED-no-index` despite being index-derived.
 **Rule:** a guard that blames the source must first prove the fault isn't ours.
+
+### E6. Concurrent agents on one worktree, branch and host
+**Observed:** several agents shared a VPS, git worktree and branch overnight. They committed between each other's commits, **deleted staging out from under three running promotions**, re-launched each other's configs as **duplicate crawls**, and produced 38 corpus rows for 19 Texas documents (same sha256, different `stable_id`, so the unique index could not catch it). No data was lost, **but publishers were crawled twice** — real external cost from purely internal disorder.
+**Test:** one writer per resource. Give each agent its own worktree, a distinct source set, and a lock on any shared staging path. Before launching a crawl, assert no other process holds that source. Treat "publishers crawled twice" as a defect of the same severity as a data error — it spends someone else's bandwidth and reputation, not just ours.
 
 ### E5. A supervisor that restarts into a deterministic failure is a hammering machine
 **Observed:** one 1967 Texas AG opinion (`1967/M-0016.pdf`) 404s under its partition's filename convention. The ingester threw, aborting all 18,837 items; the supervisor faithfully restarted it into the same wall **seven times**, each round re-verifying the same 31 objects and dying again — against a rate-limited state AG server. **This is the Michigan lesson in a different costume:** our own retry behaviour, not the publisher, generating the load.
