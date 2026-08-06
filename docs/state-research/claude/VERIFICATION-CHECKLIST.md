@@ -34,6 +34,11 @@
 **Observed:** Delaware AG had **8** same-number-same-date collisions; Delaware EO had **two distinct orders both filed `EO0016`** by the publisher while `/executive-order-17/` 404s. `ON CONFLICT DO NOTHING` discards the loser without a trace.
 **Test:** assert `COUNT(DISTINCT stable_id) == COUNT(*)` per source. Any publisher numbering conflict must be recorded as an anomaly, never asserted as a number.
 
+### A4b. Parity proves consistency, not correctness — and the duplicate check must be WITHIN source
+**Observed:** `us-tx-court-rules` held **38 objects for 19 documents** — the same rules ingested twice under two identity schemes (`rule/<slug>` and `media/<cms-id>`). The parity audit **PASSED**: DB=38, R2=38, zero missing, zero extra, zero size mismatch. **A duplicated corpus is perfectly consistent.**
+**Test:** assert `count(*) == count(distinct sha256)` **per source**, alongside stable-id uniqueness. Parity between DB and R2 is necessary and nowhere near sufficient.
+**Important nuance — do NOT run this check across sources.** A corpus-wide sha256 comparison flagged 171 "duplicates" that are entirely legitimate: `us-wa-wac-archive` and `us-wa-wac-current` share bytes for every rule unchanged between the snapshot and the current edition. Identical content in a current corpus and an archive corpus is correct, not a defect. Scope the check to `group by source_id`.
+
 ### A5. `--limit` / truncation claiming completeness
 **Observed:** a run stopped at 60 of 230 still reported `COMPLETE-vs-publisher-index`.
 **Test:** any run with a limit, timeout, circuit-breaker halt or non-zero exit is `TRUNCATED`, never complete.

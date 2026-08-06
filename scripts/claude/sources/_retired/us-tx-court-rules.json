@@ -31,5 +31,14 @@
     "robots_posture": "wildcard-permissive-verified-2026-08-05",
     "user_agent_honest": true,
     "note": "txcourts.gov returned 403 earlier today and now returns 200 - posture is time-varying, re-verify before each build."
+  },
+  "RETIRED": {
+    "date": "2026-08-06",
+    "reason": "Texas is the ingestion session's write lane. We both crawled the same 19 documents; it ingested them first with a better identity scheme. Retired to prevent re-runs.",
+    "defects_in_this_config": [
+      "stable_id bound to the publisher's CMS media id (/media/<id>/<file>.pdf) - a storage detail, not a citable identity. A re-upload yields a phantom new artifact.",
+      "url_template made source_url the index page for every artifact, destroying per-artifact provenance."
+    ],
+    "superseded_by": "us-tx-court-rules ingested by the ingestion session with stable_id rule/<slug> and per-document source_url"
   }
 }
