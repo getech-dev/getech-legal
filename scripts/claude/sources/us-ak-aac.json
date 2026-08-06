@@ -128,9 +128,9 @@
   "stable_id": "AAC-{n}",
   "file_ext": ".html",
   "content_assertion": {
-    "min_bytes": 200,
+    "min_bytes": 100,
     "must_contain_all_template": [
-      "name=\"{n}."
+      "name=\"{n}\""
     ]
   },
   "trap_test": {
@@ -152,5 +152,6 @@
   "permission": {
     "robots_posture": "akleg.gov publishes TWO User-agent:* groups (checklist C4 - both parsed, not just the first). Group 1: 'Content-Signal: search=yes,ai-train=no,use=reference' + 'Allow: /'. Group 2: a long Disallow list; /basis/ is NOT disallowed - the only /basis/ path refused is /basis/get_jrn_page.asp, which we do not fetch. Named-agent refusals (ClaudeBot, GPTBot, CCBot, Amazonbot, Bytespider, Google-Extended, Applebot-Extended, meta-externalagent) are specific agents, not a blanket refusal (checklist C3); our UA is getech-legal/1.0 and is not among them and is never disguised as one. No Crawl-delay is published. The Content-Signal ai-train=no is honoured: this is a reference archive of public law, not training data. Recorded, not self-cleared - automation_status stays 'candidate' for human review.",
     "user_agent_honest": true
-  }
+  },
+  "gate_variant_note": "GATE CORRECTED MID-BATCH. The first us-ak-statutes run finished INCOMPLETE with 202 anomalies out of 942 - 21% of the corpus. Investigated rather than reported as absence, and every one sampled turned out to be a REPEALED CHAPTER that the publisher genuinely publishes, e.g. 03.25 prints 'Chapter 25. Veterinarians. [Repealed, sec. 10, ch. 59, SLA 2006; for current law see AS 03.05.013 and AS 08.98.]' That is real, useful law: a user asking about AS 03.25 should be told it was repealed and where the current law is, not given silence (checklist B8/D3). The original needle required a SECTION anchor (name=\"{chapter}.\"), which a repealed chapter has none of because it has no sections. The needle is now the CHAPTER anchor with its closing quote, name=\"{chapter}\", which is present in both shapes and is still an exact literal - name=\"01.05\" cannot be satisfied by name=\"01.050\" (checklist B1d). min_bytes drops from 200 to 100 because the smallest genuine repealed-chapter print observed is 159 bytes; a fabricated identifier still returns a ZERO-byte body, so the discriminator is untouched."
 }

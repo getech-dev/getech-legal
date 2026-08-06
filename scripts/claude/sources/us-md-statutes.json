@@ -61,8 +61,10 @@
   "file_ext": ".html",
   "content_assertion": {
     "min_bytes": 20000,
-    "must_contain_all_template": [
-      "§{n}."
+    "must_contain_any_template": [
+      "§{n}.",
+      "§{n} ",
+      "§{n}<"
     ]
   },
   "gate_rationale": "Maryland is a B1c source: a fabricated section returns HTTP 200 at 60,671 bytes against a real section at 63,017 - no status and no useful size difference. The fabricated body carries 'File Not Found' where the real one carries its own citation. The gate is therefore semantic and per-document. It also needs normalisation: the publisher renders section 1-101 as '&sect;1&ndash;101.', with an EN DASH, so the runner normalises &sect; and the dash family before matching. Verified across id shapes: gag 1-1A-01 renders '&sect;1&ndash;1A&ndash;01.', gab 1-309.1 renders '&sect;1&ndash;309.1.'.",
@@ -85,5 +87,6 @@
   "permission": {
     "robots_posture": "https://mgaleg.maryland.gov/robots.txt returns HTTP 404 with an IIS error page - the publisher has no robots.txt at all. Recorded as 'no robots published', NOT as 'permissive by assumption': there is no wildcard group, no Crawl-delay and no disallowed path, so checklist C3 and C4 are both vacuous here. Pacing is therefore set by us, not by the publisher, and is held deliberately low.",
     "user_agent_honest": true
-  }
+  },
+  "gate_variant_note": "The first run finished INCOMPLETE with exactly four anomalies: gin/15-1628.2, gin/15-1633.1, glu/9-1602 and gsf/14-301.1. All four were fetched by hand and are GENUINE law - the gate was wrong, not the publisher. Cause: the needle required a trailing period after the citation, and Maryland does not always print one. Those four render as section-sign + id followed by a space, a non-breaking space, or an immediate tag boundary. The gate now accepts any of three delimiters after the identifier. Each alternative is still an exact literal with a delimiter, so a bare-number substring still cannot satisfy it. Residual risk, stated rather than hidden: because '.' is one accepted delimiter, the needle for a section id that is a dotted prefix of another (15-1628 vs 15-1628.2) could in principle be satisfied by the longer section's page. That would require the publisher to serve a neighbouring section's page for a valid request, which it does not do - absent ids return a 'File Not Found' body, not a neighbour."
 }

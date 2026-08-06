@@ -173,10 +173,11 @@ function normForGate(buf) {
   return buf.subarray(0, Math.min(buf.length, 800000)).toString("utf8")
     .replace(/&sect;|&#167;|&#xA7;/gi, "\u00a7")
     .replace(/&ndash;|&mdash;|&#8211;|&#8212;|[\u2010-\u2015]/g, "-")
-    .replace(/&nbsp;|&#160;/g, " ");
+    .replace(/&nbsp;|&#160;/g, " ")
+    .toLowerCase();
 }
 function normNeedle(x) {
-  return String(x).replace(/[\u2010-\u2015]/g, "-");
+  return String(x).replace(/[\u2010-\u2015]/g, "-").toLowerCase();
 }
 function assertRealContent(buf, type, ca, vars) {
   if (!ca) return { ok: false, why: "no content_assertion configured (mandatory)" };
@@ -190,6 +191,13 @@ function assertRealContent(buf, type, ca, vars) {
     if (!ca.must_contain_any.some((m) => head.includes(m)))
       return { ok: false, why: `no marker of ${JSON.stringify(ca.must_contain_any)}` };
   }
+  // CASE FOLDING, and it is not cosmetic. West Virginia addresses a lettered
+  // section as /1-2-2A/ in the URL but renders it lowercase in the body.
+  // A case-SENSITIVE gate rejected 953 genuine sections in one run - 13% of
+  // everything attempted - each logged as "listed in publisher index but no
+  // casing/path variant resolved". Both sides are folded, so the comparison is
+  // still an exact character match on an identifier, just not on its casing.
+  // This does not weaken B1d: folding cannot make a shorter id match a longer one.
   // GATE 1b: SEMANTIC self-identification (checklist B1b / B1c / B1d / B1e).
   // HTTP 200 is not evidence of presence, and neither is byte length: WV serves
   // the CHAPTER page (200, ~37 KB) for a fabricated section AND echoes the
