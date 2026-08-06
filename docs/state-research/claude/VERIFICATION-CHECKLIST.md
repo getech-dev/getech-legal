@@ -61,9 +61,11 @@
 **Observed:** `statutes.capitol.texas.gov` returns **HTTP 200, `Content-Length: 250874`, a valid `ETag` and `Last-Modified`** for `/Docs/PE/htm/PE.1.htm`, `/Docs/CN/htm/CN.1.htm`, `/assets/codes.json` **and a fabricated `/Docs/ZZ/htm/ZZ.999.htm`** — all byte-identical. Delaware's `regulations.delaware.gov` does the same on `/AdminCode/*` and `/register/*` while its **API on the same host is genuine**.
 **Test:** fetch a **fabricated** identifier and assert it differs from a real one. Identical `Content-Length` across unrelated paths is the tell. Trap-test is **per path family**, not per host.
 
-### B2. Fabricated identifier returns a real-looking document
-**Observed:** `wyoleg.gov/statutes/compress/title99.pdf` — a nonexistent title — returns **200, `application/pdf`, 2,177,272 bytes**, different from `title01`. Neither a 404 check nor a magic-byte check distinguishes real from invented.
-**Test:** the trap's fake must fail a *semantic* assertion (does the document identify itself as the thing requested?), not merely differ in bytes.
+### B2. ⚠️ CORRECTED — a trap whose "fake" is a REAL document
+**What I originally recorded (WRONG):** that `wyoleg.gov/.../title99.pdf` was a fabricated id returning a real-looking 2.18 MB PDF, and that Wyoming was therefore untrappable.
+**What is actually true:** **`title99` is a real Wyoming title** — extracting its text gives `TITLE 99 - NONCODIFIED STATUTES`. My config had picked a genuine document as its control. The trap test then correctly refused to run, and I misread that refusal as a property of the publisher. Genuinely absent ids return an 11 KB Angular HTML shell, so **magic bytes discriminate perfectly** and Wyoming was never untrappable.
+**The real lesson, and it is sharper than the one I wrote:** a trap test is only as good as the fabrication. **Verify your "fake" is actually absent before concluding anything about the source.** A real document used as a control makes a healthy source look broken — and this entry sat in the checklist as fact until an independent build disproved it.
+**Test:** derive the fake from a namespace the publisher demonstrably does not use (a magic-byte sweep over the id range establishes it), never by assuming a high number is unused. Confirm the fake's *absence* first, then use it.
 
 ### B1b. Fabricated identifier returns HTTP 200 + the corpus ROOT as a fallback
 **Observed:** `law.cornell.edu` serves the root listing for invented section ids. `/1-NYCRR-99999.999` and `/1-NYCRR-app-99999` both returned **27,363 bytes, byte-identical to the root page**. Neither status nor byte-length distinguishes real from invented — and a trap test that only asserts `fake != real` can PASS while the corpus fills with root-page copies.
@@ -188,6 +190,18 @@ Delaware: 1 req/s → **0.87/s** effective (9 throttles); 2 req/s → **0.79/s**
 **Rule:** tune pacing on **end-to-end completion rate including backoff**, never request interval. A rising throttle count means slow down, not retry harder.
 
 ---
+
+### A7. Trailing-letter identifiers — A2 recurring on a third state
+**Observed:** Wisconsin numbers ten executive orders with a trailing letter (`1969/12a`, `1985/87b`, `1986/112a`…). A numeric extract could not reach them, so the source sat **in production at 1,859 objects reporting `COMPLETE-vs-publisher-index` with zero anomalies** while ten orders were absent. Confirmed against the database — no `stable_id` in that source ended in a letter — rather than inferred. Fixed to 1,869.
+**This is the third state hit by the same shape:** Nevada `NRS-233F`, Texas AG `202.12a`, Wisconsin `1985/87b`.
+**Test:** never model an identifier as an integer. Extract it as a string from the publisher's index and compare as a string. Assume every corpus has lettered, suffixed or otherwise non-numeric ids until the publisher's own index proves otherwise.
+
+### D4. "Full text" that is an index layer
+**Observed:** Wisconsin's `register_toc` is labelled *full text* by the publisher, but is 5,439 characters of table-of-contents and summaries; the actual filed instruments live in linked PDFs (one sampled at 721 KB). A single-pass build would have produced ~300 artifacts, **passed every integrity check, and reported COMPLETE while holding no filed instruments at all.**
+**Test:** before building, sample a leaf and ask whether it contains the *instrument* or a *description of* the instrument. Compare a leaf's byte size against a linked document's. A publisher's own label is not evidence of depth.
+
+## ⚠️ Integrity is not coverage
+The corpus-wide audit passes at **42 sources, 0 failures** on A4/A4b. That proves every object is present, unique and byte-consistent between DB and R2. **It does not prove anything is complete.** Wisconsin executive orders passed that identical audit at 1,859 objects while ten orders were missing. Coverage can only be proven against the publisher's own inventory, per source, per category.
 
 ## Final gate — a state may be called complete only when, for every category:
 
