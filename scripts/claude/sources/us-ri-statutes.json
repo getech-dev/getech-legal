@@ -1,0 +1,46 @@
+{
+  "source_id": "us-ri-statutes",
+  "jurisdiction": "us-ri",
+  "corpus_type": "statute",
+  "archetype": "nested-numeric-template",
+  "publisher": "Rhode Island General Assembly",
+  "official_url": "https://webserver.rilegislature.gov/Statutes/",
+  "url_template": "https://webserver.rilegislature.gov/Statutes/TITLE{title}/{title}-{chapter}/INDEX.HTM",
+  "levels": [
+    {
+      "name": "title",
+      "source": "index",
+      "index_url": "https://webserver.rilegislature.gov/Statutes/",
+      "extract": "TITLE(\\d+)/INDEX"
+    },
+    {
+      "name": "chapter",
+      "source": "enumerate",
+      "stop_condition": {
+        "consecutive_misses": 6
+      }
+    }
+  ],
+  "stable_id": "t{title}-c{chapter}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Section",
+      "SECTION",
+      "Chapter"
+    ],
+    "min_bytes": 800
+  },
+  "trap_test": {
+    "real": "https://webserver.rilegislature.gov/Statutes/TITLE1/1-1/INDEX.HTM",
+    "fake": "https://webserver.rilegislature.gov/Statutes/TITLE99/99-9/INDEX.HTM"
+  },
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 1200
+  },
+  "permission": {
+    "robots_posture": "permissive",
+    "user_agent_honest": true
+  }
+}

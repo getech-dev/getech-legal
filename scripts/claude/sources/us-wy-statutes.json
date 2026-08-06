@@ -1,0 +1,14 @@
+{
+  "source_id": "us-wy-statutes", "jurisdiction": "us-wy", "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "Wyoming Legislature",
+  "official_url": "https://www.wyoleg.gov/StateStatutes/StatutesConstitution",
+  "url_template": "https://www.wyoleg.gov/statutes/compress/title{n:02d}.pdf",
+  "sequence": { "start": 1, "step": 1 },
+  "stop_condition": { "consecutive_misses": 8 },
+  "stable_id": "title-{n:02d}", "file_ext": ".pdf",
+  "content_assertion": { "magic_bytes": "%PDF", "min_bytes": 10000 },
+  "trap_test": { "real": "https://www.wyoleg.gov/statutes/compress/title01.pdf", "fake": "https://www.wyoleg.gov/statutes/compress/title99.pdf" },
+  "rate": { "concurrency": 1, "min_interval_ms": 2000 },
+  "permission": { "robots_posture": "permissive", "user_agent_honest": true }
+}

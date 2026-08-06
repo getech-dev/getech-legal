@@ -1,0 +1,14 @@
+{
+  "source_id": "us-or-ors", "jurisdiction": "us-or", "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "Oregon Legislative Assembly",
+  "official_url": "https://www.oregonlegislature.gov/bills_laws/Pages/ORS.aspx",
+  "url_template": "https://www.oregonlegislature.gov/bills_laws/ors/ors{n:03d}.html",
+  "sequence": { "start": 1, "step": 1 },
+  "stop_condition": { "consecutive_misses": 30 },
+  "stable_id": "ors-{n:03d}", "file_ext": ".html",
+  "content_assertion": { "must_contain_any": ["ORS", "Chapter"], "min_bytes": 2000 },
+  "trap_test": { "real": "https://www.oregonlegislature.gov/bills_laws/ors/ors001.html", "fake": "https://www.oregonlegislature.gov/bills_laws/ors/ors999.html" },
+  "rate": { "concurrency": 1, "min_interval_ms": 1500 },
+  "permission": { "robots_posture": "permissive", "user_agent_honest": true }
+}
