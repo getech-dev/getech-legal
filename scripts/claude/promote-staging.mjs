@@ -35,11 +35,19 @@ const pool = new pg.Pool({ connectionString: need("DATABASE_URL") });
 // source metadata, mirroring the research specs. automation_status is deliberately
 // 'candidate': an ingester must never certify its own permission.
 const META = {
-  "us-nv-nrs":           { j: "us-nv", t: "statute",     pub: "Nevada Legislature",                          url: "https://www.leg.state.nv.us/NRS/" },
-  "us-ri-statutes":      { j: "us-ri", t: "statute",     pub: "Rhode Island General Assembly",               url: "https://webserver.rilegislature.gov/Statutes/" },
-  "us-sc-code":          { j: "us-sc", t: "statute",     pub: "South Carolina Legislature",                  url: "https://www.scstatehouse.gov/code/statmast.php" },
-  "us-or-ors":           { j: "us-or", t: "statute",     pub: "Oregon Legislative Assembly",                 url: "https://www.oregonlegislature.gov/bills_laws/Pages/ORS.aspx" },
-  "us-fl-session-laws":  { j: "us-fl", t: "session-law", pub: "Florida Department of State, Library-Archives", url: "https://laws.flrules.org/" },
+  "us-nv-nrs": { j: "us-nv", t: "statute", pub: "Nevada Legislature", url: "https://www.leg.state.nv.us/NRS/" },
+  "us-ri-statutes": { j: "us-ri", t: "statute", pub: "Rhode Island General Assembly", url: "https://webserver.rilegislature.gov/Statutes/" },
+  "us-sc-code": { j: "us-sc", t: "statute", pub: "South Carolina Legislature", url: "https://www.scstatehouse.gov/code/statmast.php" },
+  "us-or-ors": { j: "us-or", t: "statute", pub: "Oregon Legislative Assembly", url: "https://www.oregonlegislature.gov/bills_laws/Pages/ORS.aspx" },
+  "us-or-oar": { j: "us-or", t: "regulation", pub: "Oregon Secretary of State", url: "https://secure.sos.state.or.us/oard/ruleSearch.action" },
+  "us-fl-session-laws": { j: "us-fl", t: "session-law", pub: "Florida Dept of State, Library-Archives", url: "https://laws.flrules.org/" },
+  "us-wy-statutes": { j: "us-wy", t: "statute", pub: "Wyoming Legislature", url: "https://www.wyoleg.gov/StateStatutes/StatutesConstitution" },
+  "us-ny-executive-orders": { j: "us-ny", t: "executive-order", pub: "Office of the Governor of New York", url: "https://www.governor.ny.gov/executiveorders" },
+  "us-ny-session-laws": { j: "us-ny", t: "session-law", pub: "New York State Senate (Open Legislation API)", url: "https://legislation.nysenate.gov/" },
+  "us-ny-court-rules": { j: "us-ny", t: "court-rule", pub: "New York State Unified Court System", url: "https://www.nycourts.gov/rules/trialcourts" },
+  "us-tx-court-rules": { j: "us-tx", t: "court-rule", pub: "Texas Judicial Branch / Office of Court Administration", url: "https://www.txcourts.gov/rules-forms/rules-standards/" },
+  "us-az-ag-opinions": { j: "us-az", t: "attorney-general-opinion", pub: "Arizona Attorney General", url: "https://www.azag.gov/opinions" },
+  "us-az-executive-orders": { j: "us-az", t: "executive-order", pub: "Office of the Governor of Arizona", url: "https://azgovernor.gov/executive-orders" },
 };
 
 const logsDir = path.join(ROOT, "_logs");

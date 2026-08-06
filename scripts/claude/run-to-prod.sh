@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# run-to-prod.sh <source-id> [<source-id> ...]
+#
+# Runs a source, promotes it straight into production (R2 + Postgres), verifies
+# row-count parity, and only then clears its staging directory.
+#
+# Owner requirement: "everything should be in prod and never on staging."
+# Staging is therefore EPHEMERAL — a per-source scratch area that exists only
+# between fetch and promote, never a resting place.
+#
+# Safety: staging for a source is deleted ONLY after its DB row count is
+# confirmed >= its staged file count. A short count leaves staging intact and
+# exits non-zero. Data loss is worse than leftover disk.
+
+set -uo pipefail
+IMG=127.0.0.1:5000/getech-legal-worker:d84e1c7-worker
+WORKER=kz5xkudrs1iy7jtibhxj8ntf-145611913152
+WORK=/opt/getech-claude
+STAGE=/srv/getech-staging
+BASE="$STAGE/getech-legal/authority-index/us-state"
+LOG=/var/log/getech-claude
+mkdir -p "$LOG"
+
+overall=0
+for SRC in "$@"; do
+  echo "═══ $SRC ═══"
+  cfg="$WORK/sources/$SRC.json"
+  [ -f "$cfg" ] || { echo "  ✗ no config $cfg"; overall=1; continue; }
+
+  # 1. fetch
+  key=""
+  [ -f "$WORK/.nyc-key" ] && key=$(cat "$WORK/.nyc-key")
+  docker run --rm --network host -e SOURCE_API_KEY="$key" \
+    -v "$WORK":/work:ro -v "$STAGE":/staging -w /work "$IMG" \
+    node /work/archetype-runner.mjs --config="/work/sources/$SRC.json" --out=/staging \
+    > "$LOG/$SRC.log" 2>&1
+  rc=$?
+  grep -E '"artifacts"|"completeness"|"anomalies"|CIRCUIT BREAKER|TRAP TEST FAILED' "$LOG/$SRC.log" | head -5 | sed 's/^/  /'
+  if [ $rc -ne 0 ]; then echo "  ✗ fetch exited $rc — NOT promoting, staging kept"; overall=1; continue; fi
+
+  staged=$(find "$BASE/$SRC" -type f 2>/dev/null | wc -l)
+  [ "$staged" -eq 0 ] && { echo "  ✗ nothing staged"; overall=1; continue; }
+
+  # 2. promote to prod
+  docker cp "$STAGE" "$WORKER:/staging" >/dev/null 2>&1
+  docker cp "$WORK/promote-staging.mjs" "$WORKER:/app/promote-staging.mjs" >/dev/null 2>&1
+  docker exec -w /app "$WORKER" node promote-staging.mjs /staging >> "$LOG/$SRC.log" 2>&1
+
+  # 3. verify parity from the DB itself, not the promoter's own summary
+  indb=$(docker exec "$WORKER" node -e '
+    const pg=require("pg");const p=new pg.Pool({connectionString:process.env.DATABASE_URL});
+    p.query("select count(*)::int c from authority_raw_objects where source_id=$1",[process.argv[1]])
+     .then(r=>{console.log(r.rows[0].c);p.end();}).catch(()=>{console.log(0);p.end();});' "$SRC" 2>/dev/null | tr -dc '0-9')
+  indb=${indb:-0}
+  echo "  staged=$staged  in_corpus=$indb"
+
+  # 4. clear staging ONLY on verified parity
+  if [ "$indb" -ge "$staged" ]; then
+    rm -rf "${BASE:?}/$SRC"
+    docker exec "$WORKER" rm -rf "/staging/getech-legal/authority-index/us-state/$SRC" 2>/dev/null
+    echo "  ✅ in prod, staging cleared"
+  else
+    echo "  ⚠ SHORT ($indb < $staged) — staging KEPT for investigation"
+    overall=1
+  fi
+done
+exit $overall
