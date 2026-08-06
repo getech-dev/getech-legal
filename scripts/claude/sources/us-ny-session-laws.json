@@ -1,0 +1,47 @@
+{
+  "source_id": "us-ny-session-laws",
+  "jurisdiction": "us-ny",
+  "corpus_type": "session-law",
+  "archetype": "api-paginated",
+  "publisher": "New York State Senate (Open Legislation API)",
+  "official_url": "https://legislation.nysenate.gov/",
+  "index_endpoint": "https://legislation.nysenate.gov/api/3/bills/{year}?key={API_KEY}&limit={limit}&offset={offset}&full=false",
+  "document_endpoint": "https://legislation.nysenate.gov/api/3/bills/{year}/{id}?key={API_KEY}",
+  "partitions": {
+    "year": {
+      "from": 2025,
+      "to": 2025
+    }
+  },
+  "pagination": {
+    "style": "offset",
+    "limit": 50,
+    "first_offset": 1,
+    "total_path": "result.total",
+    "items_path": "result.items",
+    "max_pages": 4
+  },
+  "item_id_path": "basePrintNo",
+  "stable_id": "{year}/{id}",
+  "file_ext": ".json",
+  "content_assertion": {
+    "must_contain_any": [
+      "basePrintNo",
+      "title"
+    ],
+    "min_bytes": 200
+  },
+  "trap_test": {
+    "real": "https://legislation.nysenate.gov/api/3/laws/CVP?key={API_KEY}&limit=1",
+    "fake": "https://legislation.nysenate.gov/api/3/laws/ZZZNOPE?key={API_KEY}&limit=1"
+  },
+  "rate": {
+    "concurrency": 2,
+    "min_interval_ms": 300
+  },
+  "permission": {
+    "robots_posture": "api-with-key",
+    "user_agent_honest": true,
+    "note": "Official NYS Senate API. Key supplied by data owner, injected via SOURCE_API_KEY env, never stored in config."
+  }
+}

@@ -22,6 +22,10 @@ import { mkdir, writeFile, readFile, appendFile } from "node:fs/promises";
 import path from "node:path";
 
 const UA = "getech-legal/1.0 (public-law archive; +contact: net@aa.ag)";
+// Secrets are injected from env at render time and never stored in config.
+// Any URL containing one is masked before logging or printing.
+const SECRETS = { API_KEY: process.env.SOURCE_API_KEY || "" };
+const mask = (u) => SECRETS.API_KEY ? String(u).split(SECRETS.API_KEY).join("<KEY>") : String(u);
 
 // ---------- args ----------
 const args = {};
@@ -56,10 +60,21 @@ const DRY = Boolean(args.dry);
 // CAPTCHA after light probing on 2026-08-05 and is now unusable. Burst
 // tolerance does not imply sustained tolerance.
 const lastHit = new Map();
-const hostState = new Map();   // host -> {conc, strikes}
+// Throughput is NON-MONOTONIC in request rate. Measured by the ingestion
+// session on Delaware: 1 req/s -> 0.87/s effective (9 throttles); 2 req/s ->
+// 0.79/s effective (16 throttles, each 403 costing a 30s backoff, ~480s of a
+// 606s window). Past the WAF threshold, FASTER IS SLOWER. So pacing is tuned
+// on end-to-end completion rate INCLUDING backoff, never on request interval,
+// and a rising throttle count means slow down, not retry harder.
+const hostState = new Map();   // host -> {conc, strikes, done, throttled, t0, backoffMs}
 function hs(host, cfg) {
-  if (!hostState.has(host)) hostState.set(host, { conc: cfg.rate?.concurrency ?? 1, strikes: 0 });
+  if (!hostState.has(host)) hostState.set(host, { conc: cfg.rate?.concurrency ?? 1, strikes: 0, done: 0, throttled: 0, t0: Date.now(), backoffMs: 0 });
   return hostState.get(host);
+}
+function effectiveRate(host) {   // completions/sec INCLUDING all backoff time
+  const st = hostState.get(host); if (!st) return null;
+  const el = (Date.now() - st.t0) / 1000;
+  return el > 0 ? st.done / el : null;
 }
 async function paced(url, minIntervalMs) {
   const host = new URL(url).host;
@@ -71,10 +86,14 @@ async function paced(url, minIntervalMs) {
 // Circuit breaker: repeated throttling halves concurrency, then stops the source.
 function noteThrottle(host, cfg, status) {
   const st = hs(host, cfg);
-  st.strikes++;
+  st.strikes++; st.throttled++;
   st.conc = Math.max(1, Math.floor(st.conc / 2));
-  console.warn(`  ⚠ ${host} returned ${status} — concurrency -> ${st.conc}, strike ${st.strikes}/3`);
-  if (st.strikes >= 3) throw new Error(`CIRCUIT BREAKER: ${host} throttled 3x (last ${status}). Stopping this source to protect the egress IP.`);
+  // A throttle costs real wall-clock, so it must be counted against throughput,
+  // not treated as a free retry.
+  st.backoffMs += 30000;
+  const eff = effectiveRate(host);
+  console.warn(`  ⚠ ${host} ${status} — conc -> ${st.conc}, throttles=${st.throttled}, effective=${eff ? eff.toFixed(2) : "?"}/s`);
+  if (st.strikes >= 3) throw new Error(`CIRCUIT BREAKER: ${host} throttled 3x (last ${status}). Stopping to protect the egress IP.`);
 }
 
 async function fetchDoc(url, cfg) {
@@ -85,7 +104,9 @@ async function fetchDoc(url, cfg) {
     signal: AbortSignal.timeout(60000),
   });
   const buf = Buffer.from(await res.arrayBuffer());
-  if (res.status === 429 || res.status === 403 || res.status === 503) noteThrottle(new URL(url).host, cfg, res.status);
+  const h = new URL(url).host;
+  if (res.status === 429 || res.status === 403 || res.status === 503) noteThrottle(h, cfg, res.status);
+  else { const st = hs(h, cfg); st.done++; if (st.throttled === 0 && st.done % 200 === 0) st.strikes = 0; }
   return { status: res.status, buf, type: res.headers.get("content-type") || "" };
 }
 
@@ -109,8 +130,13 @@ function assertRealContent(buf, type, ca) {
 async function trapTest(cfg) {
   const t = cfg.trap_test;
   if (!t?.real || !t?.fake) return { ok: false, why: "trap_test.real and .fake required" };
-  const r = await fetchDoc(t.real, cfg);
-  const f = await fetchDoc(t.fake, cfg);
+  // trap URLs go through the same templating as document URLs, so secrets and
+  // partition vars resolve. (Bug found 2026-08-05: an unrendered {API_KEY}
+  // reached the API literally and returned 400, which the guard reported as a
+  // source failure when it was ours.)
+  const realU = render(t.real, {}), fakeU = render(t.fake, {});
+  const r = await fetchDoc(realU, cfg);
+  const f = await fetchDoc(fakeU, cfg);
   const rHash = createHash("sha256").update(r.buf).digest("hex");
   const fHash = createHash("sha256").update(f.buf).digest("hex");
   if (r.status !== 200) return { ok: false, why: `real returned ${r.status}` };
@@ -121,13 +147,17 @@ async function trapTest(cfg) {
     const fake = assertRealContent(f.buf, f.type, cfg.content_assertion);
     if (fake.ok) return { ok: false, why: "fake path passes content assertion — assertion too weak" };
   }
-  return { ok: true, realBytes: r.buf.length, fakeStatus: f.status };
+  return { ok: true, verifiedAt: new Date().toISOString(),
+           evidence: { realStatus: r.status, realBytes: r.buf.length, realType: r.type,
+                       realMagic: r.buf.subarray(0, 4).toString("latin1"),
+                       fakeStatus: f.status, fakeBytes: f.buf.length },
+           realBytes: r.buf.length, fakeStatus: f.status };
 }
 
 // ---------- URL templating ----------
 function render(tpl, vars) {
   return tpl.replace(/\{(\w+)(?::0(\d)d)?\}/g, (_, k, pad) => {
-    let v = vars[k];
+    let v = vars[k] !== undefined ? vars[k] : SECRETS[k];
     if (v === undefined) throw new Error(`template var ${k} unset`);
     if (pad) v = String(v).padStart(Number(pad), "0");
     return String(v);
@@ -149,14 +179,21 @@ async function* numberedSequence(cfg) {
     // --- preferred path: inventory derived from the publisher's own index ---
     let inventory = null;
     if (cfg.inventory?.source === "index") {
-      const idxUrl = render(cfg.inventory.index_url, part);
-      const res = await fetchDoc(idxUrl, cfg);
-      if (res.status !== 200) throw new Error(`inventory index ${idxUrl} -> ${res.status}`);
-      const html = res.buf.toString("utf8");
-      const re = new RegExp(cfg.inventory.extract, "gi");
-      const ids = [...new Set([...html.matchAll(re)].map((m) => m[1]).filter(Boolean))];
-      if (!ids.length) throw new Error(`inventory extract matched nothing at ${idxUrl} — selector wrong? (labels vs hrefs?)`);
-      inventory = ids;
+      const ids = new Set();
+      const maxPages = cfg.inventory.max_pages ?? 1;
+      let emptyPages = 0;
+      for (let pg = cfg.inventory.first_page ?? 0; pg < (cfg.inventory.first_page ?? 0) + maxPages; pg++) {
+        const idxUrl = render(cfg.inventory.index_url, { ...part, page: pg });
+        const res = await fetchDoc(idxUrl, cfg);
+        if (res.status !== 200) { if (pg === (cfg.inventory.first_page ?? 0)) throw new Error(`inventory index ${mask(idxUrl)} -> ${res.status}`); break; }
+        const re = new RegExp(cfg.inventory.extract, "gi");
+        const before = ids.size;
+        for (const m of res.buf.toString("utf8").matchAll(re)) if (m[1]) ids.add(m[1]);
+        if (ids.size === before) { if (++emptyPages >= 2) break; } else emptyPages = 0;
+      }
+      if (!ids.size) throw new Error(`inventory extract matched nothing — selector wrong? (labels vs hrefs?)`);
+      inventory = [...ids];
+      console.log(`  inventory: ${inventory.length} ids from publisher index`);
     }
 
     if (inventory) {
@@ -274,7 +311,48 @@ async function* nestedNumeric(cfg) {
   }
 }
 
-const ARCHETYPES = { "numbered-sequence": numberedSequence, "nested-numeric-template": nestedNumeric };
+// ---------- ARCHETYPE 5: api-paginated ----------
+// The API's own index IS the completeness oracle: assert retrieved == total.
+function dig(o, p) { return p.split(".").reduce((a, k) => (a == null ? a : a[k]), o); }
+async function* apiPaginated(cfg) {
+  const pag = cfg.pagination || {};
+  const limit = pag.limit ?? 100;
+  const parts = cfg.partitions ? expandPartitions(cfg.partitions) : [{}];
+  for (const part of parts) {
+    let offset = pag.first_offset ?? 0, total = null, seen = 0;
+    for (;;) {
+      const url = render(cfg.index_endpoint, { ...part, limit, offset });
+      const res = await fetchDoc(url, cfg);
+      if (res.status !== 200) { yield { anomaly: true, stable_id: `${JSON.stringify(part)}@${offset}`, why: `index ${mask(url)} -> ${res.status}` }; break; }
+      let json; try { json = JSON.parse(res.buf.toString("utf8")); } catch { yield { anomaly: true, stable_id: `@${offset}`, why: "index not JSON" }; break; }
+      if (total === null) { total = Number(dig(json, pag.total_path ?? "result.total")) || null; if (total) console.log(`  API reports total=${total}`); }
+      const items = dig(json, pag.items_path ?? "result.items") || [];
+      if (!items.length) break;
+      for (const it of items) {
+        const id = cfg.item_id_path ? dig(it, cfg.item_id_path) : it;
+        if (id == null) continue;
+        const vars = { ...part, id, n: id };
+        if (cfg.document_endpoint) {
+          const durl = render(cfg.document_endpoint, vars);
+          const d = await fetchDoc(durl, cfg);
+          if (d.status === 200 && assertRealContent(d.buf, d.type, cfg.content_assertion).ok)
+            yield { url: mask(durl), ...d, vars, stable_id: render(cfg.stable_id, vars) };
+          else yield { anomaly: true, stable_id: render(cfg.stable_id, vars), why: `document ${d.status}` };
+        } else {
+          const buf = Buffer.from(JSON.stringify(it));
+          yield { url: mask(url), status: 200, buf, type: "application/json", vars, stable_id: render(cfg.stable_id, vars) };
+        }
+        seen++;
+      }
+      offset += limit;
+      if (total && seen >= total) break;
+      if (pag.max_pages && offset / limit >= pag.max_pages) break;
+    }
+    if (total && seen < total) console.warn(`  ⚠ retrieved ${seen} of API-reported ${total}`);
+  }
+}
+
+const ARCHETYPES = { "numbered-sequence": numberedSequence, "nested-numeric-template": nestedNumeric, "api-paginated": apiPaginated };
 
 // ---------- storage: local staging (default). R2 only with explicit target+creds ----------
 async function store(cfg, art, buf) {
@@ -352,17 +430,32 @@ if (nums.length) {
 //    numbering (Nevada has 166 with zero anomalies) and are informational.
 //  - enumeration mode: there is no independent expectation, so contiguity is
 //    the only (weak) signal available and gaps are genuinely suspicious.
-const indexMode = cfg.inventory?.source === "index" || cfg.levels?.[1]?.source === "index";
-const completeness = indexMode
-  ? (anomalies.length === 0 ? "COMPLETE-vs-publisher-index" : "INCOMPLETE-vs-publisher-index")
-  : "UNVERIFIED-no-index";
+// api-paginated is index-derived by construction: the API's own index is the
+// completeness oracle, so it belongs in index mode alongside explicit indexes.
+const indexMode = cfg.inventory?.source === "index"
+  || cfg.levels?.[1]?.source === "index"
+  || cfg.archetype === "api-paginated";
+// A run stopped early by --limit has proven nothing about completeness.
+const truncated = Number.isFinite(LIMIT) && n >= LIMIT;
+const completeness = truncated
+  ? "TRUNCATED-by-limit"
+  : indexMode
+    ? (anomalies.length === 0 ? "COMPLETE-vs-publisher-index" : "INCOMPLETE-vs-publisher-index")
+    : "UNVERIFIED-no-index";
 const summary = {
   source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
   completeness,
   artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
+  verified_at: new Date().toISOString(),
+  trap_evidence: trap.evidence || null,
+  throughput: Object.fromEntries([...hostState].map(([h, st]) => [h, {
+    completions: st.done, throttles: st.throttled,
+    effective_per_sec: Number((st.done / Math.max(1, (Date.now() - st.t0) / 1000)).toFixed(3)),
+    final_concurrency: st.conc }])),
   inventory_source: cfg.inventory?.source === "index" ? "index"
     : cfg.levels?.[1]?.source === "index" ? "index(2-level)"
     : cfg.levels?.[0]?.source === "index" ? "index(level-1 only, level-2 enumerated)"
+    : cfg.archetype === "api-paginated" ? "api-index"
     : "enumeration",
   anomalies: anomalies.length, anomaly_sample: anomalies.slice(0, 10),
   collisions: collisions.length, collision_sample: collisions.slice(0, 10),

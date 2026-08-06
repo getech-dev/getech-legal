@@ -1,0 +1,37 @@
+{
+  "source_id": "us-ny-executive-orders",
+  "jurisdiction": "us-ny",
+  "corpus_type": "executive-order",
+  "archetype": "numbered-sequence",
+  "publisher": "Office of the Governor of New York",
+  "official_url": "https://www.governor.ny.gov/executiveorders",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.governor.ny.gov/executiveorders?page={page}",
+    "extract": "/executive-order/([a-z0-9-]+)",
+    "first_page": 0,
+    "max_pages": 40
+  },
+  "url_template": "https://www.governor.ny.gov/executive-order/{n}",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Executive Order",
+      "EXECUTIVE ORDER"
+    ],
+    "min_bytes": 5000
+  },
+  "trap_test": {
+    "real": "https://www.governor.ny.gov/executive-order/no-62-establishing-temporary-moratorium-data-centers-new-york-while-state-develops",
+    "fake": "https://www.governor.ny.gov/executive-order/zzz-nope-99999"
+  },
+  "rate": {
+    "concurrency": 4,
+    "min_interval_ms": 250
+  },
+  "permission": {
+    "robots_posture": "permissive",
+    "user_agent_honest": true
+  }
+}
