@@ -143,6 +143,11 @@
 **Observed:** all 16 ingesters write `automation_status='cleared'` **and** stamp `last_reviewed_at=current_date` themselves. The code that fetches certifies that it was allowed to.
 **Test:** assert no ingester writes `cleared`. Promotion must be a separate reviewed act with a recorded reason.
 
+### D2b. A status field an automated process can WRITE is a log line, not a permission record
+**Observed:** corpus-wide, **25 sources are `cleared` and 14 are `candidate`** — and every one of the 25 was set by the ingester that fetched it. Worse than setting it once: the upsert re-asserted `automation_status='cleared'` and `last_reviewed_at=current_date` **on every single run**. So if a human reviewed a source, judged it unsafe and marked it withheld, the next crawl would silently flip it back to cleared with a fresh review date, and **nobody would see it happen.**
+**The sharpest form of this:** the one Texas source marked `cleared` is `us-tx-court-rules`, whose own spec records *"txcourts.gov returned 403 earlier today and now returns 200 — posture is time-varying, re-verify before each build."* The only source claiming settled permission is the one documented as unstable.
+**Test:** a crawler must neither grant nor revoke a human judgement. INSERT `candidate`; **`ON CONFLICT` must not touch `automation_status` at all**; and a crawl must never write `last_reviewed_at`, because a crawl is not a review. Assert no ingester can raise a status.
+
 ### D3. Coverage vs existence — hallucination by omission
 **Observed:** WA has 821 AG opinions; DE had zero. "No Delaware AG opinions on X" reads as an answer.
 **Test:** every state × category carries an explicit coverage state — `INGESTED / SOURCE-VERIFIED / SOURCE-CANDIDATE / BLOCKED / NONE-EXIST`. **Only a sourced `NONE-EXIST` may surface to a user as "there are none."**
@@ -162,6 +167,11 @@ Four instances: a host-level generalisation from testing only HTML routes; infer
 ### E3. Tool misreporting its own confidence
 Three in one run: `--limit` truncation claiming COMPLETE; unrendered `{API_KEY}` in a trap URL returning 400 and the guard **blaming the source for our bug**; `api-paginated` scored `UNVERIFIED-no-index` despite being index-derived.
 **Rule:** a guard that blames the source must first prove the fault isn't ours.
+
+### E5. A supervisor that restarts into a deterministic failure is a hammering machine
+**Observed:** one 1967 Texas AG opinion (`1967/M-0016.pdf`) 404s under its partition's filename convention. The ingester threw, aborting all 18,837 items; the supervisor faithfully restarted it into the same wall **seven times**, each round re-verifying the same 31 objects and dying again — against a rate-limited state AG server. **This is the Michigan lesson in a different costume:** our own retry behaviour, not the publisher, generating the load.
+**Diagnostic signature, worth memorising:** a run table showing `failed` with **`downloaded=0` and `unchanged>0`** means *restarting into a deterministic failure*, not a flaky network. Progress would move `downloaded`.
+**Test:** supervisors restart only on **non-deterministic** exits. A single unreachable document must not abort a corpus — record per-item failures, skip them, and fail the run only if the failure *rate* exceeds a threshold (2% default). That way one bad document is survivable while a systematically wrong URL convention still surfaces loudly.
 
 ### E4. Faster is slower past the WAF threshold
 Delaware: 1 req/s → **0.87/s** effective (9 throttles); 2 req/s → **0.79/s** (16 throttles, each 403 costing a 30 s backoff).
