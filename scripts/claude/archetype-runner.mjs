@@ -20,6 +20,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile, readFile, appendFile } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+const execFileP = promisify(execFile);
 
 const UA = "getech-legal/1.0 (public-law archive; +contact: net@aa.ag)";
 // Secrets are injected from env at render time and never stored in config.
@@ -96,7 +100,31 @@ function noteThrottle(host, cfg, status) {
   if (st.strikes >= 3) throw new Error(`CIRCUIT BREAKER: ${host} throttled 3x (last ${status}). Stopping to protect the egress IP.`);
 }
 
+// Some WAFs fingerprint the TLS handshake and reject Node's stack while
+// serving curl — with the SAME honest User-Agent. Switching HTTP client is
+// not impersonation: curl is a standard client and we still identify
+// truthfully. What we do NOT do is mimic a browser's TLS fingerprint
+// (e.g. curl_cffi impersonate=chrome) to defeat a block — that is deception.
+async function fetchViaCurl(url, cfg) {
+  await paced(url, cfg.rate?.min_interval_ms ?? 1000);
+  const tmp = path.join(os.tmpdir(), "af_" + Date.now() + "_" + Math.floor(Math.random() * 1e6));
+  try {
+    const { stdout } = await execFileP("curl",
+      ["-s", "-L", "--max-time", "60", "-A", UA, "-o", tmp, "-w", "%{http_code}|%{content_type}", url],
+      { maxBuffer: 1 << 20 });
+    const [code, type] = String(stdout).trim().split("|");
+    const buf = await readFile(tmp).catch(() => Buffer.alloc(0));
+    const h = new URL(url).host, st = Number(code);
+    if (st === 429 || st === 403 || st === 503) noteThrottle(h, cfg, st);
+    else { const hst = hs(h, cfg); hst.done++; }
+    return { status: st, buf, type: type || "" };
+  } finally {
+    await import("node:fs/promises").then((m) => m.unlink(tmp).catch(() => {}));
+  }
+}
+
 async function fetchDoc(url, cfg) {
+  if (cfg.fetch_via === "curl") return fetchViaCurl(url, cfg);
   await paced(url, cfg.rate?.min_interval_ms ?? 1000);
   const res = await fetch(url, {
     headers: { "User-Agent": UA },

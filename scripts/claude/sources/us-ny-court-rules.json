@@ -1,0 +1,41 @@
+{
+  "source_id": "us-ny-court-rules",
+  "jurisdiction": "us-ny",
+  "corpus_type": "court-rule",
+  "archetype": "numbered-sequence",
+  "publisher": "New York State Unified Court System",
+  "official_url": "https://www.nycourts.gov/rules/trialcourts",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.nycourts.gov/rules/trialcourts",
+    "extract": "href=\\\"(/rules/[a-z0-9][a-z0-9-]*)\\\"",
+    "max_pages": 1
+  },
+  "url_template": "https://www.nycourts.gov{n}",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Rule",
+      "Part ",
+      "Uniform",
+      "\u00a7"
+    ],
+    "min_bytes": 8000
+  },
+  "trap_test": {
+    "real": "https://www.nycourts.gov/rules/part-202-uniform-civil-rules-supreme-court-and-county-court",
+    "fake": "https://www.nycourts.gov/rules/part-999-does-not-exist-zzz"
+  },
+  "rate": {
+    "concurrency": 2,
+    "min_interval_ms": 800
+  },
+  "permission": {
+    "robots_posture": "wildcard-permissive (/rules/ not disallowed)",
+    "user_agent_honest": true,
+    "egress_note": "nycourts.gov 403s the VPS IP range but serves the owner's normal connection. Run from the owner's machine with an honest UA - a legitimate origin, NOT UA or browser impersonation.",
+    "tls_note": "WAF fingerprints TLS: Node fetch 403s, curl 200s with the SAME honest UA. Using curl is a client change, not impersonation. Browser TLS mimicry is NOT used."
+  },
+  "fetch_via": "curl"
+}

@@ -1,0 +1,35 @@
+{
+  "source_id": "us-tx-court-rules",
+  "jurisdiction": "us-tx",
+  "corpus_type": "court-rule",
+  "archetype": "numbered-sequence",
+  "publisher": "Texas Judicial Branch / Office of Court Administration",
+  "official_url": "https://www.txcourts.gov/rules-forms/rules-standards/",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.txcourts.gov/rules-forms/rules-standards/",
+    "extract": "href=\\\"(/media/[0-9]+/[A-Za-z0-9_.-]+\\.pdf)\\\"",
+    "max_pages": 1
+  },
+  "url_template": "https://www.txcourts.gov{n}",
+  "stable_id": "{n}",
+  "file_ext": ".pdf",
+  "content_assertion": {
+    "magic_bytes": "%PDF",
+    "expected_content_type": "application/pdf",
+    "min_bytes": 3000
+  },
+  "trap_test": {
+    "real": "https://www.txcourts.gov/media/1374851/How-Court-Rules-Are-Made.pdf",
+    "fake": "https://www.txcourts.gov/media/9999999/nope-does-not-exist.pdf"
+  },
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 400
+  },
+  "permission": {
+    "robots_posture": "wildcard-permissive-verified-2026-08-05",
+    "user_agent_honest": true,
+    "note": "txcourts.gov returned 403 earlier today and now returns 200 - posture is time-varying, re-verify before each build."
+  }
+}
