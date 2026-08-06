@@ -37,3 +37,37 @@ Treat NY regulations as **BLOCKED for canonical use**, exactly like California's
 
 ## Pattern now confirmed across two large states
 California CCR and New York NYCRR are both **vendor-locked to Thomson Reuters/Westlaw**. This is not a research gap — it is a structural feature of how those two states publish regulations, and it will not be solved by better crawling. Budget a permission/licensing track for it.
+
+---
+
+## ⚠️ REFRAMING — there is NO official electronic NYCRR at all (2026-08-05)
+
+The owner supplied the Westlaw NYCRR landing page. Its own text changes the analysis:
+
+> "Welcome to the newly enhanced site for an **unofficial** version of New York Codes, Rules and Regulations (NYCRR). This website is maintained by **Thomson Reuters under contract with the New York State Department of State**, which manages NYCRR."
+>
+> "**No representation is made as to the currency of this unofficial version, which should not be used for evidentiary or any other official purpose.** For any such purpose, please consult: **the official hardcopy NYCRR, which is available for purchase from Thomson Reuters**, and pertinent editions of the NYS Register published after the date provided at the end of each rule section."
+
+**The official NYCRR is print-only.** Every electronic copy in existence — Westlaw's included — is *unofficial*. So the earlier framing ("Westlaw is the official source, therefore blocked") was wrong in an important way: Westlaw is not the official source either.
+
+### What follows
+
+1. **"Official source only" is unsatisfiable for NYCRR.** No electronic official version exists to obtain, at any price. The real choice is *which unofficial electronic copy*, plus how to track currency.
+2. **Cornell LII is not categorically worse than Westlaw here.** Both are unofficial secondary reproductions. Westlaw's carries a browsewrap ToS and sits behind a bot challenge; Cornell's does not. Cornell remains a *secondary* source, but the gap between it and Westlaw is far smaller than assumed — because neither is authoritative.
+3. **The state publishes the currency mechanism, and it IS officially reachable.** Each rule section carries the date of the last official hardcopy supplement; amendments after that date appear in the **NYS Register**. `dos.ny.gov/state-register` responds 200 from the VPS with issues through **June 2026**.
+
+### Defensible architecture for NY regulations
+
+| Layer | Source | Status |
+|---|---|---|
+| Base rule text | an unofficial electronic copy (Cornell or Westlaw) | **unofficial — must be labelled as such** |
+| Amendment / currency tracking | **NYS Register**, `dos.ny.gov/state-register` | ✅ **official and reachable** |
+| Authoritative fallback | printed NYCRR, purchasable from Thomson Reuters | not automatable |
+
+This is precisely the workflow the State of New York instructs users to follow. It is defensible **only if the product labels NY regulation text as unofficial and surfaces the Register-derived currency date** — never presenting it as authoritative.
+
+### Recommendation
+Ingest the **NYS Register** now: it is official, reachable, weekly, and it is the currency layer for any NYCRR text we later add. Treat base NYCRR text as a separate decision requiring an explicit labelling policy. Do not present any electronic NYCRR as official, because none is.
+
+## NY court rules — IP-blocked, not source-blocked
+`nycourts.gov` returns **403 from the VPS on every path tested**, including `/rules/`, `/rules/trialcourts`, and `/rules/part-202-uniform-civil-rules-supreme-court-and-county-court` — all of which load fine in the owner's browser. This is an egress block on our address range, not a publication problem. `iappscontent.courts.state.ny.us/nyscef/live/legislation.htm` is reachable (200) but is a single informational page, not a rules corpus.
