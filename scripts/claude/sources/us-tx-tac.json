@@ -1,0 +1,55 @@
+{
+  "source_id": "us-tx-tac",
+  "jurisdiction": "us-tx",
+  "corpus_type": "regulation",
+  "archetype": "nested-numeric-template",
+  "publisher": "Texas Secretary of State (text via Cornell LII \u2014 UNOFFICIAL reproduction)",
+  "official_url": "https://texas-sos.appianportalsgov.com/rules-and-meetings?interface=VIEW_TAC",
+  "text_source": "https://www.law.cornell.edu/regulations/texas",
+  "url_template": "https://www.law.cornell.edu/regulations/texas/{title}-Tex-Admin-Code-SS-{chapter}-{section}",
+  "levels": [
+    {
+      "name": "title",
+      "source": "index",
+      "index_url": "https://www.law.cornell.edu/regulations/texas",
+      "extract": "/regulations/texas/title-(\\d+)"
+    },
+    {
+      "name": "chapter",
+      "source": "index",
+      "index_url": "https://www.law.cornell.edu/regulations/texas/title-{title}",
+      "extract": "chapter-(\\d+)"
+    }
+  ],
+  "stable_id": "{title}/{chapter}/{section}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Tex. Admin. Code",
+      "Texas Administrative Code"
+    ],
+    "min_bytes": 8000,
+    "self_identify": true,
+    "_note": "MANDATORY self-id. Cornell returns 200 + the 26,137-byte ROOT page for fabricated sections (verified: 1-Tex-Admin-Code-SS-9-9999 -> 200, zero self-references). Status and size are both useless here; only self-identification distinguishes real from invented. See checklist B1c."
+  },
+  "trap_test": {
+    "real": "https://www.law.cornell.edu/regulations/texas/1-Tex-Admin-Code-SS-3-1",
+    "fake": "https://www.law.cornell.edu/regulations/texas/1-Tex-Admin-Code-SS-9-9999"
+  },
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 10000,
+    "notes": "Cornell publishes Crawl-delay: 10. MUST be serialised with the NYCRR and CCR crawls - three concurrent crawlers at 10s each is ~3.3s combined and breaches the stated limit."
+  },
+  "provenance": {
+    "official": false,
+    "notice": "Unofficial reproduction. The official Texas Administrative Code is published by the Texas Secretary of State; consult it for official or evidentiary purposes.",
+    "completeness_anchor": "Cornell exposes 17 titles, matching the official SOS portal's 17 - an independent cross-check."
+  },
+  "permission": {
+    "robots_posture": "drupal-wildcard-permissive, Crawl-delay: 10",
+    "user_agent_honest": true
+  },
+  "STATUS": "READY-BUT-QUEUED",
+  "queue_reason": "Cornell is already saturated by the NYCRR and CCR crawls (combined ~9.5s/request against a 10s limit). Running this now would breach Cornell's stated Crawl-delay and risk all three corpora. Run after one completes."
+}
