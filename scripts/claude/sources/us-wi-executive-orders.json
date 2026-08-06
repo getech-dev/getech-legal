@@ -38,9 +38,9 @@
     "fake": "https://docs.legis.wisconsin.gov/document/executiveorders/2019/9999.pdf"
   },
   "rate": {
-    "concurrency": 2,
+    "concurrency": 1,
     "min_interval_ms": 1000,
-    "notes": "docs.legis.wisconsin.gov publishes NO Crawl-delay (one User-agent:* group, 24 lines, targeted path disallows only). 1 req/s per host is a conservative self-imposed limit, not a published one. Pacing is per-host, so concurrency 2 still yields ~1 req/s."
+    "notes": "docs.legis.wisconsin.gov publishes NO Crawl-delay (one User-agent:* group, 24 lines, targeted path disallows only), so the limit here is self-imposed, not a publisher value. CORRECTED 2026-08-06: this was first set to concurrency 2 on the assumption that per-host pacing would still cap the run at ~1 req/s. It does not - the 1859-order run measured effective_per_sec 1.91 with final_concurrency 2, i.e. min_interval_ms gates each slot rather than serialising the host. Concurrency is now 1 so the configured interval and the actual rate agree. The run took 0 throttles at 1.91/s, so nothing was harmed, but a rate note that does not match measured behaviour is exactly the kind of claim that must not sit in the repo unchallenged."
   },
   "permission": {
     "robots_posture": "Full robots.txt read 2026-08-06: exactly ONE User-agent:* group, 24 lines. Disallows /frame/, /scroll/, /feed/, /doc/feed/, /breadcrumbs/, /preferences, /search/* and one specific LRB report PDF. Neither /code/executive_orders nor /document/executiveorders/ is disallowed. No second wildcard group (checklist C4 checked). No Crawl-delay published.",

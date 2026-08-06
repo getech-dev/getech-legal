@@ -18,7 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdir, writeFile, readFile, appendFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile, appendFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { execFile } from "node:child_process";
@@ -47,12 +47,17 @@ const args = {};
   }
 }
 if (!args.config) {
-  console.error("usage: --config <path.json> [--limit N] [--dry] [--out DIR]");
+  console.error("usage: --config <path.json> [--limit N] [--dry] [--out DIR] [--resume]");
   process.exit(2);
 }
 const OUT = args.out || "/srv/getech-staging";
 const LIMIT = args.limit ? Number(args.limit) : Infinity;
 const DRY = Boolean(args.dry);
+// --resume: an id whose staging directory already holds a file is counted as
+// retrieved and NOT re-fetched. Added after a Wisconsin run died at 1000 of
+// 1859 on one connect timeout; without resume the only way forward was to pull
+// 1000 PDFs a second time, which is both slow and rude to the publisher.
+const RESUME = Boolean(args.resume);
 
 // ---------- adaptive rate limiter ----------
 // Measured 2026-08-05: on hosts publishing NO Crawl-delay, concurrency 8 was
@@ -123,19 +128,41 @@ async function fetchViaCurl(url, cfg) {
   }
 }
 
+// A TRANSPORT failure is not a publisher answer. A Wisconsin run died at 1000
+// of 1859 orders on a single UND_ERR_CONNECT_TIMEOUT — no 403, no 429, nothing
+// the host actually said. An unhandled transport error must never end a run,
+// and must never be recorded as "the document is not there" either: it is
+// retried, and if it still fails it becomes status 0, which every caller
+// already treats as a miss and index mode reports as an ANOMALY.
+const TRANSIENT = /UND_ERR_CONNECT_TIMEOUT|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|socket hang up|terminated|fetch failed|other side closed/i;
+
 async function fetchDoc(url, cfg) {
   if (cfg.fetch_via === "curl") return fetchViaCurl(url, cfg);
-  await paced(url, cfg.rate?.min_interval_ms ?? 1000);
-  const res = await fetch(url, {
-    headers: { "User-Agent": UA },
-    redirect: "follow",                       // VA /api 301s — must follow
-    signal: AbortSignal.timeout(60000),
-  });
-  const buf = Buffer.from(await res.arrayBuffer());
-  const h = new URL(url).host;
-  if (res.status === 429 || res.status === 403 || res.status === 503) noteThrottle(h, cfg, res.status);
-  else { const st = hs(h, cfg); st.done++; if (st.throttled === 0 && st.done % 200 === 0) st.strikes = 0; }
-  return { status: res.status, buf, type: res.headers.get("content-type") || "" };
+  const tries = (cfg.rate?.transient_retries ?? 3) + 1;
+  for (let attempt = 1; ; attempt++) {
+    await paced(url, cfg.rate?.min_interval_ms ?? 1000);
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": UA },
+        redirect: "follow",                       // VA /api 301s — must follow
+        signal: AbortSignal.timeout(60000),
+      });
+      const buf = Buffer.from(await res.arrayBuffer());
+      const h = new URL(url).host;
+      if (res.status === 429 || res.status === 403 || res.status === 503) noteThrottle(h, cfg, res.status);
+      else { const st = hs(h, cfg); st.done++; if (st.throttled === 0 && st.done % 200 === 0) st.strikes = 0; }
+      return { status: res.status, buf, type: res.headers.get("content-type") || "" };
+    } catch (e) {
+      const msg = `${e?.message || e}${e?.cause ? " / " + (e.cause.code || e.cause.message || "") : ""}`;
+      if (!TRANSIENT.test(msg) || attempt >= tries) {
+        console.warn(`  ⚠ transport failure after ${attempt} attempt(s) on ${mask(url)}: ${msg}`);
+        return { status: 0, buf: Buffer.alloc(0), type: "", transportError: msg };
+      }
+      const backoff = 2000 * attempt;
+      console.warn(`  ⚠ transient ${msg} on ${mask(url)} — retry ${attempt}/${tries - 1} in ${backoff}ms`);
+      await new Promise((r) => setTimeout(r, backoff));
+    }
+  }
 }
 
 // ---------- GATE 1: content assertion. HTTP 200 is NOT proof. ----------
@@ -240,6 +267,9 @@ async function* numberedSequence(cfg) {
         const batch = inventory.slice(i, i + conc);
         const results = await Promise.all(batch.map(async (id) => {
           const vars = { ...part, n: id };
+          const sid = render(cfg.stable_id, vars);
+          if (RESUME && await alreadyStored(cfg, sid))
+            return { resumed: true, stable_id: sid, vars, url: render(cfg.url_template, vars) };
           for (const cv of variants) {
             const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
             const url = render(tpl, vars);
@@ -389,6 +419,16 @@ async function* apiPaginated(cfg) {
 
 const ARCHETYPES = { "numbered-sequence": numberedSequence, "nested-numeric-template": nestedNumeric, "api-paginated": apiPaginated };
 
+// An id counts as already retrieved only if its staging directory holds at
+// least one file. An empty directory is NOT a hit — that would let a half-
+// written run mark itself complete, which is exactly the class of failure
+// this whole checklist exists to catch.
+async function alreadyStored(cfg, stableId) {
+  const dir = path.join(OUT, `${process.env.CLOUDFLARE_R2_PREFIX || "getech-legal"}`,
+    "authority-index", "us-state", cfg.source_id, stableId);
+  try { return (await readdir(dir)).length > 0; } catch { return false; }
+}
+
 // ---------- storage: local staging (default). R2 only with explicit target+creds ----------
 async function store(cfg, art, buf) {
   const sha = createHash("sha256").update(buf).digest("hex");
@@ -421,7 +461,7 @@ console.log(`[${cfg.source_id}] trap ok (real ${trap.realBytes}b, fake ${trap.fa
 const gen = ARCHETYPES[cfg.archetype];
 if (!gen) { console.error(`unknown archetype ${cfg.archetype}`); process.exit(2); }
 
-let n = 0, bytes = 0;
+let n = 0, bytes = 0, resumed = 0;
 const seenIds = [];
 const idIndex = new Map();     // stable_id -> first url. COLLISION IS A FAILURE.
 const collisions = [];
@@ -444,6 +484,16 @@ for await (const art of gen(cfg)) {
     continue;
   }
   idIndex.set(art.stable_id, art.url);
+  // A resumed id was retrieved and content-asserted by the earlier run that
+  // wrote it. It counts toward completeness but adds no new bytes, and it is
+  // logged distinctly so the run record never implies it was fetched now.
+  if (art.resumed) {
+    seenIds.push(art.stable_id);
+    n++; resumed++;
+    await log({ event: "resumed", stable_id: art.stable_id, url: art.url });
+    if (n % 25 === 0) console.log(`  ${n} artifacts (${resumed} resumed), ${(bytes / 1e6).toFixed(1)} MB`);
+    continue;
+  }
   const rec = await store(cfg, art, art.buf);
   seenIds.push(art.stable_id);
   n++; bytes += rec.bytes;
@@ -481,6 +531,9 @@ const summary = {
   source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
   completeness,
   artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
+  // Fetched now vs carried over from a previous run of the same source. Kept
+  // separate so 'artifacts' is never read as 'requests made this run'.
+  fetched_this_run: n - resumed, resumed_from_staging: resumed,
   verified_at: new Date().toISOString(),
   trap_evidence: trap.evidence || null,
   throughput: Object.fromEntries([...hostState].map(([h, st]) => [h, {
