@@ -5,31 +5,35 @@
   "archetype": "numbered-sequence",
   "publisher": "Office of the Governor of Arizona",
   "official_url": "https://azgovernor.gov/executive-orders",
+  "coverage_note": "SITTING-ADMINISTRATION ONLY. azgovernor.gov publishes the Hobbs administration's executive orders (49 orders: 2023 EO 1-27, 2024 EO 01-05, 2025 EO 01-15, 2026 EO 01-02). It is NOT a complete historical series of Arizona executive orders - Ducey, Brewer and earlier governors are not published here. Coverage state for us-az/executive-order is INGESTED (2023-present), never NONE-EXIST for earlier years.",
+  "index_root_evidence": "Verified 2026-08-06: /executive-orders is the publisher's own EO landing page, linked as 'Executive Orders' from the site's News menu, with a 5-page pager (page=0..4) and no sibling EO index. The 'eo.azgovernor.gov' subdomain was checked and ruled out - it is the Office of Equal Opportunity, not executive orders.",
   "inventory": {
     "source": "index",
     "index_url": "https://azgovernor.gov/executive-orders?page={page}",
-    "extract": "href=\\\"([^\\\"]*\\.pdf)\\\"",
+    "extract": "href=\"https://azgovernor\\.gov/office-arizona-governor/executive-order/([^\"?#]+)\"",
     "first_page": 0,
-    "max_pages": 40
+    "max_pages": 12
   },
-  "url_template": "{n}",
+  "url_template": "https://azgovernor.gov/office-arizona-governor/executive-order/{n}",
   "stable_id": "{n}",
-  "file_ext": ".pdf",
+  "file_ext": ".html",
   "content_assertion": {
-    "magic_bytes": "%PDF",
-    "min_bytes": 3000
+    "expected_content_type": "text/html",
+    "must_contain_any": ["<title>Executive Order", "WHEREAS"],
+    "min_bytes": 20000
   },
   "trap_test": {
-    "real": "https://azgovernor.gov/executive-orders",
-    "fake": "https://azgovernor.gov/executive-orders?page=99999"
+    "real": "https://azgovernor.gov/office-arizona-governor/executive-order/2026-02",
+    "fake": "https://azgovernor.gov/office-arizona-governor/executive-order/9999-99"
   },
   "rate": {
     "concurrency": 1,
     "min_interval_ms": 10000,
-    "notes": "azgovernor.gov publishes Crawl-delay: 10 - honoured exactly, not exceeded."
+    "notes": "azgovernor.gov publishes Crawl-delay: 10 - honoured exactly, never exceeded. 49 orders + 5 index pages at 1 req/10s is ~9 minutes and that is by design."
   },
   "permission": {
-    "robots_posture": "crawl-delay-10-published",
+    "robots_posture": "Full robots.txt read 2026-08-06: exactly ONE User-agent:* group, Crawl-delay: 10. Disallows are /includes/ /misc/ /modules/ /profiles/ /scripts/ /themes/ /admin/ /search/ /user/* and Drupal install files. Neither /executive-orders nor /office-arizona-governor/* is disallowed. No second wildcard group (checklist C4 checked).",
     "user_agent_honest": true
-  }
+  },
+  "history_note": "2026-08-06: the previous config was structurally incapable of running. Three independent faults, each of which alone would have produced a wrong result: (1) trap_test.real pointed at the HTML index page while content_assertion demanded '%PDF' magic, so the trap failed before any fetch and the run produced zero output; (2) the extract regex looked for href=\"*.pdf\", but the index carries NO .pdf hrefs - PDFs are only reachable as tokenised /file/{id}/download?token=... URLs, which are not stable identifiers; (3) even with a working PDF path, url_template '{n}' assumed a numeric sequence, but the real slugs are irregular - '1-0', '2', '3-2', '4'..'9', 'executive-order-2023-10', then '2023-11'..'2026-02'. A numeric template is structurally incapable of reaching them (checklist A2). Fixed by taking the canonical HTML order pages, which carry the full operative text (WHEREAS clauses and all), keyed by the publisher's own slug. Assertion strengthened past the 404 page: the site nav contains the words 'Executive Order' on EVERY page including 404s, so the marker is '<title>Executive Order' (real 1, fake 0) rather than the bare phrase (checklist B2)."
 }

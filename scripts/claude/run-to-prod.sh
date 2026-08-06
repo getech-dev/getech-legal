@@ -42,9 +42,24 @@ for SRC in "$@"; do
   [ "$staged" -eq 0 ] && { echo "  ✗ nothing staged"; overall=1; continue; }
 
   # 2. promote to prod
-  docker cp "$STAGE" "$WORKER:/staging" >/dev/null 2>&1
+  # The trailing /. MERGES into an existing /staging. Without it, docker cp
+  # nests the tree at /staging/getech-staging the moment /staging already
+  # exists, and the promoter then reads a stale path and finds nothing.
+  docker cp "$STAGE/." "$WORKER:/staging" >/dev/null 2>&1
   docker cp "$WORK/promote-staging.mjs" "$WORKER:/app/promote-staging.mjs" >/dev/null 2>&1
-  docker exec -w /app "$WORKER" node promote-staging.mjs /staging >> "$LOG/$SRC.log" 2>&1
+
+  # Preflight: the container must hold exactly what the host holds. An in-flight
+  # copy previously let the promoter walk a half-written tree and abort the batch.
+  cont=$(docker exec "$WORKER" sh -c "find /staging/getech-legal/authority-index/us-state/$SRC -type f 2>/dev/null | wc -l" | tr -dc '0-9')
+  cont=${cont:-0}
+  if [ "$cont" -ne "$staged" ]; then
+    echo "  ✗ PREFLIGHT FAIL: staged=$staged container=$cont — copy incomplete, refusing to promote"
+    overall=1; continue
+  fi
+
+  # --only keeps this invocation to its own source: without it a concurrent
+  # session's staged sources get promoted by whichever run happens to be first.
+  docker exec -w /app "$WORKER" node promote-staging.mjs /staging --only="$SRC" >> "$LOG/$SRC.log" 2>&1
 
   # 3. verify parity from the DB itself, not the promoter's own summary
   indb=$(docker exec "$WORKER" node -e '
