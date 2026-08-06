@@ -1,0 +1,38 @@
+{
+  "source_id": "us-az-ag-opinions",
+  "jurisdiction": "us-az",
+  "corpus_type": "attorney-general-opinion",
+  "archetype": "numbered-sequence",
+  "publisher": "Arizona Attorney General",
+  "official_url": "https://www.azag.gov/opinions",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.azag.gov/opinions?page={page}",
+    "extract": "href=\\\"(/opinions/[a-z0-9][a-z0-9-]+)\\\"",
+    "first_page": 0,
+    "max_pages": 60
+  },
+  "url_template": "https://www.azag.gov{n}",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Opinion",
+      "OPINION",
+      "Attorney General"
+    ],
+    "min_bytes": 4000
+  },
+  "trap_test": {
+    "real": "https://www.azag.gov/opinions/i24-013-r24-012",
+    "fake": "https://www.azag.gov/opinions/i99-999-zzz-nope"
+  },
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 400
+  },
+  "permission": {
+    "robots_posture": "drupal-permissive",
+    "user_agent_honest": true
+  }
+}

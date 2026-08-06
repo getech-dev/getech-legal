@@ -1,0 +1,35 @@
+{
+  "source_id": "us-az-executive-orders",
+  "jurisdiction": "us-az",
+  "corpus_type": "executive-order",
+  "archetype": "numbered-sequence",
+  "publisher": "Office of the Governor of Arizona",
+  "official_url": "https://azgovernor.gov/executive-orders",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://azgovernor.gov/executive-orders?page={page}",
+    "extract": "href=\\\"([^\\\"]*\\.pdf)\\\"",
+    "first_page": 0,
+    "max_pages": 40
+  },
+  "url_template": "{n}",
+  "stable_id": "{n}",
+  "file_ext": ".pdf",
+  "content_assertion": {
+    "magic_bytes": "%PDF",
+    "min_bytes": 3000
+  },
+  "trap_test": {
+    "real": "https://azgovernor.gov/executive-orders",
+    "fake": "https://azgovernor.gov/executive-orders?page=99999"
+  },
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 10000,
+    "notes": "azgovernor.gov publishes Crawl-delay: 10 - honoured exactly, not exceeded."
+  },
+  "permission": {
+    "robots_posture": "crawl-delay-10-published",
+    "user_agent_honest": true
+  }
+}
