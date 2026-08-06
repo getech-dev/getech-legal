@@ -80,4 +80,21 @@ The 404s in that sweep (OR/RI/NC AG opinions, NV executive orders) were **my wro
 
 **The single biggest lever is the publisher's `Crawl-delay`,** and it is not negotiable. Arizona costs 3.2 days because azleg.gov asks for 120 seconds; that is the price of doing this properly.
 
-**The second biggest lever is a bulk-data request.** Three emails — Texas SOS, California OAL, New York Dept of State — could replace weeks of crawling *and* upgrade three corpora from unofficial third-party text to authoritative official text. Still the highest-value unstarted action in this project.
+**The second lever is a bulk-data request — but see the honesty note below before quoting it.**
+
+### ⚠️ Correction: what is verified about the "bulk-data request" idea
+
+I asserted several times that "three emails could replace weeks of crawling." That framing **overstated what I had checked**. Probing the agencies' own pages:
+
+| Agency | Contact found | Bulk/records-request process found? |
+|---|---|---|
+| California OAL | ✅ `Staff@oal.ca.gov` (published on their CCR page) | ❌ **no** |
+| New York Dept of State | ✅ `dos.dl.InetAdminRules@dos.ny.gov` (published on the NYCRR page) | ❌ **no** |
+| Texas Secretary of State | ❌ **none found** — contact page exposes no address; PIR page 403s | ❌ **no** |
+
+**Zero keyword hits** for "bulk", "open data", "records request" or "FOIA" across all pages checked.
+
+**What is true:** two real published contact addresses exist, the material is public-domain government law, and the agencies plainly hold it in structured form (California's CCR and New York's NYCRR are both supplied to Thomson Reuters under contract; Texas's TAC sits inside an Appian portal).
+**What is NOT established:** that any of them offers a bulk-data route, or that a request would succeed.
+
+So it is a **reasonable ask worth one email**, not a known shortcut. Do not plan around it. The crawl is the path that is known to work; a request may improve provenance from unofficial to official, which is its real value — not speed.
