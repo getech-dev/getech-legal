@@ -360,7 +360,10 @@ const summary = {
   source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
   completeness,
   artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
-  inventory_source: cfg.inventory?.source || "enumeration",
+  inventory_source: cfg.inventory?.source === "index" ? "index"
+    : cfg.levels?.[1]?.source === "index" ? "index(2-level)"
+    : cfg.levels?.[0]?.source === "index" ? "index(level-1 only, level-2 enumerated)"
+    : "enumeration",
   anomalies: anomalies.length, anomaly_sample: anomalies.slice(0, 10),
   collisions: collisions.length, collision_sample: collisions.slice(0, 10),
   automation_status: "candidate",   // NEVER self-declare 'cleared'
