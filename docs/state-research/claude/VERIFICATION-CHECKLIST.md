@@ -50,6 +50,26 @@
 **Observed:** `wyoleg.gov/statutes/compress/title99.pdf` — a nonexistent title — returns **200, `application/pdf`, 2,177,272 bytes**, different from `title01`. Neither a 404 check nor a magic-byte check distinguishes real from invented.
 **Test:** the trap's fake must fail a *semantic* assertion (does the document identify itself as the thing requested?), not merely differ in bytes.
 
+### B1b. Fabricated identifier returns HTTP 200 + the corpus ROOT as a fallback
+**Observed:** `law.cornell.edu` serves the root listing for invented section ids. `/1-NYCRR-99999.999` and `/1-NYCRR-app-99999` both returned **27,363 bytes, byte-identical to the root page**. Neither status nor byte-length distinguishes real from invented — and a trap test that only asserts `fake != real` can PASS while the corpus fills with root-page copies.
+**Test:** the gate must be **semantic** — the fetched page's own title must NAME the identifier the URL claims (compare on alphanumerics only, so `202.12a` matches `§ 202.12-a`). Verify the gate rejects both a fabricated id **and** a container page posing as a section.
+
+### B6. One publisher, multiple URL forms for the same corpus
+**Observed:** Cornell NY Part 202 mixes three forms — `22-NYCRR-202.1` (93), `N-Y-Comp-Codes-R--Regs-Tit-22-SS-202.8-b` (2), and `.../part-202/section-202.70_v2` (1). A flat-pattern extractor found **67 of 96** and reported success.
+**Test:** enumerate every list item in the index pane and classify each, rather than regexing one pattern. Count what the classifier could not place, and never discard it.
+
+### B7. Effective-date versioned duplicates collide on the natural key
+**Observed:** `§ 202.8-b` and `§ 202.70` each appear twice in one TOC — "[Effective until 7/7/2025]" and "[Effective 7/7/2025] version 2". A stable id derived from the § number collides and silently drops a version.
+**Test:** derive stable ids from the **URL slug**, not the citation, and assert global uniqueness before fetching (see A4).
+
+### B8. Non-conforming containers are real law
+**Observed:** `/title-N/appendices` exists in **16** NY titles, plus `legal-interpretations` and `supervisory-policies-and-procedures` — real regulatory content whose slugs don't match the `{level}-{id}` convention a walker expects.
+**Test:** adopt **record unknowns, never drop**. Anything the classifier cannot place is recorded for review, never silently discarded. Define containers permissively.
+
+### B9. Two index panes — current vs prior release
+**Observed:** each Cornell page carries `tab_default_1` (current quarterly release) and `compare` (prior release). Inventorying the wrong pane, or both, mixes superseded text into the current corpus.
+**Test:** inventory the current pane only; record prior-pane-only ids as deltas, never as current content.
+
 ### B3. Filename case variance → phantom 404s
 **Observed:** TX AG `1943/O-5740.pdf` → 200; `1943/o-5740.pdf` → 404. Case is **not uniform across eras**.
 **Test:** probe casing **per partition** before bulk fetch. **A 404 during bulk fetch is not evidence of absence until the URL convention is independently confirmed.**
