@@ -1,0 +1,62 @@
+{
+  "source_id": "us-ia-code",
+  "jurisdiction": "us-ia",
+  "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "Iowa Legislature (Legislative Services Agency) - Iowa Code 2026",
+  "official_url": "https://www.legis.iowa.gov/law/iowaCode",
+  "edition": "Iowa Code 2026 (1/1/2026 - 12/31/2026). The year is pinned in the URL so the corpus is one coherent edition rather than drifting mid-run when the publisher rolls to 2027.",
+  "index_root_evidence": "Root is https://www.legis.iowa.gov/law/iowaCode, whose own navigation names 16 titles (I-XVI) and links each to /law/iowaCode/chapters?title={t}&year=2026. All 16 are seeded, so no sibling index is skipped (checklist A1). The chapter PDFs are linked from those title pages, so the id list is the publisher's, not ours.",
+  "completeness_crosscheck": "Sum over the 16 title indexes on 2026-08-06 = 1,870 distinct chapter ids. 954 of them carry a trailing letter (10A, 12G, 100A ...), so the ids are extracted and compared as STRINGS - a numeric model would have missed more than half this corpus (checklist A2/A7).",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.legis.iowa.gov/law/iowaCode/chapters?title={title}&year=2026",
+    "extract": "/docs/code/2026/([0-9]+[A-Za-z]*)\\.pdf",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "partitions": {
+    "title": {
+      "values": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V",
+        "VI",
+        "VII",
+        "VIII",
+        "IX",
+        "X",
+        "XI",
+        "XII",
+        "XIII",
+        "XIV",
+        "XV",
+        "XVI"
+      ]
+    }
+  },
+  "url_template": "https://www.legis.iowa.gov/docs/code/2026/{n}.pdf",
+  "stable_id": "{n}",
+  "file_ext": ".pdf",
+  "content_assertion": {
+    "expected_content_type": "application/pdf",
+    "magic_bytes": "%PDF",
+    "min_bytes": 3000
+  },
+  "trap_test": {
+    "real": "https://www.legis.iowa.gov/docs/code/2026/1.pdf",
+    "fake": "https://www.legis.iowa.gov/docs/code/2026/999Z.pdf"
+  },
+  "trap_evidence_note": "Fake 999Z is outside the publisher's namespace and was confirmed ABSENT before use (checklist B2): it returns HTTP 404 with an 11,844-byte HTML error page, failing content-type, magic bytes and the byte floor. Real control chapter 1 is a 67,116-byte application/pdf beginning %PDF-1.7. Padding checked against a live index entry (checklist B4): Iowa chapter files are UNPADDED - the index links 1.pdf, not 01.pdf. The smallest real chapter observed is a RESERVED placeholder at 19,354 bytes, comfortably above the 3,000-byte floor.",
+  "rate": {
+    "concurrency": 4,
+    "min_interval_ms": 250,
+    "notes": "No Crawl-delay published. 1,870 PDFs."
+  },
+  "permission": {
+    "robots_posture": "https://www.legis.iowa.gov/robots.txt: a single 'User-agent: *' group with exactly one rule, 'Disallow: /chambers/', plus a Sitemap line. No Crawl-delay. Neither /docs/ nor /law/ is restricted, and there are no additional wildcard groups (checklist C4 checked). The apex host legis.iowa.gov without 'www' serves a 'Server Unavailable' page, so all requests use www.",
+    "user_agent_honest": true
+  }
+}

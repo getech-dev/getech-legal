@@ -1,0 +1,48 @@
+{
+  "source_id": "us-wv-code",
+  "jurisdiction": "us-wv",
+  "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "West Virginia Legislature - West Virginia Code",
+  "official_url": "https://code.wvlegislature.gov/",
+  "index_root_evidence": "Root is the publisher's own sitemap, https://code.wvlegislature.gov/sitemap.xml (5.5 MB, 33,812 URLs, lastmod 2026-08-03), which robots.txt itself points to. It enumerates the entire corpus at three depths: 139 chapters, 2,372 articles and 31,300 sections. Because it is the publisher's complete URL set rather than a page we chose, no sibling index can be missed (checklist A1).",
+  "completeness_crosscheck": "Two INDEPENDENT methods agree exactly. (1) The sitemap lists 139 chapter URLs. (2) The chapter menu rendered into every page of the site names 139 chapters. The two sets are identical - zero in one and not the other. Ids are handled as STRINGS throughout: the corpus contains lettered chapters (11A, 17G, 24F, 29C ...), lettered articles (11-13AA, 10-1A ...), lettered sections (1-2-2A, 10-1-11A ...), decimal sections (48-1-233.1 ... 48-1-235.5) and parenthesised sections (11-2-5(56), 11-2-5A(2)). All 31,300 section ids match the extract pattern with zero unclassified leftovers (checklist A2/A7, B8).",
+  "granularity_evidence": "Section level is the instrument level here, and the two container levels are index layers (checklist D4). The section page /1-1-1/ carries the enacted text ('The state of West Virginia includes all the territory formerly belonging to the state of Virginia ...'). The article page /1-1/ carries only section headings. The chapter page /1/ carries only article headings. This source stores the 31,300 section pages; the 2,511 container pages are deliberately not ingested as statutes.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://code.wvlegislature.gov/sitemap.xml",
+    "extract": "<loc>https://code\\.wvlegislature\\.gov/([0-9]+[A-Za-z]*\\-[0-9]+[A-Za-z]*\\-[0-9A-Za-z().]+)/</loc>",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://code.wvlegislature.gov/{n}/",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "min_bytes": 20000,
+    "must_contain_all_template": [
+      "§{n}."
+    ]
+  },
+  "gate_rationale": "THIS SOURCE IS WHY THE SEMANTIC GATE EXISTS (checklist B1b / B1c / B1d). A fabricated section, /1-1-999/, returns HTTP 200 with 37,584 bytes - within 2% of a real section - and the publisher echoes the fabricated id straight into the page <title> ('West Virginia Code | &sect;1-1-999'), so status, byte length AND a title check all pass. What is actually served is the CHAPTER 1 page: byte-comparable, legally wrong. Only the body test discriminates: a real section page contains the literal string '§1-1-1.' four times; the fabricated page contains '§1-1-999.' zero times. Verified on the awkward shapes too - 48-1-233.1, 11-2-5(56), 11A-1-1 and 64-1-1 each contain their own id four times. The match is an exact literal including the trailing period, never a bare-number substring, so '§1-1-1.' cannot be satisfied by '§1-1-11.' (checklist B1d).",
+  "trap_test": {
+    "real": "https://code.wvlegislature.gov/{n}/",
+    "fake": "https://code.wvlegislature.gov/{n}/",
+    "vars": {
+      "n": "1-1-1"
+    },
+    "fake_vars": {
+      "n": "1-1-999"
+    }
+  },
+  "trap_evidence_note": "The fake was confirmed ABSENT before use (checklist B2): article 1-1 contains sections 1 to 6 only, per the publisher's own article page and its sitemap, so 1-1-999 cannot exist - and it is not among the 31,300 sitemap sections. It is deliberately chosen INSIDE a real chapter, because that is the hard case: an out-of-range chapter such as 99-99-99 honestly 404s, while an in-range fabrication returns 200 and a container page. The trap therefore tests the failure mode that can actually corrupt the corpus.",
+  "rate": {
+    "concurrency": 4,
+    "min_interval_ms": 250,
+    "notes": "https://code.wvlegislature.gov/robots.txt publishes no Crawl-delay (only Disallow: /wp-admin/ with an allow for admin-ajax.php). Held to 4 req/s. The site runs WordPress behind Wordfence, so pacing is deliberately below burst: throughput is tuned on end-to-end completion including backoff and a rising throttle count means slow down, not retry harder (checklist E4)."
+  },
+  "permission": {
+    "robots_posture": "https://code.wvlegislature.gov/robots.txt: one 'User-agent: *' group, 'Disallow: /wp-admin/' with 'Allow: /wp-admin/admin-ajax.php', plus 'Sitemap: https://code.wvlegislature.gov/sitemap.xml'. No Crawl-delay, no second wildcard group (checklist C4 checked), and no restriction on the section paths this source fetches. The publisher points at the sitemap it wants crawlers to use, which is exactly what this source seeds from.",
+    "user_agent_honest": true
+  }
+}

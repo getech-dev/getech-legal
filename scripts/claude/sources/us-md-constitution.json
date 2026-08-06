@@ -1,0 +1,83 @@
+{
+  "source_id": "us-md-constitution",
+  "jurisdiction": "us-md",
+  "corpus_type": "constitution",
+  "archetype": "numbered-sequence",
+  "publisher": "Maryland General Assembly (Department of Legislative Services) - Constitution of Maryland and Declaration of Rights",
+  "official_url": "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes",
+  "index_root_evidence": "Same publisher index as us-md-statutes, partitioned on the 29 constitutional article codes the publisher's own GetArticles endpoint returns (c0, the Declaration of Rights, plus Articles I-XX). Kept as a separate source from the statutes so corpus_type stays honest - the Constitution is not part of the Annotated Code. The article list has TWO publisher forms and they DISAGREE, which is exactly the A1/A2 shape. The server-rendered <select id=\"Articles\"> on /mgawebsite/Laws/Statutes offers 98 entries; the JSON index the same page calls, /mgawebsite/api/Laws/GetArticles, returns 65. The 33 extra dropdown entries are c2a, c16a, c20a, c20b, c20c, c27a, 'acts', 'baltc', 'municc' and the 24 county codes l1-l24. Each of those was tested against GetSections and every one returns an EMPTY list, and fetching one directly (article=c20a) returns the publisher's 'File Not Found' body. So they are dropdown entries this endpoint does not serve, not documents we are missing. They are RECORDED here rather than silently dropped (checklist B8/D3) and their coverage state is SOURCE-CANDIDATE, not INGESTED and not NONE-EXIST: Maryland county codes and the Baltimore City Charter are real law published elsewhere.",
+  "completeness_crosscheck": "Summing GetSections over the 29 constitutional articles on 2026-08-06 gives 303 sections, taken as STRINGS from 'DisplayText'.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://mgaleg.maryland.gov/mgawebsite/api/Laws/GetSections?articleCode={article}&enactments=false",
+    "extract": "\"DisplayText\":\"([^\"]+)\"",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "partitions": {
+    "article": {
+      "values": [
+        "c0",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "c11",
+        "c11a",
+        "c11b",
+        "c11c",
+        "c11d",
+        "c11e",
+        "c11f",
+        "c11g",
+        "c11h",
+        "c11i",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c17",
+        "c18",
+        "c19",
+        "c20"
+      ]
+    }
+  },
+  "url_template": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article={article}&section={n}&enactments=false",
+  "stable_id": "{article}/{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "min_bytes": 20000,
+    "must_contain_any_template": [
+      "§{n}.",
+      "§Article {n}."
+    ]
+  },
+  "trap_test": {
+    "real": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=c0&section={n}&enactments=false",
+    "fake": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=c0&section={n}&enactments=false",
+    "vars": {
+      "n": "1"
+    },
+    "fake_vars": {
+      "n": "9999"
+    }
+  },
+  "trap_evidence_note": "Real control is Article - Declaration of Rights, section 1, which renders '&sect;1.'. Fake section 9999 is not among the 47 sections the publisher lists for c0 and returns the 'File Not Found' body.",
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 300,
+    "notes": "No robots.txt, no published Crawl-delay. Only 303 documents."
+  },
+  "permission": {
+    "robots_posture": "https://mgaleg.maryland.gov/robots.txt returns HTTP 404 with an IIS error page - the publisher has no robots.txt at all. Recorded as 'no robots published', NOT as 'permissive by assumption': there is no wildcard group, no Crawl-delay and no disallowed path, so checklist C3 and C4 are both vacuous here. Pacing is therefore set by us, not by the publisher, and is held deliberately low.",
+    "user_agent_honest": true
+  },
+  "gate_variant_note": "Maryland renders 46 of the 47 Declaration of Rights sections as the entity form of section-sign + '47.', but renders Article 48 - the 2024 reproductive-freedom amendment - as section-sign + 'Article 48.'. The first run of this source recorded c0/48 as an anomaly for exactly that reason: the document is real and complete (it is the reproductive-freedom article), the gate simply did not know that rendering. The gate now accepts either form. Each alternative is still an exact literal, so this widened the accepted RENDERINGS of an identifier, not the set of identifiers accepted. This is why an anomaly must be investigated rather than reported as absence: 'listed in the publisher index but unresolved' was our defect, not the publisher's."
+}

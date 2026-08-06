@@ -1,0 +1,47 @@
+{
+  "source_id": "us-mn-rules",
+  "jurisdiction": "us-mn",
+  "corpus_type": "regulation",
+  "archetype": "numbered-sequence",
+  "publisher": "Minnesota Office of the Revisor of Statutes - Minnesota Rules 2025",
+  "official_url": "https://www.revisor.mn.gov/rules/numerical/",
+  "index_root_evidence": "Two publisher indexes exist: the agency list at /rules/ and the numeric Table of Chapters at /rules/numerical/. The numeric table is the ROOT - it is organised by chapter rather than by agency, so no chapter can sit outside it, whereas the agency list only reaches chapters through an administering body. /rules/numerical/ is seeded (checklist A1).",
+  "completeness_crosscheck": "The numeric table yields 832 distinct chapter ids on 2026-08-06, all four-digit with no lettered or suffixed forms; the only other /rules/X/ tokens on the page are site paths (agency, archive, info, numerical, printed, status ...), which the four-digit pattern excludes. Ids are handled as STRINGS.",
+  "leaf_is_instrument_evidence": "Checklist D4 checked before building. /rules/{ch}/ is a Table of Parts (chapter 7000: 1,866 characters, headings only). /rules/{ch}/full is the adopted rule text (chapter 7000: 74,769 characters). A one-pass build on the chapter page would have produced 832 artifacts, passed every integrity check and held no rule text at all. This source stores /full.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.revisor.mn.gov/rules/numerical/",
+    "extract": "/rules/([0-9]{4})/",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://www.revisor.mn.gov/rules/{n}/full",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "min_bytes": 20000,
+    "must_contain_all_template": [
+      "CHAPTER {n},"
+    ]
+  },
+  "trap_test": {
+    "real": "https://www.revisor.mn.gov/rules/{n}/full",
+    "fake": "https://www.revisor.mn.gov/rules/{n}/full",
+    "vars": {
+      "n": "7000"
+    },
+    "fake_vars": {
+      "n": "9999"
+    }
+  },
+  "trap_evidence_note": "Fake chapter 9999 is outside the publisher's 832-id numeric table and was confirmed ABSENT before use (checklist B2): HTTP 500, 16,978 bytes, 88 characters of main content. Real control 7000 is 207,415 bytes and names 'CHAPTER 7000,' in its body.",
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 300,
+    "notes": "No Crawl-delay published. 832 documents."
+  },
+  "permission": {
+    "robots_posture": "READ BEFORE INGESTING, as instructed. Findings on 2026-08-06, all from the publisher itself: (1) https://www.revisor.mn.gov/robots.txt has ONE User-agent:* group disallowing only /alpha/, /beta/, /search/doc_result.php, /bills/status_results.php and /rules/status/result. /statutes/ and /rules/ are NOT disallowed and no Crawl-delay is published. No second wildcard group (checklist C4). (2) There is NO terms-of-use or copyright page: /copyright/ and /terms/ both return HTTP 404, and the string 'copyright' does not appear on the statutes home page, the rules home page, /statutes/info or on any statute or rule page fetched. (3) The only copyright assertion traced to a primary source is Minn. Stat. sec. 3C.12, subd. 2(m), which directs the revisor to send copies of the printed statutes to the Library of Congress 'for copyright and depository purposes'. That is a registration of the PRINTED COMPILATION; it is not a term of use attached to the website and it does not prohibit retrieval. Minn. Stat. sec. 3C.10 (publication powers) and sec. 3C.13 (legal status) were also read in full and contain no restriction. (4) Pages carry the line 'Official Publication of the State of Minnesota, Revisor of Statutes'. VERDICT: no publisher term forbids this, so this is NOT a WITHHOLD. The compilation-copyright claim is recorded here so a human reviewer sees it; automation_status stays 'candidate' and this ingester neither grants nor implies permission (checklist D2/D2b).",
+    "user_agent_honest": true
+  }
+}

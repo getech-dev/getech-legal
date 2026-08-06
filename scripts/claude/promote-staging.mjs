@@ -62,6 +62,20 @@ const META = {
   "us-tx-court-rules": { j: "us-tx", t: "court-rule", pub: "Texas Judicial Branch / Office of Court Administration", url: "https://www.txcourts.gov/rules-forms/rules-standards/" },
   "us-az-ag-opinions": { j: "us-az", t: "attorney-general-opinion", pub: "Arizona Attorney General", url: "https://www.azag.gov/opinions" },
   "us-az-executive-orders": { j: "us-az", t: "executive-order", pub: "Office of the Governor of Arizona", url: "https://azgovernor.gov/executive-orders" },
+  // --- session C lane: AK / IA / MD / MN / WV. One writer for these five states. ---
+  "us-ak-statutes": { j: "us-ak", t: "statute", pub: "Alaska State Legislature (Legislative Affairs Agency)", url: "https://www.akleg.gov/basis/statutes.asp" },
+  "us-ak-aac": { j: "us-ak", t: "regulation", pub: "Alaska State Legislature (Legislative Affairs Agency)", url: "https://www.akleg.gov/basis/aac.asp" },
+  "us-ia-code": { j: "us-ia", t: "statute", pub: "Iowa Legislature (Legislative Services Agency)", url: "https://www.legis.iowa.gov/law/iowaCode" },
+  "us-ia-iac": { j: "us-ia", t: "regulation", pub: "Iowa Legislature (Administrative Rules Coordinator)", url: "https://www.legis.iowa.gov/law/administrativeRules/agencies" },
+  "us-md-statutes": { j: "us-md", t: "statute", pub: "Maryland General Assembly (Department of Legislative Services)", url: "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes" },
+  "us-md-constitution": { j: "us-md", t: "constitution", pub: "Maryland General Assembly (Department of Legislative Services)", url: "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes" },
+  "us-md-comar": { j: "us-md", t: "regulation", pub: "Maryland Division of State Documents (COMAR)", url: "https://regs.maryland.gov/us/md/exec/comar" },
+  "us-md-executive-orders": { j: "us-md", t: "executive-order", pub: "Maryland Division of State Documents", url: "https://regs.maryland.gov/us/md/exec/comar/01.01" },
+  "us-mn-statutes": { j: "us-mn", t: "statute", pub: "Minnesota Office of the Revisor of Statutes", url: "https://www.revisor.mn.gov/statutes/" },
+  "us-mn-rules": { j: "us-mn", t: "regulation", pub: "Minnesota Office of the Revisor of Statutes", url: "https://www.revisor.mn.gov/rules/numerical/" },
+  "us-mn-constitution": { j: "us-mn", t: "constitution", pub: "Minnesota Office of the Revisor of Statutes", url: "https://www.revisor.mn.gov/constitution/" },
+  "us-wv-code": { j: "us-wv", t: "statute", pub: "West Virginia Legislature", url: "https://code.wvlegislature.gov/" },
+  "us-wv-csr": { j: "us-wv", t: "regulation", pub: "West Virginia Secretary of State (Code of State Rules)", url: "https://apps.sos.wv.gov/adlaw/csr/" },
 };
 
 const logsDir = path.join(ROOT, "_logs");

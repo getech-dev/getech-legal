@@ -1,0 +1,42 @@
+{
+  "source_id": "us-mn-constitution",
+  "jurisdiction": "us-mn",
+  "corpus_type": "constitution",
+  "archetype": "numbered-sequence",
+  "publisher": "Minnesota Office of the Revisor of Statutes - Constitution of the State of Minnesota",
+  "official_url": "https://www.revisor.mn.gov/constitution/",
+  "index_root_evidence": "The Minnesota Constitution is published as a SINGLE document at /constitution/, not as a series: the page carries the preamble and all fourteen articles in full (73,042 characters of content), and the only sibling paths the publisher offers are /constitution/pdf and /constitution/versions, which are a format and a history view of the same instrument rather than separate documents. So a one-artifact corpus is the correct size here, not a truncated one. Kept separate from us-mn-statutes so corpus_type stays honest.",
+  "completeness_crosscheck": "The publisher's own contents list names Article 1 through Article 14 and the retrieved document contains ARTICLE I through ARTICLE XIV plus the Preamble. Adopted October 13, 1857; generally revised November 5, 1974, per the publisher's own statement on the page.",
+  "inventory": {
+    "source": "index",
+    "index_url": "https://www.revisor.mn.gov/constitution/",
+    "extract": "href=\"/constitution/(versions)\"",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://www.revisor.mn.gov/constitution/",
+  "stable_id": "mn-constitution",
+  "file_ext": ".html",
+  "content_assertion": {
+    "min_bytes": 100000,
+    "must_contain_any": [
+      "ARTICLE XIV",
+      "ARTICLE I"
+    ]
+  },
+  "trap_test": {
+    "real": "https://www.revisor.mn.gov/constitution/",
+    "fake": "https://www.revisor.mn.gov/constitution/zzz/"
+  },
+  "trap_evidence_note": "Fake path /constitution/zzz/ was confirmed ABSENT before use (checklist B2): HTTP 404 at 96,936 bytes of site chrome, which fails both the 100 KB floor and the article markers. A numeric fabrication (/constitution/9999/) behaves identically, so the discriminator is not a quirk of one string. Real control is 150,014 bytes.",
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 500,
+    "notes": "One document."
+  },
+  "permission": {
+    "robots_posture": "Same finding as us-mn-statutes and us-mn-rules: robots.txt has one 'User-agent: *' group disallowing only /alpha/, /beta/ and three result endpoints; /constitution/ is not restricted and no Crawl-delay is published. No terms-of-use or copyright page exists (/copyright/ and /terms/ are 404). The only traced copyright assertion is Minn. Stat. sec. 3C.12, subd. 2(m), covering deposit of the PRINTED compilation with the Library of Congress. Recorded for human review; automation_status stays 'candidate'.",
+    "user_agent_honest": true
+  },
+  "inventory_extract_note": "The seed token is the publisher's own /constitution/versions link, which occurs exactly once on the page. The first attempt matched the phrase 'Constitution of the State of Minnesota' instead and FAILED the run with a stable-id collision: the runner compiles every inventory regex with the 'gi' flag, the page carries that phrase in two different casings, and the two distinct captures both rendered to the one stable id. The collision check did its job - it refused rather than quietly storing the document twice - and the fix is a token that is unique regardless of case."
+}

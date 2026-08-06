@@ -166,7 +166,19 @@ async function fetchDoc(url, cfg) {
 }
 
 // ---------- GATE 1: content assertion. HTTP 200 is NOT proof. ----------
-function assertRealContent(buf, type, ca) {
+// Normalises the HTML entities and dash variants publishers use when rendering
+// an identifier, so a semantic gate can compare against the plain id.
+// Maryland renders section 1-101 as "&sect;1&ndash;101."; WV renders U+00A7 literally.
+function normForGate(buf) {
+  return buf.subarray(0, Math.min(buf.length, 800000)).toString("utf8")
+    .replace(/&sect;|&#167;|&#xA7;/gi, "\u00a7")
+    .replace(/&ndash;|&mdash;|&#8211;|&#8212;|[\u2010-\u2015]/g, "-")
+    .replace(/&nbsp;|&#160;/g, " ");
+}
+function normNeedle(x) {
+  return String(x).replace(/[\u2010-\u2015]/g, "-");
+}
+function assertRealContent(buf, type, ca, vars) {
   if (!ca) return { ok: false, why: "no content_assertion configured (mandatory)" };
   if (ca.min_bytes && buf.length < ca.min_bytes) return { ok: false, why: `too small ${buf.length}<${ca.min_bytes}` };
   if (ca.magic_bytes && !buf.subarray(0, 8).toString("latin1").startsWith(ca.magic_bytes))
@@ -177,6 +189,42 @@ function assertRealContent(buf, type, ca) {
     const head = buf.subarray(0, Math.min(buf.length, 400000)).toString("latin1");
     if (!ca.must_contain_any.some((m) => head.includes(m)))
       return { ok: false, why: `no marker of ${JSON.stringify(ca.must_contain_any)}` };
+  }
+  // GATE 1b: SEMANTIC self-identification (checklist B1b / B1c / B1d / B1e).
+  // HTTP 200 is not evidence of presence, and neither is byte length: WV serves
+  // the CHAPTER page (200, ~37 KB) for a fabricated section AND echoes the
+  // fabricated id straight into <title>, so a title check passes. The document
+  // body must name the identifier its URL claims. Matched as an EXACT literal
+  // (never a bare-number substring, B1d) after entity/dash normalisation, and
+  // every branch runs it: template configured but vars missing is a hard
+  // failure, never a silent skip (B1e).
+  if (ca.must_contain_all_template?.length) {
+    if (!vars) return { ok: false, why: "must_contain_all_template configured but no vars supplied to the gate" };
+    const body = normForGate(buf);
+    for (const tpl of ca.must_contain_all_template) {
+      let needle;
+      try { needle = normNeedle(render(tpl, vars)); }
+      catch (e) { return { ok: false, why: `gate template unrenderable: ${e.message}` }; }
+      if (!body.includes(needle))
+        return { ok: false, why: `document does not name its own identifier (${JSON.stringify(needle)} absent)` };
+    }
+  }
+  // ANY-of variant, for publishers that render the SAME identifier more than one
+  // way. Observed on Maryland: 46 of the 47 Declaration of Rights sections render
+  // "&sect;47.", but Article 48 renders "&sect;Article 48." - so an all-of gate
+  // rejected a genuine document. Each alternative is still an exact literal, so
+  // this widens the accepted RENDERINGS of the id, never the ids accepted.
+  if (ca.must_contain_any_template?.length) {
+    if (!vars) return { ok: false, why: "must_contain_any_template configured but no vars supplied to the gate" };
+    const body = normForGate(buf);
+    let hit = null;
+    for (const tpl of ca.must_contain_any_template) {
+      let needle;
+      try { needle = normNeedle(render(tpl, vars)); }
+      catch (e) { return { ok: false, why: `gate template unrenderable: ${e.message}` }; }
+      if (body.includes(needle)) { hit = needle; break; }
+    }
+    if (!hit) return { ok: false, why: "document names its identifier in none of the accepted forms" };
   }
   return { ok: true };
 }
@@ -189,17 +237,20 @@ async function trapTest(cfg) {
   // partition vars resolve. (Bug found 2026-08-05: an unrendered {API_KEY}
   // reached the API literally and returned 400, which the guard reported as a
   // source failure when it was ours.)
-  const realU = render(t.real, {}), fakeU = render(t.fake, {});
+  // The trap must exercise the SAME gate the bulk run uses, on BOTH branches.
+  if ((cfg.content_assertion?.must_contain_all_template?.length || cfg.content_assertion?.must_contain_any_template?.length) && (!t.vars || !t.fake_vars))
+    return { ok: false, why: "a templated semantic gate requires trap_test.vars and trap_test.fake_vars so both trap branches run the full gate (checklist B1e)" };
+  const realU = render(t.real, t.vars || {}), fakeU = render(t.fake, t.fake_vars || {});
   const r = await fetchDoc(realU, cfg);
   const f = await fetchDoc(fakeU, cfg);
   const rHash = createHash("sha256").update(r.buf).digest("hex");
   const fHash = createHash("sha256").update(f.buf).digest("hex");
   if (r.status !== 200) return { ok: false, why: `real returned ${r.status}` };
-  const real = assertRealContent(r.buf, r.type, cfg.content_assertion);
+  const real = assertRealContent(r.buf, r.type, cfg.content_assertion, t.vars);
   if (!real.ok) return { ok: false, why: `real failed assertion: ${real.why}` };
   if (rHash === fHash) return { ok: false, why: "SHELL TRAP: real and fake byte-identical" };
   if (f.status === 200) {
-    const fake = assertRealContent(f.buf, f.type, cfg.content_assertion);
+    const fake = assertRealContent(f.buf, f.type, cfg.content_assertion, t.fake_vars);
     if (fake.ok) return { ok: false, why: "fake path passes content assertion — assertion too weak" };
   }
   return { ok: true, verifiedAt: new Date().toISOString(),
@@ -274,7 +325,7 @@ async function* numberedSequence(cfg) {
             const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
             const url = render(tpl, vars);
             const res = await fetchDoc(url, cfg);
-            if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok)
+            if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion, vars).ok)
               return { url, ...res, vars, stable_id: render(cfg.stable_id, vars) };
           }
           return { anomaly: true, stable_id: render(cfg.stable_id, vars), vars,
@@ -299,7 +350,7 @@ async function* numberedSequence(cfg) {
         const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
         const url = render(tpl, vars);
         const res = await fetchDoc(url, cfg);
-        if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
+        if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion, vars).ok) {
           hit = { url, ...res, vars }; break;
         }
       }
@@ -354,7 +405,7 @@ async function* nestedNumeric(cfg) {
           const vars = { [l1.name]: a, [l2.name]: b };
           const url = render(cfg.url_template, vars);
           const r = await fetchDoc(url, cfg);
-          if (r.status === 200 && assertRealContent(r.buf, r.type, cfg.content_assertion).ok)
+          if (r.status === 200 && assertRealContent(r.buf, r.type, cfg.content_assertion, vars).ok)
             return { url, ...r, vars, stable_id: render(cfg.stable_id, vars) };
           return { anomaly: true, stable_id: render(cfg.stable_id, vars), why: `listed in level-2 index but ${r.status}` };
         }));
@@ -369,7 +420,7 @@ async function* nestedNumeric(cfg) {
       const vars = { [l1.name]: a, [l2.name]: b };
       const url = render(cfg.url_template, vars);
       const res = await fetchDoc(url, cfg);
-      if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
+      if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion, vars).ok) {
         misses = 0; yield { url, ...res, vars, stable_id: render(cfg.stable_id, vars) };
       } else misses++;
     }
@@ -400,7 +451,7 @@ async function* apiPaginated(cfg) {
         if (cfg.document_endpoint) {
           const durl = render(cfg.document_endpoint, vars);
           const d = await fetchDoc(durl, cfg);
-          if (d.status === 200 && assertRealContent(d.buf, d.type, cfg.content_assertion).ok)
+          if (d.status === 200 && assertRealContent(d.buf, d.type, cfg.content_assertion, vars).ok)
             yield { url: mask(durl), ...d, vars, stable_id: render(cfg.stable_id, vars) };
           else yield { anomaly: true, stable_id: render(cfg.stable_id, vars), why: `document ${d.status}` };
         } else {

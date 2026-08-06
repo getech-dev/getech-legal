@@ -1,0 +1,95 @@
+{
+  "source_id": "us-md-executive-orders",
+  "jurisdiction": "us-md",
+  "corpus_type": "executive-order",
+  "archetype": "numbered-sequence",
+  "publisher": "Maryland Division of State Documents - Executive Orders (COMAR Title 01, Subtitle 01)",
+  "official_url": "https://regs.maryland.gov/us/md/exec/comar/01.01",
+  "publisher_move_note": "PUBLISHER MOVED - checklist A3, caught before building. The brief pointed at dsd.maryland.gov, and that host still resolves and still serves a COMAR page. Reading it in full rather than assuming shows the Division of State Documents' own notice: 'COMAR has a new home! As of March 2026, the official online home of COMAR is regs.maryland.gov'. Building against dsd.maryland.gov would have produced a corpus sourced from a superseded front end. This source uses the current official host.",
+  "index_root_evidence": "Maryland publishes the Governor's executive orders inside COMAR at Title 01, Subtitle 01, one container per calendar year. The publisher's own index.json lists 48 such year containers, 1971 through 2026, and all 48 are seeded here. This is the A2b shape - one publisher tree carrying two categories - recorded explicitly so coverage is not double-counted against us-md-comar, which excludes this subtitle.",
+  "inventory": {
+    "source": "index",
+    "index_url": [
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1971",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1972",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1973",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1978",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1980",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1981",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1983",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1984",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1985",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1986",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1987",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1988",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1989",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1990",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1991",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1992",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1993",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1994",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1995",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1996",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1998",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.1999",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2001",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2002",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2003",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2004",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2005",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2006",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2007",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2008",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2009",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2010",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2011",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2012",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2013",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2014",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2015",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2016",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2017",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2018",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2019",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2020",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2021",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2022",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2023",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2024",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2025",
+      "https://regs.maryland.gov/us/md/exec/comar/01.01.2026"
+    ],
+    "extract": "/us/md/exec/comar/(01\\.01\\.[0-9]{4}\\.[0-9A-Za-z]+)\"",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://regs.maryland.gov/us/md/exec/comar/{n}",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "min_bytes": 3000,
+    "must_contain_all_template": [
+      "id=\"/us/md/exec/comar/{n}\""
+    ]
+  },
+  "trap_test": {
+    "real": "https://regs.maryland.gov/us/md/exec/comar/{n}",
+    "fake": "https://regs.maryland.gov/us/md/exec/comar/{n}",
+    "vars": {
+      "n": "01.01.2026.09"
+    },
+    "fake_vars": {
+      "n": "01.01.2026.99"
+    }
+  },
+  "trap_evidence_note": "Real control 01.01.2026.09 is 12,403 bytes titled 'Executive Order 01.01.2026.09'. Fake 01.01.2026.99 is not listed by the publisher for that year and returns a 13-byte HTTP 404.",
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 300,
+    "notes": "No Crawl-delay published. 48 year indexes."
+  },
+  "permission": {
+    "robots_posture": "https://regs.maryland.gov/robots.txt publishes THREE 'User-agent: *' groups and all three were parsed, not just the first (checklist C4). Group 1: 'Content-Signal: search=yes,ai-train=no,use=reference' + 'Allow: /'. Group 2: 'Content-signal: search=yes,ai-train=no' + 'Allow: /'. Group 3: 'Disallow: /_*'. The paths this source fetches (/us/md/exec/comar/...) are not under /_ and are therefore allowed by every group. Named-agent refusals (ClaudeBot, GPTBot, CCBot, Amazonbot, Bytespider, Google-Extended, Applebot-Extended, meta-externalagent) are specific agents, not a blanket refusal (checklist C3); our UA is getech-legal/1.0, is not among them, and is never disguised as one. No Crawl-delay is published. The ai-train=no signal is honoured: this is a reference archive of public law, not training data. Recorded for human review; automation_status stays 'candidate'.",
+    "user_agent_honest": true
+  }
+}

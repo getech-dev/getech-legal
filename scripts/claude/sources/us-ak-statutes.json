@@ -1,0 +1,95 @@
+{
+  "source_id": "us-ak-statutes",
+  "jurisdiction": "us-ak",
+  "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "Alaska State Legislature (Legislative Affairs Agency) - Alaska Statutes 2025",
+  "official_url": "https://www.akleg.gov/basis/statutes.asp",
+  "index_root_evidence": "The visible page https://www.akleg.gov/basis/statutes.asp is a shell whose title list is in-page fragments (#01 ...), so it has no per-document URLs. Reading /scripts/statutes.js (checklist E1 - read the whole artifact, not a proxy) exposes the real server mechanism: the same .asp accepts ?media=js&type=TOC&title={id} for the publisher's own index and ?media=print&secStart=&secEnd= for document text. The ROOT of the corpus is the title list on statutes.asp itself, which names Title 1 through Title 47 and nothing else - 47 titles, contiguous, no lettered titles. Each of the 47 title TOCs is seeded here, so no sibling index can be skipped (checklist A1).",
+  "completeness_crosscheck": "Walking all 47 title TOCs on 2026-08-06 yielded 942 distinct chapter ids as STRINGS (checklist A2/A7 - never modelled as integers). Zero parts/intermediate levels exist in the statutes tree (unlike the AAC, which has 85). The only non-chapter ids the TOCs emit are 9 zero-padded title self-references (01..09), excluded by requiring two digits after the dot.",
+  "inventory": {
+    "source": "index",
+    "index_url": [
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=1",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=2",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=3",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=4",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=5",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=6",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=7",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=8",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=9",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=10",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=11",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=12",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=13",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=14",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=15",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=16",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=17",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=18",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=19",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=20",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=21",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=22",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=23",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=24",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=25",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=26",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=27",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=28",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=29",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=30",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=31",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=32",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=33",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=34",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=35",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=36",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=37",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=38",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=39",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=40",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=41",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=42",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=43",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=44",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=45",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=46",
+      "https://www.akleg.gov/basis/statutes.asp?media=js&type=TOC&title=47"
+    ],
+    "extract": "loadTOC\\(\"(\\d+\\.\\d{2,}[A-Za-z]*)\"\\)",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://www.akleg.gov/basis/statutes.asp?media=print&secStart={n}&secEnd={n}.999",
+  "stable_id": "AS-{n}",
+  "file_ext": ".html",
+  "leaf_is_instrument_evidence": "Checked against checklist D4 before building. The chapter print for 01.05 is 8,650 bytes and contains the enacted text ('The bulk formal revision of the laws of Alaska which was authorized by AS 24.20.070 ...'), not a description of it. The TOC layer for the same chapter is 1,680 bytes of headings only. The instrument is at the print layer, which is what this source stores.",
+  "content_assertion": {
+    "min_bytes": 200,
+    "must_contain_all_template": [
+      "name=\"{n}."
+    ]
+  },
+  "trap_test": {
+    "real": "https://www.akleg.gov/basis/statutes.asp?media=print&secStart={n}&secEnd={n}.999",
+    "fake": "https://www.akleg.gov/basis/statutes.asp?media=print&secStart={n}&secEnd={n}.999",
+    "vars": {
+      "n": "01.05"
+    },
+    "fake_vars": {
+      "n": "48.05"
+    }
+  },
+  "trap_evidence_note": "The fake is derived from a namespace the publisher demonstrably does not use (checklist B2): the publisher's own root names Titles 1-47 only, so Title 48 cannot exist, and 48.05 was confirmed ABSENT before being used as a control - it returns HTTP 200 with a ZERO-byte body, as does 99.99. The real control 01.05 returns 8,650 bytes naming its own sections. Because a fabricated id yields an empty body, both the byte floor and the semantic gate reject it.",
+  "rate": {
+    "concurrency": 3,
+    "min_interval_ms": 300,
+    "notes": "No Crawl-delay published by akleg.gov. Held to ~3 req/s against a legacy ASP app; 942 documents is about 5 minutes of traffic."
+  },
+  "permission": {
+    "robots_posture": "akleg.gov publishes TWO User-agent:* groups (checklist C4 - both parsed, not just the first). Group 1: 'Content-Signal: search=yes,ai-train=no,use=reference' + 'Allow: /'. Group 2: a long Disallow list; /basis/ is NOT disallowed - the only /basis/ path refused is /basis/get_jrn_page.asp, which we do not fetch. Named-agent refusals (ClaudeBot, GPTBot, CCBot, Amazonbot, Bytespider, Google-Extended, Applebot-Extended, meta-externalagent) are specific agents, not a blanket refusal (checklist C3); our UA is getech-legal/1.0 and is not among them and is never disguised as one. No Crawl-delay is published. The Content-Signal ai-train=no is honoured: this is a reference archive of public law, not training data. Recorded, not self-cleared - automation_status stays 'candidate' for human review.",
+    "user_agent_honest": true
+  }
+}
