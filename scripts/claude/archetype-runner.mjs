@@ -113,25 +113,65 @@ function render(tpl, vars) {
 }
 
 // ---------- ARCHETYPE 1: numbered-sequence ----------
+// ORDERING RULE (non-negotiable): authoritative inventory from the publisher's
+// index FIRST; enumeration only where NO index exists. Blind enumeration uses
+// a 404 as its stop condition, i.e. it treats 404 as evidence of absence — the
+// exact anti-pattern that filename-case variance produces (a wrong-case probe
+// 404s and the enumerator silently truncates the rest of the partition).
+// With an index, a 404 is an ANOMALY TO RECORD, not a boundary to respect.
 async function* numberedSequence(cfg) {
-  const seq = cfg.sequence || {};
   const partitions = cfg.partitions ? expandPartitions(cfg.partitions) : [{}];
-  const stopAfter = cfg.stop_condition?.consecutive_misses ?? 5;
+  const variants = cfg.case_variants?.length ? cfg.case_variants : [null];
+
   for (const part of partitions) {
+    // --- preferred path: inventory derived from the publisher's own index ---
+    let inventory = null;
+    if (cfg.inventory?.source === "index") {
+      const idxUrl = render(cfg.inventory.index_url, part);
+      const res = await fetchDoc(idxUrl, cfg);
+      if (res.status !== 200) throw new Error(`inventory index ${idxUrl} -> ${res.status}`);
+      const html = res.buf.toString("utf8");
+      const re = new RegExp(cfg.inventory.extract, "gi");
+      const ids = [...new Set([...html.matchAll(re)].map((m) => m[1]).filter(Boolean))];
+      if (!ids.length) throw new Error(`inventory extract matched nothing at ${idxUrl} — selector wrong? (labels vs hrefs?)`);
+      inventory = ids;
+    }
+
+    if (inventory) {
+      for (const id of inventory) {
+        const vars = { ...part, n: id };
+        let hit = null;
+        for (const cv of variants) {
+          const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
+          const url = render(tpl, vars);
+          const res = await fetchDoc(url, cfg);
+          if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
+            hit = { url, ...res, vars }; break;
+          }
+        }
+        if (hit) yield { ...hit, stable_id: render(cfg.stable_id, vars) };
+        else yield { anomaly: true, stable_id: render(cfg.stable_id, vars), vars,
+                     why: "listed in publisher index but no casing/path variant resolved" };
+      }
+      continue;
+    }
+
+    // --- fallback: enumeration. ONLY valid where no index exists. ---
+    console.warn(`[${cfg.source_id}] NO INVENTORY INDEX — falling back to enumeration. ` +
+      `404s will bound the run; a wrong URL convention can silently truncate. Prefer an index.`);
+    const seq = cfg.sequence || {};
+    const stopAfter = cfg.stop_condition?.consecutive_misses ?? 5;
     let misses = 0;
     for (let n = seq.start ?? 1; ; n += seq.step ?? 1) {
       if (misses >= stopAfter) break;
       const vars = { ...part, n };
-      // case probing: try each configured casing variant before declaring a miss
-      const variants = cfg.case_variants?.length ? cfg.case_variants : [null];
       let hit = null;
       for (const cv of variants) {
         const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
         const url = render(tpl, vars);
         const res = await fetchDoc(url, cfg);
-        if (res.status === 200) {
-          const chk = assertRealContent(res.buf, res.type, cfg.content_assertion);
-          if (chk.ok) { hit = { url, ...res, vars }; break; }
+        if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
+          hit = { url, ...res, vars }; break;
         }
       }
       if (hit) { misses = 0; yield { ...hit, stable_id: render(cfg.stable_id, vars) }; }
@@ -220,8 +260,27 @@ if (!gen) { console.error(`unknown archetype ${cfg.archetype}`); process.exit(2)
 
 let n = 0, bytes = 0;
 const seenIds = [];
+const idIndex = new Map();     // stable_id -> first url. COLLISION IS A FAILURE.
+const collisions = [];
+const anomalies = [];
 for await (const art of gen(cfg)) {
   if (n >= LIMIT) break;
+  if (art.anomaly) {
+    anomalies.push({ stable_id: art.stable_id, why: art.why });
+    await log({ event: "anomaly", stable_id: art.stable_id, why: art.why });
+    console.warn(`  ⚠ anomaly ${art.stable_id}: ${art.why}`);
+    continue;
+  }
+  // Stable-id collision must NEVER be silently swallowed (an ON CONFLICT DO
+  // NOTHING makes a corpus look complete while documents are missing).
+  // A publisher numbering conflict is an anomaly to record, not a number to assert.
+  if (idIndex.has(art.stable_id)) {
+    collisions.push({ stable_id: art.stable_id, first: idIndex.get(art.stable_id), second: art.url });
+    await log({ event: "collision", stable_id: art.stable_id, first: idIndex.get(art.stable_id), second: art.url });
+    console.error(`  ✗ STABLE-ID COLLISION ${art.stable_id}: ${idIndex.get(art.stable_id)} vs ${art.url}`);
+    continue;
+  }
+  idIndex.set(art.stable_id, art.url);
   const rec = await store(cfg, art, art.buf);
   seenIds.push(art.stable_id);
   n++; bytes += rec.bytes;
@@ -239,9 +298,14 @@ if (nums.length) {
 const summary = {
   source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
   artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
+  inventory_source: cfg.inventory?.source || "enumeration",
+  anomalies: anomalies.length, anomaly_sample: anomalies.slice(0, 10),
+  collisions: collisions.length, collision_sample: collisions.slice(0, 10),
   automation_status: "candidate",   // NEVER self-declare 'cleared'
   coverage_state: n > 0 ? "INGESTED-STAGING" : "SOURCE-CANDIDATE",
 };
 await log({ event: "summary", ...summary });
 console.log(JSON.stringify(summary, null, 2));
 if (gaps.length) console.warn(`⚠ ${gaps.length} sequence gaps — investigate, do NOT treat as absence (check filename casing).`);
+if (anomalies.length) console.warn(`⚠ ${anomalies.length} anomalies: listed by the publisher but unresolved. NOT absence.`);
+if (collisions.length) { console.error(`✗ ${collisions.length} stable-id collisions — corpus would look complete while missing documents. FAILING.`); process.exitCode = 1; }

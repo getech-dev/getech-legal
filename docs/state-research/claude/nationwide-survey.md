@@ -139,3 +139,22 @@ The distinction between `SOURCE-CANDIDATE`/`BLOCKED` and `NONE-EXIST` is the who
 | All other 48 | SOURCE-CANDIDATE (to survey) | SOURCE-CANDIDATE (to survey) |
 
 Filling this matrix for all 51 × 6 is the expanded research target. Every future deep-pass carries EO + AG columns.
+
+## Texas session laws — PARTIAL-BY-ROBOTS (do not "fix" by fetching the PDFs)
+
+`lrl.texas.gov` (Legislative Reference Bureau — the Texas bound session-law source) serves **two** `User-agent: *` groups. The first is `Allow: /`; the **second** disallows, verbatim:
+
+```
+Disallow: /*.doc$
+Disallow: /*.txt$
+Disallow: /*.pdf$
+Disallow: /*.doc
+Disallow: /*.txt
+Disallow: /*.pdf
+```
+
+**The bound *General and Special Laws of Texas* volumes are exactly those PDFs.** So Texas session laws are **PARTIAL**: HTML pages permitted, PDF/DOC/TXT **off limits for `*`**.
+
+This is a wildcard-group restriction — it binds every agent, including a truthfully-identified one — so it is **not** affected by the owner's advisory-robots decision, which concerned blanket `Disallow: /` files. Recorded explicitly so nobody later "fixes" the gap by fetching the PDFs. An alternative official route (Texas Legislature Online / `capitol.texas.gov`) should be **tested, not assumed**.
+
+**Canonical illustration of the read-the-whole-artifact rule:** this exclusion was invisible to every earlier read of that file and appeared only when the complete wildcard group was dumped. A grep for the usual directives would never have surfaced it.

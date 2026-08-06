@@ -210,3 +210,37 @@ Every adapter, regardless of archetype, must do these. Most current defects are 
 5. Implement `index-scrape` last — most expensive, mostly regulations.
 
 Migrating the six existing bespoke ingesters onto the shared contract also fixes the NC padding bug, the Arizona rate breach, and the self-declared `cleared` in one pass rather than six.
+
+---
+
+# CONTRACT AMENDMENTS — 2026-08-05 (from the ingestion session's live build)
+
+## A. Archetype 1 ordering rule — INDEX FIRST, enumeration only as fallback
+
+My original archetype-1 text said "enumerate until consecutive 404s." **That was wrong and self-contradictory** against the rule recorded one section earlier ("a 404 during bulk fetch is not evidence of absence until the URL convention has been independently confirmed"). Blind enumeration *uses a 404 as its stop condition* — i.e. it treats 404 as evidence of absence, which is exactly the failure that filename-case variance produces: a wrong-case probe 404s and the enumerator silently truncates the rest of the partition.
+
+**Correct ordering, now enforced in the runner:**
+
+1. **Authoritative inventory from the publisher's own index.** Never index-free enumeration where an index exists.
+2. **Then** per-partition casing/path probing against that inventory.
+3. **Then** anything the index lists but that no variant resolved → recorded as an **anomaly**, never as a boundary and never silently dropped.
+
+With an index, a 404 becomes an anomaly to investigate. Without one, a 404 is load-bearing — and that is a materially weaker corpus.
+
+**The concrete case:** Texas AG per-attorney-general pages (`/opinions/<attorney-general>`) carry the **full** opinion list in raw HTML as `<option>` elements inside per-year `<select name="opinion_selectYYYY">` blocks — plain requests, no JS. That is how the 18,837-opinion inventory across 16 AGs was derived, with a real completeness derivation (12 of 15 series contiguous, 13 gaps in 18,850, zero duplicates). Only the *landing* page's table is JS-rendered.
+
+> **Why I missed it, worth recording:** I grepped for `href`/PDF patterns. The opinions live in **option labels**, not links — so my selector could not see them, and I wrongly concluded the index was JS-rendered. Same error class as the keyword-filtered `robots.txt` read, one level down: *the shape of the query determined the answer.*
+
+## B. Stable-id collision is a FIRST-CLASS FAILURE
+
+`ON CONFLICT DO NOTHING` silently swallows a colliding artifact, so **a corpus can look complete while documents are missing.** This bit the live build twice in one hour:
+
+- **DE AG opinions** — 8 collisions of same-number-same-date, requiring a permalink hash in the stable id.
+- **DE executive orders** — two *distinct* orders both filed as `EO0016` by the publisher, while `/executive-order-17/` 404s. **The publisher's own numbering is in conflict.**
+
+**Contract requirement:** assert **uniqueness of stable ids BEFORE ingest**. A collision fails the run loudly. A **publisher numbering conflict is an anomaly to record, not a number to assert** — which also means a contiguous-sequence completeness proof must tolerate, and surface, publisher misnumbering rather than treating it as our own retrieval gap.
+
+Implemented in `scripts/claude/archetype-runner.mjs`: an in-run `stable_id → url` map, collisions logged and non-zero exit, anomalies recorded separately from artifacts, and both surfaced in the run summary alongside `inventory_source` so it is visible whether a run was index-derived or enumerated.
+
+## C. Reference implementation
+Archetype 1 has a live reference on the VPS — `scripts/build-texas-ag-manifest.py` — already implementing mandatory content assertion (verifies content-type is PDF, not merely HTTP 200) and resume-from-own-output checkpointing. Lift its shape rather than reinventing.
