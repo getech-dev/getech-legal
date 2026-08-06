@@ -12,7 +12,11 @@
  *  - inserts authority_sources with automation_status='candidate' — never 'cleared'.
  *  - reports a per-source reconciliation so staging is only deleted after proof.
  *
- * Usage (inside container):  node promote-staging.mjs /staging [--dry]
+ * Usage (inside container):  node promote-staging.mjs /staging [--dry] [--only=a,b]
+ *
+ * --only=<source-id>[,<source-id>] restricts the run to named sources. Promoting
+ * one source at a time keeps each promotion independently verifiable and stops a
+ * single bad tree from blocking the queue behind it.
  */
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -22,6 +26,10 @@ import pg from "pg";
 
 const ROOT = process.argv[2] || "/staging";
 const DRY = process.argv.includes("--dry");
+const ONLY = (() => {
+  const a = process.argv.find((x) => x.startsWith("--only="));
+  return a ? new Set(a.slice(7).split(",").map((s) => s.trim()).filter(Boolean)) : null;
+})();
 
 const need = (k) => { const v = process.env[k]; if (!v) throw new Error(`missing env ${k}`); return v; };
 const bucket = need("CLOUDFLARE_R2_BUCKET");
@@ -63,21 +71,53 @@ for (const f of (await readdir(logsDir).catch(() => []))) {
   urlFor.set(sid, m);
 }
 
+// A readdir failure mid-walk means the tree changed under us (an in-flight
+// `docker cp` did exactly this on 2026-08-06 and aborted the whole promotion,
+// leaving us-sc-code at 32/1304). Fail loudly and attributably; the caller
+// isolates it to one source instead of losing the batch.
 async function* walk(dir) {
-  for (const e of await readdir(dir, { withFileTypes: true })) {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (e) {
+    throw new Error(`walk failed at ${dir}: ${e.message} (staging tree unstable — re-sync and retry)`);
+  }
+  for (const e of entries) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) yield* walk(p); else yield p;
   }
 }
 
 const base = path.join(ROOT, process.env.CLOUDFLARE_R2_PREFIX || "getech-legal", "authority-index", "us-state");
-const sources = (await readdir(base).catch(() => [])).filter((d) => META[d]);
+const present = (await readdir(base).catch(() => [])).filter((d) => META[d]);
+const sources = ONLY ? present.filter((d) => ONLY.has(d)) : present;
+if (ONLY) {
+  const missing = [...ONLY].filter((d) => !present.includes(d));
+  if (missing.length) { console.error("requested but not staged/promotable:", missing.join(", ")); process.exit(2); }
+}
 if (!sources.length) { console.error("no promotable sources under", base); process.exit(2); }
 
 const report = [];
 for (const sid of sources) {
+ let runId = null;
+ try {
   const meta = META[sid];
   let uploaded = 0, skipped = 0, bytes = 0, failed = 0;
+
+  // OWNERSHIP GUARD (checklist A4, concurrent-session variant).
+  // On 2026-08-06 another session ingested us-tx-court-rules under adapter
+  // 'official-manifest-downloads' with stable_ids 'rule/<slug>' two minutes
+  // before this promoter wrote the SAME 19 PDFs under 'media/<id>/<file>.pdf'.
+  // Identical sha256s, different stable_id => ON CONFLICT cannot see the clash,
+  // and the corpus silently double-counts the source. Never promote over an
+  // adapter that is not ours.
+  if (!DRY) {
+    const own = await pool.query(`select adapter from authority_sources where id=$1`, [sid]);
+    const adapter = own.rows[0]?.adapter;
+    if (adapter && adapter !== "archetype-runner") {
+      throw new Error(`owned by adapter '${adapter}', not archetype-runner — another session ingested this source; refusing to promote a duplicate copy`);
+    }
+  }
 
   if (!DRY) {
     await pool.query(
@@ -89,7 +129,7 @@ for (const sid of sources) {
        "Retrieved by pattern-driven archetype runner; content-asserted and trap-tested. Status candidate: permission not certified by the ingester."]
     );
   }
-  const runId = DRY ? null : (await pool.query(
+  runId = DRY ? null : (await pool.query(
     `insert into authority_crawl_runs (source_id, run_kind, status, artifacts_planned)
      values ($1,'backfill','running',0) returning id`, [sid])).rows[0].id;
 
@@ -128,16 +168,36 @@ for (const sid of sources) {
               artifacts_downloaded=$3, artifacts_failed=$4, updated_at=now() where id=$1`,
       [runId, failed ? "partial" : "completed", uploaded, failed]);
   }
-  report.push({ source: sid, uploaded, already_present: skipped, failed, bytes });
+  // Same bytes filed under two stable_ids is a duplicate the unique index cannot
+  // catch. Report it as an anomaly rather than letting it inflate coverage.
+  let dupSha = 0;
+  if (!DRY) {
+    dupSha = Number((await pool.query(
+      `select count(*)::int c from (
+         select sha256 from authority_raw_objects where source_id=$1
+         group by sha256 having count(distinct stable_id) > 1) t`, [sid])).rows[0].c);
+    if (dupSha) console.log(`  ⚠ ${sid}: ${dupSha} sha256 value(s) filed under MORE THAN ONE stable_id — duplicate copies in corpus`);
+  }
+
+  report.push({ source: sid, uploaded, already_present: skipped, failed, bytes, cross_stable_id_duplicate_sha256: dupSha });
   console.log(`  ${sid}: uploaded=${uploaded} already=${skipped} failed=${failed} ${(bytes / 1e6).toFixed(1)}MB`);
+ } catch (e) {
+  // One unstable source must not abort the sources queued behind it.
+  if (runId && !DRY) await pool.query(
+    `update authority_crawl_runs set status='failed', finished_at=now(), updated_at=now() where id=$1`,
+    [runId]).catch(() => {});
+  report.push({ source: sid, aborted: true, error: e.message });
+  console.error(`  ✗ ${sid} ABORTED: ${e.message}`);
+ }
 }
 
 // reconciliation: DB row count must equal staged file count per source
 console.log("\n=== RECONCILIATION (staging vs corpus) ===");
-let allGood = true;
+let allGood = !report.some((r) => r.aborted);
 for (const sid of sources) {
   let onDisk = 0;
-  for await (const _ of walk(path.join(base, sid))) onDisk++;
+  try { for await (const _ of walk(path.join(base, sid))) onDisk++; }
+  catch (e) { console.log(`  ❌ ${sid}: cannot count staged files — ${e.message}`); allGood = false; continue; }
   const inDb = DRY ? 0 : Number((await pool.query(
     `select count(*)::int c from authority_raw_objects where source_id=$1`, [sid])).rows[0].c);
   const ok = DRY || inDb >= onDisk;
