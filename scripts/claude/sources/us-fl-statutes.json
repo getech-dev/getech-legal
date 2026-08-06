@@ -1,0 +1,92 @@
+{
+  "source_id": "us-fl-statutes",
+  "jurisdiction": "us-fl",
+  "corpus_type": "statute",
+  "archetype": "numbered-sequence",
+  "publisher": "Florida Legislature (Online Sunshine)",
+  "official_url": "https://www.leg.state.fl.us/statutes/",
+  "coverage_note": "Current-edition Florida Statutes (2025 edition, which Online Sunshine serves by default). Chapter-level artifacts, each carrying the FULL text of every section in the chapter plus its History notes. Online Sunshine also exposes archived editions back to 1997 via a StatuteYear selector; those are NOT captured here, and this source must never be presented as a historical series.",
+  "index_root_evidence": "Verified 2026-08-06 from the publisher page itself, not from memory: Display_Index lists all 49 titles (I..XLIX) as siblings in one nav block, and each title page lists its own chapters. The 49 seeds below were extracted from that live page. There is no 50th title and no sibling statute index.",
+  "inventory": {
+    "source": "index",
+    "index_url": [
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=I",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=II",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=III",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=IV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=IX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=V",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=VI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=VII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=VIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=X",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XIV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XIX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XL",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLIV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLIX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLVI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLVII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XLVIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XVI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XVII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XVIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXIV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXIX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXVI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXVII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXVIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXIII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXIV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXIX",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXV",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXVI",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXVII",
+      "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Index&Title_Request=XXXVIII"
+    ],
+    "extract": "URL=([0-9]{4}-[0-9]{4}/[0-9]{4}/[0-9]{4})ContentsIndex\\.html",
+    "first_page": 0,
+    "max_pages": 1
+  },
+  "url_template": "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL={n}.html",
+  "stable_id": "{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "expected_content_type": "text/html",
+    "must_contain_any": [
+      "View Entire Chapter",
+      "CHAPTER"
+    ],
+    "min_bytes": 12000
+  },
+  "trap_test": {
+    "real": "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0000-0099/0001/0001.html",
+    "fake": "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0000-0099/9999/9999.html"
+  },
+  "rate": {
+    "concurrency": 1,
+    "min_interval_ms": 3000,
+    "notes": "leg.state.fl.us publishes NO Crawl-delay: robots.txt has one User-agent:* group whose only rule is Disallow: /employees/. The 10s figure in the project brief belongs to laws.flrules.org, a DIFFERENT host. 3s at concurrency 1 is a conservative self-imposed limit, not a published one."
+  },
+  "permission": {
+    "robots_posture": "Full robots.txt read 2026-08-06. Three groups: Drifter (Disallow: /), * (Disallow: /employees/ only), SemrushBot (Disallow: /). /statutes/ is permitted for the wildcard group. Only one wildcard group present (checklist C4 checked). No Crawl-delay published.",
+    "user_agent_honest": true
+  },
+  "history_note": "2026-08-06: florida.md recorded leg.state.fl.us as UNREACHABLE (curl code 000, ECONNREFUSED 207.126.30.18:443) from both the research machine and WebFetch. From the production VPS egress it returns HTTP 200. This is checklist C2 in reverse: the earlier verdict was an egress artefact, not a publisher position, and re-testing from the real egress opened the source. TRAP: a fabricated chapter (0000-0099/9999/9999.html) returns HTTP 200 with 15407 bytes, NOT a 404. The body reads: the statute you have selected cannot be found. A status-code check or a byte-difference check would therefore have ingested invented chapters as Florida law (checklist B1/B2). The assertion is semantic instead: the markers are present on the real chapter page (real=1) and absent from the error page (fake=0). min_bytes is deliberately set BELOW the 15407-byte error page so genuinely short chapters are not dropped; the semantic marker does the discriminating."
+}
