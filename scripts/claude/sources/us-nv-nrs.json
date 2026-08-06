@@ -6,12 +6,34 @@
   "publisher": "Nevada Legislature",
   "official_url": "https://www.leg.state.nv.us/NRS/",
   "url_template": "https://www.leg.state.nv.us/NRS/NRS-{n:03d}.html",
-  "sequence": { "start": 1, "step": 1 },
-  "stop_condition": { "consecutive_misses": 40 },
+  "sequence": {
+    "start": 1,
+    "step": 1
+  },
+  "stop_condition": {
+    "consecutive_misses": 40
+  },
   "stable_id": "nrs-{n:03d}",
   "file_ext": ".html",
-  "content_assertion": { "must_contain_any": ["NRS", "Sec.", "chapter"], "min_bytes": 2000 },
-  "trap_test": { "real": "https://www.leg.state.nv.us/NRS/NRS-001.html", "fake": "https://www.leg.state.nv.us/NRS/NRS-999.html" },
-  "rate": { "concurrency": 1, "min_interval_ms": 1500 },
-  "permission": { "robots_posture": "permissive", "user_agent_honest": true }
+  "content_assertion": {
+    "must_contain_any": [
+      "NRS",
+      "Sec.",
+      "chapter"
+    ],
+    "min_bytes": 2000
+  },
+  "trap_test": {
+    "real": "https://www.leg.state.nv.us/NRS/NRS-001.html",
+    "fake": "https://www.leg.state.nv.us/NRS/NRS-999.html"
+  },
+  "rate": {
+    "concurrency": 6,
+    "min_interval_ms": 150,
+    "notes": "no published Crawl-delay; measured safe at conc=8 with zero throttling. Adaptive backoff + circuit breaker active."
+  },
+  "permission": {
+    "robots_posture": "permissive",
+    "user_agent_honest": true
+  }
 }

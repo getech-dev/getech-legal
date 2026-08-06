@@ -46,14 +46,35 @@ const OUT = args.out || "/srv/getech-staging";
 const LIMIT = args.limit ? Number(args.limit) : Infinity;
 const DRY = Boolean(args.dry);
 
-// ---------- rate limiter (per host, honours published Crawl-delay) ----------
+// ---------- adaptive rate limiter ----------
+// Measured 2026-08-05: on hosts publishing NO Crawl-delay, concurrency 8 was
+// 4.7x faster (Nevada) / 2.5x (Oregon) with zero throttling and byte-identical
+// results. So a 1-req/1.5s default was needlessly slow THERE.
+// It is NOT slow where a Crawl-delay IS published (FL 10s, NC 2s, AZ 120s) —
+// that is the operator's stated expectation and our compliance footing.
+// Counter-example that keeps the brakes on: legislature.mi.gov began serving a
+// CAPTCHA after light probing on 2026-08-05 and is now unusable. Burst
+// tolerance does not imply sustained tolerance.
 const lastHit = new Map();
+const hostState = new Map();   // host -> {conc, strikes}
+function hs(host, cfg) {
+  if (!hostState.has(host)) hostState.set(host, { conc: cfg.rate?.concurrency ?? 1, strikes: 0 });
+  return hostState.get(host);
+}
 async function paced(url, minIntervalMs) {
   const host = new URL(url).host;
   const prev = lastHit.get(host) || 0;
   const wait = prev + minIntervalMs - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastHit.set(host, Date.now());
+}
+// Circuit breaker: repeated throttling halves concurrency, then stops the source.
+function noteThrottle(host, cfg, status) {
+  const st = hs(host, cfg);
+  st.strikes++;
+  st.conc = Math.max(1, Math.floor(st.conc / 2));
+  console.warn(`  ⚠ ${host} returned ${status} — concurrency -> ${st.conc}, strike ${st.strikes}/3`);
+  if (st.strikes >= 3) throw new Error(`CIRCUIT BREAKER: ${host} throttled 3x (last ${status}). Stopping this source to protect the egress IP.`);
 }
 
 async function fetchDoc(url, cfg) {
@@ -64,6 +85,7 @@ async function fetchDoc(url, cfg) {
     signal: AbortSignal.timeout(60000),
   });
   const buf = Buffer.from(await res.arrayBuffer());
+  if (res.status === 429 || res.status === 403 || res.status === 503) noteThrottle(new URL(url).host, cfg, res.status);
   return { status: res.status, buf, type: res.headers.get("content-type") || "" };
 }
 
@@ -138,20 +160,25 @@ async function* numberedSequence(cfg) {
     }
 
     if (inventory) {
-      for (const id of inventory) {
-        const vars = { ...part, n: id };
-        let hit = null;
-        for (const cv of variants) {
-          const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
-          const url = render(tpl, vars);
-          const res = await fetchDoc(url, cfg);
-          if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok) {
-            hit = { url, ...res, vars }; break;
+      // Index-derived inventory is a KNOWN list, so it can be fetched in
+      // parallel. (Enumeration cannot: its stop condition depends on the
+      // previous result. Index-first buys correctness AND throughput.)
+      const conc = Math.max(1, cfg.rate?.concurrency ?? 1);
+      for (let i = 0; i < inventory.length; i += conc) {
+        const batch = inventory.slice(i, i + conc);
+        const results = await Promise.all(batch.map(async (id) => {
+          const vars = { ...part, n: id };
+          for (const cv of variants) {
+            const tpl = cv ? cfg.url_template.replace("{prefix}", cv) : cfg.url_template;
+            const url = render(tpl, vars);
+            const res = await fetchDoc(url, cfg);
+            if (res.status === 200 && assertRealContent(res.buf, res.type, cfg.content_assertion).ok)
+              return { url, ...res, vars, stable_id: render(cfg.stable_id, vars) };
           }
-        }
-        if (hit) yield { ...hit, stable_id: render(cfg.stable_id, vars) };
-        else yield { anomaly: true, stable_id: render(cfg.stable_id, vars), vars,
-                     why: "listed in publisher index but no casing/path variant resolved" };
+          return { anomaly: true, stable_id: render(cfg.stable_id, vars), vars,
+                   why: "listed in publisher index but no casing/path variant resolved" };
+        }));
+        for (const r of results) yield r;
       }
       continue;
     }

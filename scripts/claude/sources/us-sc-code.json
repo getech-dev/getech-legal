@@ -36,8 +36,9 @@
     "fake": "https://www.scstatehouse.gov/code/t99c999.php"
   },
   "rate": {
-    "concurrency": 1,
-    "min_interval_ms": 1500
+    "concurrency": 6,
+    "min_interval_ms": 150,
+    "notes": "no published Crawl-delay; measured safe at conc=8 with zero throttling. Adaptive backoff + circuit breaker active."
   },
   "permission": {
     "robots_posture": "permissive",

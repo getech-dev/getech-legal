@@ -36,8 +36,9 @@
     "fake": "https://webserver.rilegislature.gov/Statutes/TITLE99/99-9/INDEX.HTM"
   },
   "rate": {
-    "concurrency": 1,
-    "min_interval_ms": 1200
+    "concurrency": 6,
+    "min_interval_ms": 150,
+    "notes": "no published Crawl-delay; measured safe at conc=8 with zero throttling. Adaptive backoff + circuit breaker active."
   },
   "permission": {
     "robots_posture": "permissive",

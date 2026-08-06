@@ -1,14 +1,39 @@
 {
-  "source_id": "us-or-oar", "jurisdiction": "us-or", "corpus_type": "regulation",
+  "source_id": "us-or-oar",
+  "jurisdiction": "us-or",
+  "corpus_type": "regulation",
   "archetype": "numbered-sequence",
   "publisher": "Oregon Secretary of State (Oregon Administrative Rules)",
   "official_url": "https://secure.sos.state.or.us/oard/ruleSearch.action",
   "url_template": "https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter={n}",
-  "sequence": { "start": 1, "step": 1 },
-  "stop_condition": { "consecutive_misses": 25 },
-  "stable_id": "oar-chapter-{n}", "file_ext": ".html",
-  "content_assertion": { "must_contain_any": ["Division", "Rule", "OAR"], "min_bytes": 2000 },
-  "trap_test": { "real": "https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=1", "fake": "https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=99999" },
-  "rate": { "concurrency": 1, "min_interval_ms": 2000 },
-  "permission": { "robots_posture": "permissive", "user_agent_honest": true }
+  "sequence": {
+    "start": 1,
+    "step": 1
+  },
+  "stop_condition": {
+    "consecutive_misses": 25
+  },
+  "stable_id": "oar-chapter-{n}",
+  "file_ext": ".html",
+  "content_assertion": {
+    "must_contain_any": [
+      "Division",
+      "Rule",
+      "OAR"
+    ],
+    "min_bytes": 2000
+  },
+  "trap_test": {
+    "real": "https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=1",
+    "fake": "https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=99999"
+  },
+  "rate": {
+    "concurrency": 6,
+    "min_interval_ms": 150,
+    "notes": "no published Crawl-delay; measured safe at conc=8 with zero throttling. Adaptive backoff + circuit breaker active."
+  },
+  "permission": {
+    "robots_posture": "permissive",
+    "user_agent_honest": true
+  }
 }
