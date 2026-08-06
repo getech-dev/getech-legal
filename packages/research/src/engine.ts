@@ -161,7 +161,7 @@ export function providerStatuses(): ProviderStatus[] {
     { provider: "govinfo", label: "govinfo", jurisdiction: "us", covers: "US Code, Public Laws, Statutes at Large", ...govinfoConnected() },
     { provider: "ecfr", label: "eCFR", jurisdiction: "us", covers: "US federal regulations, as codified", ...ecfrConnected() },
     { provider: "federalregister", label: "Federal Register", jurisdiction: "us", covers: "US federal final rules, as made", ...federalRegisterConnected() },
-    { provider: "vaquill", label: "Vaquill", jurisdiction: "us", covers: "US state statutes (50 states), regulations (45), constitutions", ...vaquillConnected() },
+    { provider: "vaquill", label: "Vaquill", jurisdiction: "us", covers: "US state statutes, regulations (45 states), constitutions — subscription not funded", ...vaquillConnected() },
     { provider: "openuslaw", label: "Open US Law", jurisdiction: "us", covers: "US state statutes (53 jurisdictions) + constitutions (52) — no regulations, no court rules", ...openUsLawConnected() },
     { provider: "justicelaws", label: "Justice Laws", jurisdiction: "ca", covers: "Canadian federal statutes", ...justiceLawsConnected() },
     { provider: "canlii", label: "CanLII", jurisdiction: "ca", covers: "Canadian identity validation + citator metadata", ...canliiConnected() },
