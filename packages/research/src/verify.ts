@@ -26,7 +26,10 @@ import { resolveUkNeutralCitation } from "./providers/findcaselaw";
 import { resolveCelex, resolveEcli } from "./providers/eurlex";
 import { resolveEchrEcli } from "./providers/hudoc";
 import { resolveCfrNode } from "./providers/ecfr";
-import { resolveStateCitation } from "./providers/vaquill";
+// Resolved against the LOCAL corpus, not the commercial API. Same contract,
+// same null-means-unavailable semantics — but free and offline, so it can run on
+// every state citation a model emits rather than being rationed by credits.
+import { resolveStateCitation } from "./providers/open-us-law";
 
 const CA_NEUTRAL_RE = /\b(\d{4})\s+(SCC|FCA|FC|ONCA|ONSC|BCCA|BCSC|ABCA|ABQB|ABKB|SKCA|MBCA|NSCA|NBCA|QCCA|QCCS)\s+\d{1,4}\b/g;
 // UK neutral citations, in the three shapes the numbering actually takes:

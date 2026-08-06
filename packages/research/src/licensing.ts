@@ -182,6 +182,26 @@ export const PROVIDER_LICENCES: Record<ProviderId, ProviderLicence> = {
     reviewed: null,
     note: "Outstanding: read the commercial terms, checking redistribution of retrieved text and any model-input restriction. Paid API whose stated purpose is programmatic access, so it runs meanwhile per the honesty rule above.",
   },
+  openuslaw: {
+    instrument: "CC BY 4.0 (compilation) over public-domain statutory text",
+    url: "https://huggingface.co/datasets/vaquill/open-us-law",
+    // Read 6 August 2026 from the dataset card and the mirror manifest at
+    // oss-data-us.vaquill.ai/index.json, which states the split expressly:
+    // "license_data": "CC-BY-4.0", "license_scripts": "Apache-2.0", over text
+    // that is public domain under the government edicts doctrine (Georgia v.
+    // Public.Resource.Org, 590 U.S. 255 (2020)). CC BY 4.0 grants reproduction,
+    // adaptation and commercial use with no computational-analysis carve-out —
+    // the material difference from the Open Justice Licence above — so the one
+    // thing this engine does to every source it touches is covered on the face
+    // of the licence rather than by inference.
+    computationalUse: "granted",
+    attribution:
+      "State statutory text from the Open US Law corpus (Vaquill AI), CC BY 4.0. Snapshot v2026.07; not current law and not legal advice.",
+    attributionUrl: "https://huggingface.co/datasets/vaquill/open-us-law",
+    reviewed: "2026-08-06",
+    note:
+      "Attribution is a CONDITION of the compilation licence, not a courtesy, and the snapshot version belongs in it: the corpus is a dated archive, so a notice that omits which snapshot was used misstates what the reader is looking at.",
+  },
   federalregister: {
     instrument: "Federal Register (Office of the Federal Register) terms of use",
     url: "https://www.federalregister.gov/reader-aids/developer-resources",

@@ -35,6 +35,10 @@ import { searchUsRegulations, ecfrConnected } from "./providers/ecfr";
 import { searchUsFederalRules, federalRegisterConnected } from "./providers/federalregister";
 import { searchUsStatutes, fetchGranuleText, govinfoConnected } from "./providers/govinfo";
 import { searchUsStateLaw, vaquillConnected } from "./providers/vaquill";
+import {
+  openUsLawConnected,
+  searchUsStateLaw as searchOpenUsStateLaw,
+} from "./providers/open-us-law";
 import { searchCaStatutes, justiceLawsConnected } from "./providers/justicelaws";
 import { canliiConnected } from "./providers/canlii";
 import { searchCaOpenCaseLaw, a2ajConnected } from "./providers/a2aj";
@@ -104,6 +108,11 @@ const SWEEPS: SweepDef[] = [
   { provider: "ecfr", label: "US federal regulations — eCFR", jurisdiction: "us", run: (q) => searchUsRegulations(q) },
   { provider: "federalregister", label: "US federal rules as made — Federal Register", jurisdiction: "us", run: (q) => searchUsFederalRules(q) },
   { provider: "vaquill", label: "US state statutes & regulations — Vaquill", jurisdiction: "us", run: (q, forum) => searchUsStateLaw(q, forum) },
+  // Runs ALONGSIDE Vaquill, not instead of it, until the two have been compared
+  // on real questions. Cancelling a $10,000 subscription on the strength of an
+  // untested replacement would be a cost saving that reads as a coverage
+  // collapse, and this corpus genuinely cannot answer a regulation question.
+  { provider: "openuslaw", label: "US state statutes & constitutions — Open US Law", jurisdiction: "us", run: (q, forum) => searchOpenUsStateLaw(q, forum) },
   { provider: "justicelaws", label: "Canadian federal statutes — Justice Laws", jurisdiction: "ca", run: (q) => searchCaStatutes(q) },
   { provider: "a2aj", label: "Canadian judgments — A2AJ + CanLII validation", jurisdiction: "ca", run: (q) => searchCaOpenCaseLaw(q) },
   { provider: "legislation", label: "UK legislation — legislation.gov.uk", jurisdiction: "uk", run: (q) => searchUkLegislation(q) },
@@ -117,7 +126,7 @@ const SWEEPS: SweepDef[] = [
 export function providerAppliesToSystems(provider: ProviderId, governing: readonly LegalSystem[]): boolean {
   if (governing.length === 0) return true;
   if (["govinfo", "ecfr", "federalregister"].includes(provider)) return governing.includes("us-fed");
-  if (provider === "vaquill") return governing.includes("us-state");
+  if (provider === "vaquill" || provider === "openuslaw") return governing.includes("us-state");
   if (provider === "scotcourts") return governing.includes("uk-sc");
   if (provider === "judiciaryni") return governing.includes("uk-ni");
   // The European bucket splits here. Strasbourg is engaged on any UK matter
@@ -153,6 +162,7 @@ export function providerStatuses(): ProviderStatus[] {
     { provider: "ecfr", label: "eCFR", jurisdiction: "us", covers: "US federal regulations, as codified", ...ecfrConnected() },
     { provider: "federalregister", label: "Federal Register", jurisdiction: "us", covers: "US federal final rules, as made", ...federalRegisterConnected() },
     { provider: "vaquill", label: "Vaquill", jurisdiction: "us", covers: "US state statutes (50 states), regulations (45), constitutions", ...vaquillConnected() },
+    { provider: "openuslaw", label: "Open US Law", jurisdiction: "us", covers: "US state statutes (53 jurisdictions) + constitutions (52) — no regulations, no court rules", ...openUsLawConnected() },
     { provider: "justicelaws", label: "Justice Laws", jurisdiction: "ca", covers: "Canadian federal statutes", ...justiceLawsConnected() },
     { provider: "canlii", label: "CanLII", jurisdiction: "ca", covers: "Canadian identity validation + citator metadata", ...canliiConnected() },
     { provider: "a2aj", label: "A2AJ", jurisdiction: "ca", covers: "Canadian judgment text (29 collections; mixed upstream terms)", ...a2ajConnected() },

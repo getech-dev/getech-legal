@@ -156,6 +156,7 @@ const PROVIDER_SYSTEM: Partial<Record<ProviderId, LegalSystem>> = {
   // statutes, state regulations, state constitutions and state court rules and
   // nothing else, so every source it returns is state law by construction.
   vaquill: "us-state",
+  openuslaw: "us-state",
   eurlex: "eu",
   hudoc: "echr",
   justicelaws: "ca-fed",

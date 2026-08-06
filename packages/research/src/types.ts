@@ -8,6 +8,7 @@ export const ALLOWED_PROVIDERS = [
   "ecfr",
   "federalregister",
   "vaquill",
+  "openuslaw",
   "canlii",
   "a2aj",
   "justicelaws",
