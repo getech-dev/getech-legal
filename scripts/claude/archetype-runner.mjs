@@ -322,8 +322,20 @@ if (nums.length) {
   const sorted = [...new Set(nums)].sort((a, b) => a - b);
   for (let i = sorted[0]; i <= sorted[sorted.length - 1]; i++) if (!sorted.includes(i)) gaps.push(i);
 }
+// Completeness means different things per inventory source, and conflating
+// them is how a good run looks broken (or a bad run looks fine):
+//  - index mode: complete IFF every id the publisher listed resolved, i.e.
+//    anomalies == 0. Numeric "gaps" are the PUBLISHER's non-contiguous
+//    numbering (Nevada has 166 with zero anomalies) and are informational.
+//  - enumeration mode: there is no independent expectation, so contiguity is
+//    the only (weak) signal available and gaps are genuinely suspicious.
+const indexMode = cfg.inventory?.source === "index";
+const completeness = indexMode
+  ? (anomalies.length === 0 ? "COMPLETE-vs-publisher-index" : "INCOMPLETE-vs-publisher-index")
+  : "UNVERIFIED-no-index";
 const summary = {
   source_id: cfg.source_id, corpus_type: cfg.corpus_type, jurisdiction: cfg.jurisdiction,
+  completeness,
   artifacts: n, bytes, gaps: gaps.length, gap_sample: gaps.slice(0, 20),
   inventory_source: cfg.inventory?.source || "enumeration",
   anomalies: anomalies.length, anomaly_sample: anomalies.slice(0, 10),
@@ -333,6 +345,9 @@ const summary = {
 };
 await log({ event: "summary", ...summary });
 console.log(JSON.stringify(summary, null, 2));
-if (gaps.length) console.warn(`⚠ ${gaps.length} sequence gaps — investigate, do NOT treat as absence (check filename casing).`);
+if (gaps.length) {
+  if (indexMode) console.log(`ℹ ${gaps.length} numeric gaps — publisher numbering is non-contiguous. Not missing documents (anomalies=${anomalies.length}).`);
+  else console.warn(`⚠ ${gaps.length} sequence gaps in ENUMERATION mode — cannot distinguish absence from wrong convention. Configure an index.`);
+}
 if (anomalies.length) console.warn(`⚠ ${anomalies.length} anomalies: listed by the publisher but unresolved. NOT absence.`);
 if (collisions.length) { console.error(`✗ ${collisions.length} stable-id collisions — corpus would look complete while missing documents. FAILING.`); process.exitCode = 1; }
