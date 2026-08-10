@@ -19,7 +19,7 @@ import {
   type LegalSystem,
 } from "../legal-system";
 
-const AUTHORITY_KINDS: NamedAuthority["kind"][] = ["us-code", "cfr", "uk-legislation", "other"];
+const AUTHORITY_KINDS: NamedAuthority["kind"][] = ["us-code", "us-state", "us-case", "cfr", "uk-legislation", "other"];
 const MAX_AUTHORITIES = 8;
 
 /**
@@ -78,18 +78,26 @@ function namedAuthorities(value: unknown): NamedAuthority[] {
       title: field("title"),
       provision: field("provision"),
       instrument: field("instrument"),
+      caseName: field("caseName"),
     };
-    // Only the two kinds the targeted lane can actually fetch. `cfr` is a valid
-    // thing for a lawyer to name and eCFR has no citation resolver we have
-    // verified, so it is left to the ordinary sweep rather than carried here and
-    // reported as a miss on every run.
     const resolvable =
       kind === "uk-legislation"
         ? Boolean(authority.instrument && authority.provision)
         : kind === "us-code"
           ? Boolean(authority.title && authority.provision)
-          : false;
-    if (resolvable) out.push(authority);
+          : kind === "cfr"
+            ? Boolean(authority.title && authority.provision)
+            : kind === "us-case"
+              ? Boolean(authority.caseName)
+              : kind === "us-state"
+                ? Boolean(authority.citation)
+                : false;
+    if (resolvable) {
+      const key = `${kind}:${(authority.caseName ?? citation).toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}`;
+      if (!out.some((item) => `${item.kind}:${(item.caseName ?? item.citation).toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}` === key)) {
+        out.push(authority);
+      }
+    }
   }
   return out;
 }

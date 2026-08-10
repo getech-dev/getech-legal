@@ -339,6 +339,12 @@ const SERIF = "font-family:Georgia,'Times New Roman',serif";
 export const TRUST_LINE =
   "Research support for lawyer review — not legal advice. Verify before reliance.";
 
+// Re-exported so document consumers get the caveat from the same module that
+// builds the document, and cannot end up with the text and the placement rule
+// coming from different versions.
+export { MANDATORY_CAVEAT } from "./caveat";
+import { MANDATORY_CAVEAT as CAVEAT } from "./caveat";
+
 /**
  * The memo as a document, in both clipboard flavours.
  *
@@ -390,6 +396,9 @@ export function memoToDocument(
           `<p style="${SERIF};font-size:8.5pt;color:#666;margin:2pt 0 0">${escapeHtml(n)}</p>`,
       )
       .join("") +
+    // The mandatory caveat is the LAST text of every export. Nothing — not a
+    // notice, not a signature line — may follow it.
+    `<p style="${SERIF};font-size:9pt;color:#444;margin:12pt 0 0">${escapeHtml(CAVEAT)}</p>` +
     `</div>`;
 
   const text =
@@ -400,7 +409,8 @@ export function memoToDocument(
     `\n\n${"-".repeat(24)}\n` +
     memo.footnotes.map((n) => `${n.n}. ${footnoteToText(n)}`).join("\n") +
     `\n\n${TRUST_LINE}` +
-    (notices.length > 0 ? `\n${notices.join("\n")}` : "");
+    (notices.length > 0 ? `\n${notices.join("\n")}` : "") +
+    `\n\n${CAVEAT}`;
 
   return { html, text };
 }

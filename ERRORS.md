@@ -1,5 +1,71 @@
 # ERRORS.md — approaches that failed, and what worked instead
 
+## A cwd-relative env file under an npm workspace (2026-08-10)
+
+**Didn't work.** `loadEnvFile(".env.local")` in the research check scripts, with
+the ENOENT deliberately swallowed so CI could inject secrets directly. Every one
+of these scripts is invoked as `npm run check --workspace @getech/research`,
+which sets the working directory to `packages/research` — where there is no
+`.env.local`. The file was therefore NEVER loaded on any developer machine, and
+the catch made it silent.
+
+**How it surfaced.** A provider report reading
+`openuslaw [error] DATABASE_URL is required` next to a `DATABASE_URL` that is
+plainly set, 119 characters long, in the root `.env.local`. Confirmed by running
+the same loader from the workspace directory: ENOENT, `DATABASE_URL` absent,
+while `OPENAI_API_KEY` was present from the ambient shell — a partially
+configured environment, which is worse than an empty one because some things
+work.
+
+**What this invalidated.** Live provider observations were measuring an
+unconfigured environment. Some of the standing "42/50 observed" failures are
+therefore configuration, not upstream outage, and the earlier readings cannot be
+cited as evidence about provider health.
+
+**What worked.** `src/load-env.ts` resolves the file relative to the MODULE,
+walking up to the repository root (the package.json declaring workspaces), and
+returns whether it loaded. `run.ts` prints a warning when it did not; the
+readiness harness REFUSES to run a scored matrix without it, because missing
+credentials would make every repository report a failure and those failures
+would be written into artifacts as though they were findings about the law.
+
+**Note for next time.** The previous fix here has a comment saying it fixed
+exactly this problem — `tsx --env-file-if-exists` silently leaving checks
+without credentials. It did, for `npx tsx path/to/script.ts` from the root. It
+did not survive being invoked through a workspace. **Never resolve a config file
+against the working directory in a monorepo**, and never swallow a
+config-not-found error: a credential that fails to LOAD must be louder than one
+that is merely absent, because the first is a lie about what was tested.
+
+
+## Reserving a budget AFTER measuring against it (2026-08-10)
+
+**Didn't work.** `untrustedReferenceBlock` was written to fix exactly one bug —
+the uploaded-document fence overflowing its 50,000-char budget and losing its
+closing delimiter — and the first version overflowed the budget itself. It
+computed `perDocument`, cut each document to it, and then appended
+`"\n> [document truncated for length]"` (34 chars) to every truncated one. Four
+documents therefore ran ~136 chars over the ceiling the function exists to
+enforce. The single-unbroken-line case overran too: with no newline to cut on,
+the fallback kept the full `perDocument` slice and still appended the note.
+
+**What worked.** Reserve the note's length out of the per-document budget
+BEFORE slicing: `room = max(0, perDocument - TRUNCATION_NOTE.length)`. The
+constant is now named and commented at its definition so the reservation is
+visible where the length is.
+
+**Why it was caught.** The invariants were written before the fix was trusted,
+including the exact overflow shape (4 documents at the 15,000-char extraction
+ceiling) and the degenerate one (a single 80,000-char line with no newline).
+Both went red on the first run. Had the checks only asserted "the block closes"
+— the bug being fixed — the new overflow would have shipped green.
+
+**Note for next time.** When a function's whole job is enforcing a limit,
+assert the limit itself, not only the symptom that motivated the work. And any
+string appended after a budget calculation has to be subtracted from that
+budget first: measure, reserve, then cut.
+
+
 ## Embedding 2M sections before verifying 20 of them (2026-08-07)
 
 **Didn't work.** A 2,046,009-section embedding run completed with **zero errors,

@@ -40,6 +40,7 @@
 // can break a legal research run is worse than no reranker.
 
 import type { LegalSource } from "./types";
+import { activeProvider } from "./model";
 
 const ENDPOINT = "https://api.openai.com/v1/chat/completions";
 
@@ -74,6 +75,10 @@ export async function rerankSources(
   signal?: AbortSignal,
 ): Promise<RerankOutcome> {
   const started = Date.now();
+  // The stand-in provider does no ranking, and a live call here would spend a
+  // credential the scripted lane exists to avoid needing. Input order stands,
+  // which is this module's contract on every other failure path too.
+  if (activeProvider() === "scripted") return { sources, applied: false, ms: 0 };
   const key = process.env.OPENAI_API_KEY;
   // No key, nothing to rank, or only one candidate: the input order is the answer.
   if (!key || sources.length < 2) return { sources, applied: false, ms: 0 };

@@ -10,18 +10,22 @@ Getech is a legal research and brainstorming assistant. It retrieves authority, 
 
 ## 2. Current position and work remaining
 
-As at 10 August 2026:
+As at 10 August 2026 (evening; measured, not carried forward):
 
-- Deterministic research checks pass: **408/408**.
-- Live provider observations are **43/50**; the seven observed failures are the deliberately unavailable Canadian/CanLII paths. Observations are diagnostics, not substitutes for scored end-to-end runs.
+- Deterministic research checks pass: **428/428**, including the mandatory-caveat, untrusted-document, readiness-arithmetic, and model-provider invariants added on 10 August. The 408/408 previously recorded here did not correspond to any current executable run and should not be cited.
+- Live provider observations are **43/50**, and all seven failures are the deliberately unavailable Canadian/CanLII paths. Observations are diagnostics, not substitutes for scored end-to-end runs.
+- **Earlier observation counts in this document were measured without `.env.local` loaded** and must not be cited. `loadEnvFile(".env.local")` resolved against the working directory, which is `packages/research` under an npm workspace, so the file was never found and the ENOENT was swallowed. Providers ran on a partially configured ambient environment: `DATABASE_URL` absent (Open US Law reported "DATABASE_URL is required" against a value that was plainly set), while other variables happened to be present. Fixed in `packages/research/src/load-env.ts`, which resolves from the module to the workspace root and reports the outcome; the readiness harness now refuses a scored matrix when the file is missing, because absent credentials would write configuration failures into artifacts as evidence about the law.
 - TypeScript, ESLint, and the production build pass.
-- The complete 30-scenario development and 30-scenario held-out matrices have not received a valid funded-model run and certification.
-- The configured OpenAI key authenticates, but the associated project/account currently returns `credit_balance_exhausted`. This blocks paid synthesis and evaluator runs.
+- The scenario matrices now exist and are frozen: development `dev-v1.0.0` (35 scenarios, including the supplied-authority suite) and held-out `heldout-v1.0.0` (30 scenarios), hashes in `packages/research/scenarios/FREEZE.md`. The runner documented in §7–§8 (`npm run check:research-readiness`) is implemented. Neither matrix has received a valid funded-model run.
+- The mandatory closing caveat (§16) is now implemented as the final text of the on-screen results column and both export flavours, with deterministic regression checks. Before 10 August it existed only in this document.
+- The configured OpenAI key authenticates, but the associated project/account returns `credit_balance_exhausted` (verified by a minimal paid probe on 10 August). This blocks paid alignment, synthesis, verification, and matrix runs.
 - Human legal-expert calibration and the reconciled independent review record are not complete.
 - ECHR/HUDOC commercial computational reuse is not approved. ECHR must remain excluded from release claims until written permission or a lawfully reusable replacement source is documented and tested.
 - CanLII is not configured. Canadian coverage must be described as unavailable/coming soon until a key and passing tests exist.
 - The dirty worktree contains unrelated user material. Only reviewed legal-research changes may be staged.
 - The exact Coolify/InterServer service, production environment, health endpoint, and rollback target still need to be positively identified before deployment.
+- **Scored matrices cannot be run from a developer machine.** Verified 10 August by an end-to-end scripted run: `COURTLISTENER_COMMERCIAL_ACCESS_APPROVED` is deliberately `false` locally so no token is sent and full opinion text is unavailable (40 results arrived, 0 substantive); Vaquill is unfunded; and the Open US Law corpus is reachable only on the VPS Docker network. The engine behaved correctly throughout — it refused to treat search snippets as evidence, asserted nothing, and held every critical invariant — but a matrix run from a laptop produces evidence-free scenarios. Matrices must run where the repositories are genuinely reachable.
+- A model provider abstraction (`packages/research/src/model.ts`) now selects OpenAI or Anthropic via `RESEARCH_MODEL_PROVIDER`, with a credentialless `scripted` stand-in for pipeline testing. A run on any provider other than the shipping one validates the pipeline and cannot certify the candidate; the packet fingerprint records this and the gate fails the provenance rows accordingly. Claude subscription/OAuth tokens are refused in code as backend credentials.
 
 Therefore the present release verdict is **HOLD**. The remaining sequence is: restore model funding, run and correct both matrices, complete expert calibration and independent review, audit the change set, integrate through staging, deploy, and pass live smoke tests.
 
@@ -107,7 +111,8 @@ Useful controls:
 - `READINESS_LIMIT=<n>` bounds cost while diagnosing.
 - `READINESS_REUSE=1` reuses only artifacts whose packet hash, rubric, code/model fingerprint, and configuration are current.
 - `READINESS_US_MIN_INTERVAL_MS` controls US provider pacing; the multi-scenario default is 360000 ms. Do not reduce it below provider terms or observed safe limits.
-- Redacted artifacts are written under `%TEMP%\getech-readiness-artifacts`.
+- Redacted artifacts are written under `%TEMP%\getech-readiness-artifacts` (override with `READINESS_ARTIFACT_DIR`).
+- Rubric scores are ingested with `npm run check:research-readiness -- score <scores.json>` — each entry must reference the exact packet hash, carry the judge's model/method fingerprint, and quote packet evidence per dimension. `npm run check:research-readiness -- report` computes the aggregate gate table and verdict; it treats a missing held-out run, missing scores, or missing certification as HOLD, never as passed. The run command stops on the first model-billing failure rather than spending every scenario against a dead account.
 
 Inspect the saved packet, not only the numerical score. Confirm that retrieved passages actually support propositions; citations open to the right records; binding/persuasive labels are correct; adverse authority is prominent; the application uses supplied facts; limitations are specific; and the caveat is last.
 

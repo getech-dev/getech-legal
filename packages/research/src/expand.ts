@@ -207,7 +207,10 @@ const CONCEPTS: Concept[] = [
   {
     id: "limitation-periods",
     triggers: ["limitation period", "statute of limitations", "time barred", "prescription"],
-    phrasings: ["limitation period", "accrual of the cause of action", "time limit for bringing proceedings"],
+    // Keep the generic bridge neutral. "Accrual of the cause of action" is a
+    // useful civil-tort phrase, but it polluted employment-tribunal and public-
+    // law searches whenever an alignment plan correctly mentioned a deadline.
+    phrasings: ["limitation period", "time limit for bringing proceedings"],
   },
   {
     id: "directors-duties",
@@ -259,7 +262,10 @@ const CONCEPTS: Concept[] = [
   },
   {
     id: "damages-remoteness",
-    triggers: ["damages", "remoteness", "consequential loss", "mitigation", "expectation loss"],
+    // A bare request for damages appears in virtually every practice area. It
+    // must not inject contract-remoteness vocabulary into tort, criminal,
+    // immigration, employment, or public-law retrieval.
+    triggers: ["remoteness", "consequential loss", "expectation loss"],
     phrasings: [
       "reasonable contemplation of the parties",
       "duty to mitigate",
@@ -280,7 +286,10 @@ const CONCEPTS: Concept[] = [
   },
   {
     id: "negligence-duty",
-    triggers: ["negligence", "duty of care", "standard of care", "causation", "foreseeability"],
+    // Causation and foreseeability are cross-cutting legal ideas. Activating a
+    // negligence expansion from either word alone produced duty-of-care results
+    // for TUPE dismissals and other unrelated matters.
+    triggers: ["negligence", "duty of care", "standard of care"],
     phrasings: [
       "existence of a duty of care",
       "reasonable foreseeability of harm",

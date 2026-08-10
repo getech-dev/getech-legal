@@ -11,6 +11,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspace @getech/web",
     "check:research": "npm run check --workspace @getech/research",
+    "check:research-readiness": "npm run check:readiness --workspace @getech/research --",
     "pilot:create": "node scripts/create-pilot-user.mjs"
   },
   "engines": { "node": ">=20.9.0" },

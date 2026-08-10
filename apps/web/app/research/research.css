@@ -1362,6 +1362,14 @@ button.rs-sweepline:hover {
 .rs-attrib a:hover {
   text-decoration-color: currentColor;
 }
+/* The mandatory closing caveat. Prescribed wording, so NOT uppercased, and it
+   is the last thing in the results column — quiet but fully readable. */
+.rs-caveat {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
 
 /* ------------------------------------------------- the desk: light, closed
    A drawer over the paper, not a second rail. Closed until asked for. */

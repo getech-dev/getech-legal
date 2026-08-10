@@ -185,10 +185,30 @@ export async function run(): Promise<void> {
     0,
   );
   invariant(
-    "a case is not a targetable authority",
+    "a lawyer-supplied US case with an explicit identity is targetable",
+    plan({ namedAuthorities: [{ citation: "Case v. Montana", kind: "us-case", caseName: "Case v. Montana" }] })
+      .namedAuthorities.map((authority) => authority.caseName),
+    ["Case v. Montana"],
+  );
+  invariant(
+    "an incomplete case identity is dropped rather than guessed",
+    plan({ namedAuthorities: [{ citation: "the emergency-aid case", kind: "us-case" }] })
+      .namedAuthorities.length,
+    0,
+  );
+  invariant(
+    "an unsupported other authority cannot enter targeted retrieval",
     plan({ namedAuthorities: [{ citation: "Donoghue v Stevenson", kind: "other" }] })
       .namedAuthorities.length,
     0,
+  );
+  invariant(
+    "duplicate supplied authorities are fetched only once",
+    plan({ namedAuthorities: [
+      { citation: "Case v. Montana", kind: "us-case", caseName: "Case v. Montana" },
+      { citation: "CASE V MONTANA", kind: "us-case", caseName: "CASE V MONTANA" },
+    ] }).namedAuthorities.length,
+    1,
   );
 
   heading("Provider-load budget");
@@ -355,6 +375,31 @@ export async function run(): Promise<void> {
       ["us"],
     ).concepts.includes("confidential-information-customer-relationships"),
   );
+  const employmentDeadline = expandQuery(
+    "What limitation periods and causation questions govern a transfer-related dismissal and its damages?",
+    ["uk"],
+  );
+  invariantTrue(
+    "employment deadlines do not inject tort duty or contract-remoteness vocabulary",
+    !employmentDeadline.concepts.includes("negligence-duty") &&
+      !employmentDeadline.concepts.includes("damages-remoteness") &&
+      !employmentDeadline.phrases.includes("accrual of the cause of action"),
+    employmentDeadline.concepts.join(", "),
+  );
+  invariantTrue(
+    "an actual negligence issue still expands into duty-of-care vocabulary",
+    expandQuery(
+      "Does the defendant owe a duty of care in negligence and what standard of care applies?",
+      ["uk"],
+    ).concepts.includes("negligence-duty"),
+  );
+  invariantTrue(
+    "an actual contract-remoteness issue still expands into contemplation and mitigation vocabulary",
+    expandQuery(
+      "Are the claimed consequential losses too remote or outside the parties' expectation loss?",
+      ["uk"],
+    ).concepts.includes("damages-remoteness"),
+  );
   invariant(
     "A parallel Delaware and California matter searches both state corpora in forum order",
     stateCodesOf("Delaware Court of Chancery; parallel proceedings in California"),
@@ -426,6 +471,24 @@ export async function run(): Promise<void> {
     groundPropositionChecks(
       [{ index: 0, supported: true, reason: "model said yes", supportingQuote: "not in evidence" }],
       [{ text: "Rule", sourceIds: [EVIDENCE[0].id], adverse: false }],
+      [EVIDENCE[0]],
+    )[0]?.supported,
+    false,
+  );
+  invariant(
+    "A supported research-record uncertainty requires no fabricated authority quote",
+    groundPropositionChecks(
+      [{ index: 0, supported: true, reason: "inventory confirms the gap", supportingQuote: "" }],
+      [{ text: "No state statute was retrieved.", sourceIds: [EVIDENCE[0].id], adverse: false, propositionKind: "uncertainty" }],
+      [EVIDENCE[0]],
+    )[0]?.supported,
+    true,
+  );
+  invariant(
+    "A research-record uncertainty cannot masquerade as an authority quotation",
+    groundPropositionChecks(
+      [{ index: 0, supported: true, reason: "model said yes", supportingQuote: EVIDENCE[0].excerpt.slice(0, 20) }],
+      [{ text: "No state statute was retrieved.", sourceIds: [EVIDENCE[0].id], adverse: false, propositionKind: "uncertainty" }],
       [EVIDENCE[0]],
     )[0]?.supported,
     false,

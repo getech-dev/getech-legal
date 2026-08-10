@@ -15,11 +15,9 @@
 // system that only returns what it was told about is a very expensive
 // photocopier.
 //
-// TWO REPOSITORIES PUBLISH A RESOLVER WE CAN USE, and they are the two that
-// carry legislation: govinfo for the US Code and legislation.gov.uk for UK Acts.
-// Case law is deliberately not here. A case name is not a resolvable address,
-// the citation formats vary by court, and getting it wrong means fetching the
-// wrong judgment and presenting it as the one the lawyer asked for.
+// Each supported authority class is resolved against an approved repository:
+// legislation by provision, and US cases by a conservative exact-name match.
+// A supplied document is therefore a lead, never self-authenticating evidence.
 
 import type { NamedAuthority } from "./alignment/types";
 import type { Jurisdiction, LegalSource } from "./types";
@@ -120,7 +118,10 @@ export async function fetchNamedAuthorities(
       outcomes.push({
         citation: authority.citation,
         resolved: false,
-        detail: "the repository has no such provision under that name",
+        detail:
+          authority.kind === "us-case"
+            ? "the repository has no opinion matching that supplied case name"
+            : "the repository has no such provision under that supplied citation",
       });
       return;
     }

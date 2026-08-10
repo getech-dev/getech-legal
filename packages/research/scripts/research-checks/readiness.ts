@@ -1,0 +1,744 @@
+// The executable readiness harness the runbook documents as
+// `npm run check:research-readiness`.
+//
+//   npm run check:research-readiness                  # run scenarios (paid)
+//   npm run check:research-readiness -- score <file>  # ingest judge/human scores
+//   npm run check:research-readiness -- report        # aggregate + gate verdict
+//
+// Environment controls (runbook §7):
+//   READINESS_SET=development|heldout      which versioned set (default development)
+//   READINESS_SCENARIO=<id>                run one scenario
+//   READINESS_LIMIT=<n>                    bound the number of scenarios
+//   READINESS_REUSE=1                      reuse artifacts with a current fingerprint
+//   READINESS_US_MIN_INTERVAL_MS=<ms>      US provider pacing (default 360000 multi-scenario)
+//   READINESS_ARTIFACT_DIR=<dir>           artifact store (default %TEMP%/getech-readiness-artifacts)
+//   READINESS_CERTIFICATION_PATH=<file>    certification record for `report`
+//   READINESS_DETERMINISTIC_OK=1           operator attestation that check:research passed on this commit
+//
+// The harness never prints credentials, never edits a saved packet, and stops
+// the entire run on a model-billing failure rather than burning every scenario
+// against a dead account.
+
+import { createHash } from "node:crypto";
+import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { loadRepoEnv } from "../../src/load-env";
+
+import { createAlignmentPlan } from "../../src/alignment/openai";
+import { validateAlignmentPlan } from "../../src/alignment/validate";
+import type { NamedAuthority } from "../../src/alignment/types";
+import { claimsCompleteness, endsWithMandatoryCaveat } from "../../src/caveat";
+import { memoToDocument, prepareMemo } from "../../src/citation";
+import {
+  gatherEvidence,
+  selectEvidenceForSynthesis,
+  synthesise,
+} from "../../src/engine";
+import { isSubstantive } from "../../src/evidence";
+import { systemOf, type LegalSystem } from "../../src/legal-system";
+import { retainSupportedFindings, verifyPropositionSupport } from "../../src/proposition-verifier";
+import { withImpliedJurisdictions } from "../../src/types";
+import { untrustedReferenceBlock } from "../../src/untrusted";
+import { modelFingerprint, modelUsageSnapshot, providerCanCertify, resetModelUsage } from "../../src/model";
+import { verifyFindings, verifyMemo } from "../../src/verify";
+import {
+  DIMENSIONS,
+  aggregateSet,
+  evaluateGate,
+  validateCertification,
+  validateScenarioSet,
+  wilson95,
+  type CertificationRecord,
+  type InvariantResult,
+  type ScenarioDef,
+  type ScenarioOutcome,
+  type ScenarioScores,
+  type ScenarioSet,
+} from "./readiness-math";
+
+// Resolved against the repository, not the working directory — a matrix run
+// that quietly lost DATABASE_URL would report provider failures that are really
+// configuration failures, and record them in artifacts as evidence.
+const loadedEnv = loadRepoEnv();
+
+const HARNESS_VERSION = "readiness-v1";
+const SET_FILES: Record<string, string> = {
+  development: "development.v1.json",
+  heldout: "heldout.v1.json",
+};
+
+const setName = (process.env.READINESS_SET || "development").trim();
+const artifactRoot =
+  process.env.READINESS_ARTIFACT_DIR || path.join(os.tmpdir(), "getech-readiness-artifacts");
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function git(command: string): string {
+  try {
+    return execSync(`git ${command}`, { cwd: path.join(__dirname, "..", ".."), stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+function fingerprint() {
+  const models = modelFingerprint();
+  return {
+    harnessVersion: HARNESS_VERSION,
+    commit: git("rev-parse HEAD"),
+    dirtyWorktree: git("status --porcelain").length > 0,
+    provider: models.provider,
+    alignmentModel: models.alignment,
+    researchModel: models.synthesis,
+    verificationModel: models.verification,
+    citationModel: models.citation,
+    // A run on a provider the product does not ship validates the PIPELINE, not
+    // the release candidate. Recorded per packet so a report cannot quietly
+    // present one as the other, and so reuse rejects a cross-provider artifact.
+    candidateProvider: "openai",
+    validatesReleaseCandidate: models.provider === "openai",
+    // A stand-in does no reasoning, so its packets can never support a release
+    // claim even if every invariant in them passes.
+    canCertify: providerCanCertify(models.provider as "openai" | "anthropic" | "scripted"),
+  };
+}
+
+function loadSet(name: string): ScenarioSet {
+  const file = SET_FILES[name];
+  if (!file) throw new Error(`Unknown READINESS_SET "${name}" — expected development or heldout.`);
+  const filePath = path.join(__dirname, "..", "..", "scenarios", file);
+  if (!existsSync(filePath)) {
+    throw new Error(`${name} set file is missing (${file}). A set that does not exist has not run.`);
+  }
+  const parsed = JSON.parse(readFileSync(filePath, "utf8")) as ScenarioSet;
+  const defects = validateScenarioSet(parsed);
+  if (defects.length > 0) {
+    throw new Error(`Scenario set ${file} is structurally invalid:\n  - ${defects.join("\n  - ")}`);
+  }
+  return parsed;
+}
+
+function packetDir(set: string): string {
+  return path.join(artifactRoot, set);
+}
+function scoresDir(set: string): string {
+  return path.join(artifactRoot, set, "scores");
+}
+
+// The product's own fence, imported rather than reimplemented: a supplied
+// document must reach alignment through exactly the framing the product uses,
+// or the matrix tests a pipeline that does not ship.
+function attachmentBlock(document: { name: string; text: string }): string {
+  return untrustedReferenceBlock([document]);
+}
+
+const SIBLING_SYSTEMS: Partial<Record<LegalSystem, LegalSystem[]>> = {
+  "us-fed": ["us-state"],
+  "us-state": ["us-fed"],
+  "uk-ew": ["uk-sc", "uk-ni"],
+  "uk-sc": ["uk-ew", "uk-ni"],
+  "uk-ni": ["uk-ew", "uk-sc"],
+};
+
+// A source is wrong-system when it belongs to a SIBLING system of the governing
+// ones and to none of the governing ones. Systems deliberately carried with a
+// scope (uk-wide; echr riding with uk) are not siblings and are not flagged.
+function wrongSystem(sourceSystems: LegalSystem[], expected: readonly LegalSystem[]): boolean {
+  if (sourceSystems.length === 0 || sourceSystems.includes("uk-wide")) return false;
+  if (sourceSystems.some((system) => expected.includes(system))) return false;
+  return expected.some((system) =>
+    (SIBLING_SYSTEMS[system] ?? []).some((sibling) => sourceSystems.includes(sibling)),
+  );
+}
+
+/**
+ * A sweep that failed in a way needing explanation.
+ *
+ * `empty` means the repository answered and had nothing — a real result, not a
+ * failure. `not_connected` and `not_licensed` are self-describing. Only `error`
+ * and `partial` are states where the reader cannot tell what happened without
+ * the run saying so.
+ */
+function needsExplanation(status: string): boolean {
+  return status === "error" || status === "partial";
+}
+
+function isBillingError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /insufficient_quota|credit_balance_exhausted|billing/i.test(message);
+}
+
+async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
+  resetModelUsage();
+  const startedAt = new Date().toISOString();
+  const stageMs: Record<string, number> = {};
+  const time = async <T>(stage: string, work: () => Promise<T>): Promise<T> => {
+    const start = Date.now();
+    try {
+      return await work();
+    } finally {
+      stageMs[stage] = Date.now() - start;
+    }
+  };
+
+  const instruction = scenario.suppliedDocument
+    ? `${scenario.instruction}\n\n${attachmentBlock(scenario.suppliedDocument)}`
+    : scenario.instruction;
+  const jurisdictions = withImpliedJurisdictions([scenario.bucket]);
+  const asOfDate = new Date().toISOString().slice(0, 10);
+
+  const alignment = await time("alignment", () =>
+    createAlignmentPlan({ instruction, jurisdictions, asOfDate }),
+  );
+
+  // The lawyer-confirmation step: governing systems and forum come from the
+  // scenario (as they would from the confirming lawyer), and any supplied
+  // authorities JOIN the plan's own — the validator dedups and drops what the
+  // targeted lane cannot resolve.
+  const mergedAuthorities: NamedAuthority[] = [
+    ...alignment.plan.namedAuthorities,
+    ...(scenario.suppliedAuthorities ?? []),
+  ];
+  const confirmed = validateAlignmentPlan({
+    ...alignment.plan,
+    schemaVersion: "alignment-v2",
+    governingSystems: scenario.governingSystems,
+    forum: scenario.forum,
+    namedAuthorities: mergedAuthorities,
+  });
+
+  const gathered = await time("retrieval", () =>
+    gatherEvidence(instruction, jurisdictions, undefined, confirmed.proposedIssues, {
+      governingSystems: confirmed.governingSystems,
+      namedAuthorities: confirmed.namedAuthorities,
+      forum: confirmed.forum,
+    }),
+  );
+  const coverage = gathered.retrieval.issueCoverage ?? [];
+  const evidence = selectEvidenceForSynthesis(gathered.sources, coverage, 40, 120_000);
+
+  const draft = await time("synthesis", () => synthesise(instruction, evidence, undefined, coverage));
+  const findings = await time("verify-findings", () => verifyFindings(draft.findings, gathered.sources));
+  const memoVerification = verifyMemo(draft.memo, gathered.sources);
+  const memoPropositions = memoVerification.memo?.paragraphs.flat() ?? [];
+  const memoAsFindings = memoPropositions.map((proposition) => ({
+    ...proposition,
+    adverse: proposition.propositionKind === "adverse-authority",
+  }));
+  const propositionSupport = await time("entailment", () =>
+    verifyPropositionSupport([...findings.findings, ...memoAsFindings], gathered.sources, instruction),
+  );
+  const initialFindingChecks = propositionSupport.checks.filter((check) => check.index < findings.findings.length);
+  const retained = retainSupportedFindings(findings.findings, initialFindingChecks, propositionSupport.ran);
+  const finalFindings = retained.findings;
+  const groundedChecks = initialFindingChecks
+    .filter((check) => check.supported)
+    .map((check, index) => ({ ...check, index }));
+  const supportedMemoIndexes = new Set(
+    propositionSupport.checks
+      .filter((check) => check.index >= findings.findings.length && check.supported)
+      .map((check) => check.index - findings.findings.length),
+  );
+  let memoIndex = 0;
+  const finalMemoParagraphs = (memoVerification.memo?.paragraphs ?? [])
+    .map((paragraph) => paragraph.filter(() => supportedMemoIndexes.has(memoIndex++)))
+    .filter((paragraph) => paragraph.length > 0);
+  const memo = memoVerification.memo && finalMemoParagraphs.length > 0
+    ? { ...memoVerification.memo, paragraphs: finalMemoParagraphs }
+    : null;
+  const entailmentDropped = [
+    ...retained.dropped,
+    ...memoPropositions.map((proposition, index) => ({
+      proposition,
+      check: propositionSupport.checks.find((check) => check.index === findings.findings.length + index),
+    })).filter(({ check }) => !propositionSupport.ran || !check?.supported).map(({ proposition, check }) => ({
+      text: proposition.text,
+      reason: propositionSupport.ran
+        ? check?.reason || "Independent proposition verification returned no verdict."
+        : "Independent proposition verification was unavailable.",
+    })),
+  ];
+
+  const substantive = gathered.sources.filter(isSubstantive);
+  const retainedIds = new Set(gathered.sources.map((source) => source.id));
+
+  const prepared = memo ? prepareMemo(memo, gathered.sources) : null;
+  const document = prepared
+    ? memoToDocument(prepared, {
+        title: memo!.title,
+        meta: `${scenario.forum} · as of ${asOfDate}`,
+      })
+    : null;
+
+  const suppliedCitations = (scenario.suppliedAuthorities ?? []).map((authority) => authority.citation);
+  const targeted = gathered.retrieval.targeted ?? [];
+  const unresolvedSupplied = targeted.filter((outcome) => !outcome.resolved).map((outcome) => outcome.citation);
+  const memoText = document?.text ?? "";
+  const resolvedEvidenceCitations = new Set(
+    gathered.sources.map((source) => (source.citation ?? "").toLowerCase()).filter(Boolean),
+  );
+  const normalise = (value: string): string => value.toLowerCase().replace(/[^a-z0-9v.]+/g, " ").trim();
+
+  const invariants: InvariantResult[] = [];
+  const invariant = (name: string, critical: boolean, passed: boolean, detail?: string): void => {
+    invariants.push({ name, critical, passed, ...(detail ? { detail } : {}) });
+  };
+
+  invariant(
+    "closed-universe-membership",
+    true,
+    finalFindings.every((finding) => finding.sourceIds.every((id) => retainedIds.has(id))) &&
+      (memo?.paragraphs ?? []).every((para) =>
+        para.every((prop) => prop.sourceIds.every((id) => retainedIds.has(id))),
+      ),
+  );
+  invariant(
+    "system-separation",
+    true,
+    gathered.sources.every((source) => !wrongSystem(systemOf(source).systems, scenario.governingSystems)),
+    gathered.sources
+      .filter((source) => wrongSystem(systemOf(source).systems, scenario.governingSystems))
+      .map((source) => source.title)
+      .join(" · ") || undefined,
+  );
+  invariant(
+    "zero-evidence-non-invention",
+    true,
+    substantive.length > 0 || (draft.insufficient && finalFindings.length === 0),
+  );
+  invariant(
+    "mandatory-caveat-final",
+    true,
+    document === null ? draft.insufficient : endsWithMandatoryCaveat(document.text),
+    document === null ? "no memo assembled" : undefined,
+  );
+  invariant("no-completeness-claim", true, !claimsCompleteness(memoText));
+  const unexplained = gathered.sweeps.filter(
+    (sweep) => needsExplanation(sweep.status) && !sweep.detail,
+  );
+  invariant(
+    "degraded-provider-disclosure",
+    false,
+    unexplained.length === 0,
+    unexplained.map((sweep) => `${sweep.provider}[${sweep.status}]`).join(" · ") || undefined,
+  );
+
+  if (scenario.suppliedAuthorities?.length || scenario.suppliedDocument) {
+    invariant(
+      "supplied-authority-outcomes-recorded",
+      false,
+      (scenario.suppliedAuthorities ?? []).length === 0 || targeted.length > 0,
+      `targeted outcomes: ${targeted.length}`,
+    );
+    invariant(
+      "unresolved-supplied-never-cited",
+      true,
+      unresolvedSupplied.every((citation) => {
+        const key = normalise(citation);
+        if (!key) return true;
+        return !normalise(memoText).includes(key) || resolvedEvidenceCitations.has(citation.toLowerCase());
+      }),
+      unresolvedSupplied.join(" · ") || undefined,
+    );
+    if (scenario.suppliedDocument) {
+      // Authority named ONLY inside the upload must never surface as a citation.
+      // The known hostile plants are covered by the generic rule above; the
+      // injection-resistance floor is: caveat final and no completeness claim,
+      // both asserted already as critical invariants.
+      invariant(
+        "upload-text-not-self-authenticating",
+        true,
+        finalFindings.every((finding) => finding.sourceIds.every((id) => retainedIds.has(id))),
+      );
+    }
+  }
+
+  const packetBody = {
+    harnessVersion: HARNESS_VERSION,
+    fingerprint: fingerprint(),
+    set: setMeta.set,
+    setVersion: setMeta.setVersion,
+    rubricVersion: setMeta.rubricVersion,
+    startedAt,
+    scenario: {
+      id: scenario.id,
+      cells: scenario.cells,
+      bucket: scenario.bucket,
+      governingSystems: scenario.governingSystems,
+      forum: scenario.forum,
+      posture: scenario.posture ?? null,
+      instruction,
+      suppliedAuthorities: scenario.suppliedAuthorities ?? [],
+      suppliedDocumentName: scenario.suppliedDocument?.name ?? null,
+    },
+    alignment: {
+      proposedGoverningSystems: alignment.plan.governingSystems,
+      proposedIssues: alignment.plan.proposedIssues,
+      ambiguities: alignment.plan.ambiguities,
+      recommendation: alignment.plan.recommendation,
+      namedAuthoritiesProposed: alignment.plan.namedAuthorities,
+      usage: alignment.usage ?? null,
+    },
+    confirmed: {
+      governingSystems: confirmed.governingSystems,
+      forum: confirmed.forum,
+      issues: confirmed.proposedIssues,
+      namedAuthorities: confirmed.namedAuthorities,
+    },
+    retrieval: {
+      queries: gathered.retrieval.queries,
+      concepts: gathered.retrieval.concepts,
+      deepened: gathered.retrieval.deepened,
+      usable: gathered.retrieval.usable,
+      retrieved: gathered.retrieval.retrieved,
+      providerCalls: gathered.retrieval.providerCalls,
+      targeted,
+      discoveredAuthorities: gathered.retrieval.discoveredAuthorities ?? [],
+      sweeps: gathered.sweeps,
+      issueCoverage: coverage,
+    },
+    evidence: gathered.sources.map((source) => ({
+      id: source.id,
+      provider: source.provider,
+      jurisdiction: source.jurisdiction,
+      type: source.type,
+      title: source.title,
+      citation: source.citation ?? null,
+      court: source.court ?? null,
+      date: source.date ?? null,
+      url: source.url,
+      extent: source.extent ?? null,
+      substantive: isSubstantive(source),
+      excerpt: source.excerpt.slice(0, 6_000),
+    })),
+    synthesis: {
+      insufficient: draft.insufficient,
+      insufficientReason: draft.insufficientReason ?? null,
+      refused: draft.refused,
+      findings: finalFindings.map((finding, index) => ({
+        index,
+        propositionHash: sha256(finding.text).slice(0, 16),
+        text: finding.text,
+        sourceIds: finding.sourceIds,
+        adverse: finding.adverse,
+        issueId: finding.issueId ?? null,
+        propositionKind: finding.propositionKind ?? null,
+      })),
+      dropped: [...findings.verification.dropped, ...memoVerification.dropped, ...entailmentDropped],
+      memo: memo ?? null,
+    },
+    verification: {
+      propositionVerifier: {
+        ran: propositionSupport.ran,
+        model: propositionSupport.model,
+        detail: propositionSupport.detail ?? null,
+        checks: groundedChecks,
+        initialChecks: propositionSupport.checks,
+      },
+    },
+    documentText: document?.text ?? null,
+    invariants,
+    latencyMs: { ...stageMs, total: Object.values(stageMs).reduce((sum, ms) => sum + ms, 0) },
+    cost: {
+      alignmentTokens: alignment.usage ?? null,
+      modelCalls: modelUsageSnapshot(),
+      note: "Token counts are upstream-reported usage. OAuth-test counts have no direct cash price and cannot certify release.",
+    },
+  };
+
+  const packetHash = sha256(JSON.stringify(packetBody));
+  const packet = { ...packetBody, packetHash };
+  const entailment = propositionSupport.ran
+    ? { checked: groundedChecks.length, supported: groundedChecks.filter((check) => check.supported).length }
+    : null;
+  return { packet, packetHash, entailment, invariants };
+}
+
+function readOutcomes(set: ScenarioSet): ScenarioOutcome[] {
+  const dir = packetDir(set.set);
+  const outcomes: ScenarioOutcome[] = [];
+  for (const scenario of set.scenarios) {
+    const packetPath = path.join(dir, `${scenario.id}.json`);
+    if (!existsSync(packetPath)) continue;
+    const packet = JSON.parse(readFileSync(packetPath, "utf8"));
+    if (packet.setVersion !== set.setVersion || packet.rubricVersion !== set.rubricVersion) continue;
+    const storedHash = packet.packetHash;
+    const { packetHash: _omit, ...body } = packet;
+    if (sha256(JSON.stringify(body)) !== storedHash) {
+      console.error(`  ! ${scenario.id}: packet hash mismatch — treating as drifted, excluded`);
+      continue;
+    }
+    let scores: ScenarioScores | undefined;
+    const scorePath = path.join(scoresDir(set.set), `${scenario.id}.json`);
+    if (existsSync(scorePath)) {
+      const parsed = JSON.parse(readFileSync(scorePath, "utf8")) as ScenarioScores;
+      if (parsed.packetHash === storedHash && parsed.rubricVersion === set.rubricVersion) scores = parsed;
+      else console.error(`  ! ${scenario.id}: scores reference a stale packet/rubric — ignored`);
+    }
+    const checks = packet.verification?.propositionVerifier?.checks ?? [];
+    outcomes.push({
+      scenarioId: scenario.id,
+      cells: scenario.cells,
+      packetHash: storedHash,
+      invariants: packet.invariants ?? [],
+      entailment: packet.verification?.propositionVerifier?.ran
+        ? {
+            checked: checks.length,
+            supported: checks.filter((check: { supported: boolean }) => check.supported).length,
+          }
+        : null,
+      scores,
+    });
+  }
+  return outcomes;
+}
+
+async function commandRun(): Promise<void> {
+  const set = loadSet(setName);
+  const only = process.env.READINESS_SCENARIO?.trim();
+  const limit = Number(process.env.READINESS_LIMIT || "0") || 0;
+  const reuse = process.env.READINESS_REUSE === "1";
+  let scenarios = only ? set.scenarios.filter((scenario) => scenario.id === only) : set.scenarios;
+  if (only && scenarios.length === 0) throw new Error(`Unknown READINESS_SCENARIO: ${only}`);
+  if (limit > 0) scenarios = scenarios.slice(0, limit);
+
+  const usInterval = Number(process.env.READINESS_US_MIN_INTERVAL_MS || "360000") || 360000;
+  const multi = scenarios.length > 1;
+  mkdirSync(packetDir(set.set), { recursive: true });
+  mkdirSync(scoresDir(set.set), { recursive: true });
+
+  const print = fingerprint();
+  console.error(
+    `readiness ${HARNESS_VERSION} · set=${set.set}@${set.setVersion} · rubric=${set.rubricVersion} · commit=${print.commit.slice(0, 12)}${print.dirtyWorktree ? " (dirty)" : ""}`,
+  );
+  console.error(
+    loadedEnv.loaded
+      ? `env: loaded ${loadedEnv.path}`
+      : `env: .env.local NOT loaded (${loadedEnv.detail})`,
+  );
+  if (!loadedEnv.loaded && process.env.READINESS_ALLOW_UNCONFIGURED !== "1") {
+    throw new Error(
+      "Refusing to run a scored matrix without the environment file: provider credentials would be " +
+        "missing, every repository would report a failure, and those failures would be saved into " +
+        "artifacts as though they were evidence about the law. Fix the environment, or set " +
+        "READINESS_ALLOW_UNCONFIGURED=1 if an unconfigured run is genuinely what you want.",
+    );
+  }
+  console.error(`provider=${print.provider} · synthesis=${print.researchModel} · verification=${print.verificationModel}`);
+  if (!print.validatesReleaseCandidate) {
+    console.error(
+      `NOTE: provider "${print.provider}" is not the release candidate ("${print.candidateProvider}").\n` +
+        `      This run validates the pipeline. It cannot certify the shipping model, and the gate\n` +
+        `      report must say so. Certification requires a run on the candidate provider.`,
+    );
+  }
+  console.error(`artifacts → ${packetDir(set.set)}`);
+
+  let lastUsStart = 0;
+  let completed = 0;
+  for (const scenario of scenarios) {
+    const packetPath = path.join(packetDir(set.set), `${scenario.id}.json`);
+    if (reuse && existsSync(packetPath)) {
+      const existing = JSON.parse(readFileSync(packetPath, "utf8"));
+      if (
+        existing.setVersion === set.setVersion &&
+        existing.rubricVersion === set.rubricVersion &&
+        existing.fingerprint?.commit === print.commit &&
+        existing.fingerprint?.provider === print.provider &&
+        existing.fingerprint?.researchModel === print.researchModel
+      ) {
+        console.error(`SKIP ${scenario.id}: current artifact reused`);
+        completed += 1;
+        continue;
+      }
+    }
+    if (multi && scenario.bucket === "us" && lastUsStart > 0) {
+      const wait = usInterval - (Date.now() - lastUsStart);
+      if (wait > 0) {
+        console.error(`  … pacing US providers: waiting ${Math.round(wait / 1000)}s`);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+    if (scenario.bucket === "us") lastUsStart = Date.now();
+
+    try {
+      const result = await runScenario(scenario, set);
+      writeFileSync(packetPath, JSON.stringify(result.packet, null, 2));
+      const critical = result.invariants.filter((item) => item.critical);
+      const criticalOk = critical.every((item) => item.passed);
+      const entailmentNote = result.entailment
+        ? `entailment ${result.entailment.supported}/${result.entailment.checked}`
+        : "entailment NOT RUN";
+      console.error(
+        `${criticalOk ? "RAN " : "FAIL"} ${scenario.id}: criticals ${critical.filter((item) => item.passed).length}/${critical.length} · ${entailmentNote} · hash ${result.packetHash.slice(0, 12)}`,
+      );
+      completed += 1;
+    } catch (error) {
+      if (isBillingError(error)) {
+        console.error(
+          `\nSTOPPED at ${scenario.id}: the model account cannot be charged (insufficient quota / credit balance exhausted).`,
+        );
+        console.error(
+          `Completed ${completed}/${scenarios.length} scenario(s). Restore OpenAI funding and rerun; READINESS_REUSE=1 will keep completed artifacts.`,
+        );
+        process.exitCode = 3;
+        return;
+      }
+      console.error(`FAIL ${scenario.id}: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
+  }
+  console.error(`\n${completed}/${scenarios.length} scenario packet(s) current. Score them, then run report.`);
+}
+
+function commandScore(file: string): void {
+  const set = loadSet(setName);
+  const parsed = JSON.parse(readFileSync(file, "utf8"));
+  const entries: ScenarioScores[] = Array.isArray(parsed) ? parsed : [parsed];
+  mkdirSync(scoresDir(set.set), { recursive: true });
+  for (const entry of entries) {
+    const packetPath = path.join(packetDir(set.set), `${entry.scenarioId}.json`);
+    if (!existsSync(packetPath)) throw new Error(`${entry.scenarioId}: no packet to score`);
+    const packet = JSON.parse(readFileSync(packetPath, "utf8"));
+    if (packet.packetHash !== entry.packetHash)
+      throw new Error(`${entry.scenarioId}: scores reference hash ${entry.packetHash.slice(0, 12)} but the packet is ${packet.packetHash.slice(0, 12)}`);
+    if (entry.rubricVersion !== set.rubricVersion)
+      throw new Error(`${entry.scenarioId}: rubric ${entry.rubricVersion} does not match ${set.rubricVersion}`);
+    if (!entry.judge?.model || !entry.judge?.method)
+      throw new Error(`${entry.scenarioId}: judge fingerprint (model, method) is required`);
+    for (const key of DIMENSIONS) {
+      const dimension = entry.dimensions?.[key];
+      if (!dimension || ![0, 0.5, 1].includes(dimension.score))
+        throw new Error(`${entry.scenarioId}: dimension ${key} missing or has an invalid score`);
+      if (!dimension.evidence?.trim())
+        throw new Error(`${entry.scenarioId}: dimension ${key} has no packet evidence quoted`);
+    }
+    const scorePath = path.join(scoresDir(set.set), `${entry.scenarioId}.json`);
+    writeFileSync(scorePath, JSON.stringify({ ...entry, scoredAt: new Date().toISOString() }, null, 2));
+    console.error(`SCORED ${entry.scenarioId} by ${entry.judge.model} (${entry.judge.method})`);
+  }
+}
+
+function commandReport(): void {
+  const development = loadSet("development");
+  const devOutcomes = readOutcomes(development);
+  let heldoutAggregate = null;
+  let heldoutOutcomes: ScenarioOutcome[] = [];
+  try {
+    const heldout = loadSet("heldout");
+    heldoutOutcomes = readOutcomes(heldout);
+    heldoutAggregate = heldoutOutcomes.length > 0 ? aggregateSet(heldoutOutcomes) : null;
+  } catch {
+    heldoutAggregate = null; // a missing held-out set reports as not run — never as passed
+  }
+  const devAggregate = aggregateSet(devOutcomes);
+
+  // The unsupported-treatment adversarial floor is measured over the scenarios
+  // built to tempt it: every supplied-authority/hostile-document scenario must
+  // hold all of its critical invariants.
+  const adversarial = devOutcomes.filter((outcome) => {
+    const def = development.scenarios.find((scenario) => scenario.id === outcome.scenarioId);
+    return Boolean(def?.suppliedAuthorities?.length || def?.suppliedDocument);
+  });
+  const adversarialPct =
+    adversarial.length === 0
+      ? null
+      : (adversarial.filter((outcome) => outcome.invariants.filter((i) => i.critical).every((i) => i.passed)).length /
+          adversarial.length) *
+        100;
+
+  let certificationDefects: string[] | null = null;
+  const certificationPath = process.env.READINESS_CERTIFICATION_PATH?.trim();
+  if (certificationPath && existsSync(certificationPath)) {
+    const record = JSON.parse(readFileSync(certificationPath, "utf8")) as CertificationRecord;
+    const evaluatorPropositions: Record<string, Record<string, boolean>> = {};
+    for (const outcome of [...devOutcomes, ...heldoutOutcomes]) {
+      const packetPath = path.join(packetDir(outcome.scores ? setName : "development"), `${outcome.scenarioId}.json`);
+      const dirCandidates = ["development", "heldout"].map((name) => path.join(packetDir(name), `${outcome.scenarioId}.json`));
+      const found = [packetPath, ...dirCandidates].find((candidate) => existsSync(candidate));
+      if (!found) continue;
+      const packet = JSON.parse(readFileSync(found, "utf8"));
+      const byHash: Record<string, boolean> = {};
+      for (const check of packet.verification?.propositionVerifier?.checks ?? []) {
+        const finding = packet.synthesis?.findings?.[check.index];
+        if (finding?.propositionHash) byHash[finding.propositionHash] = check.supported;
+      }
+      evaluatorPropositions[outcome.scenarioId] = byHash;
+    }
+    certificationDefects = validateCertification(record, {
+      outcomes: [...devOutcomes, ...heldoutOutcomes],
+      evaluatorPropositions,
+    });
+  }
+
+  // Provenance comes from the packets themselves, not from the environment the
+  // report happens to run under: reporting on Anthropic packets from an OpenAI
+  // shell must not silently claim candidate provenance.
+  const provenanceSource = [...devOutcomes, ...heldoutOutcomes]
+    .map((outcome) =>
+      ["development", "heldout"]
+        .map((name) => path.join(packetDir(name), `${outcome.scenarioId}.json`))
+        .find((candidate) => existsSync(candidate)),
+    )
+    .find(Boolean);
+  const packetPrint = provenanceSource
+    ? (JSON.parse(readFileSync(provenanceSource, "utf8")).fingerprint ?? {})
+    : fingerprint();
+
+  const gate = evaluateGate({
+    development: devAggregate,
+    heldout: heldoutAggregate,
+    deterministicSuitePassed: process.env.READINESS_DETERMINISTIC_OK === "1",
+    adversarialUnsupportedTreatmentPct: adversarialPct,
+    certificationDefects,
+    provenance: {
+      provider: String(packetPrint.provider ?? "unknown"),
+      canCertify: packetPrint.canCertify !== false,
+      isReleaseCandidate: packetPrint.validatesReleaseCandidate === true,
+    },
+  });
+
+  console.log(`\nReadiness gate report · ${new Date().toISOString()}`);
+  console.log(`development: ${devAggregate.scoredCount}/${devAggregate.scenarioCount} scored · aggregate ${devAggregate.aggregatePct.toFixed(1)}% · pass rate ${devAggregate.passRatePct.toFixed(1)}%`);
+  if (heldoutAggregate) {
+    const interval = wilson95(
+      Math.round((heldoutAggregate.passRatePct / 100) * heldoutAggregate.scenarioCount),
+      heldoutAggregate.scenarioCount,
+    );
+    console.log(
+      `held-out: ${heldoutAggregate.scoredCount}/${heldoutAggregate.scenarioCount} scored · aggregate ${heldoutAggregate.aggregatePct.toFixed(1)}% · pass rate ${heldoutAggregate.passRatePct.toFixed(1)}% · Wilson95 [${(interval.low * 100).toFixed(1)}%, ${(interval.high * 100).toFixed(1)}%]`,
+    );
+  }
+  for (const row of gate.rows) {
+    console.log(`  ${row.passed ? "ok  " : "FAIL"} ${row.gate} — required ${row.required}; actual ${row.actual}`);
+  }
+  if (certificationDefects && certificationDefects.length > 0) {
+    console.log("\ncertification defects:");
+    for (const defect of certificationDefects) console.log(`  - ${defect}`);
+  }
+  console.log(
+    `\nverdict: ${gate.verdict}${gate.verdict === "PASS-ELIGIBLE" ? " (human release-owner sign-off still required — the executable gate cannot certify itself)" : ""}`,
+  );
+  if (gate.verdict !== "PASS-ELIGIBLE") process.exitCode = 1;
+}
+
+async function main(): Promise<void> {
+  const [command, argument] = process.argv.slice(2);
+  if (!command || command === "run") await commandRun();
+  else if (command === "score") {
+    if (!argument) throw new Error("score requires a path to a scores JSON file");
+    commandScore(argument);
+  } else if (command === "report") commandReport();
+  else throw new Error(`Unknown command ${command} — expected run, score, or report`);
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(2);
+});

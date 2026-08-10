@@ -26,7 +26,7 @@ import type {
   ResearchProblem,
   ResearchRun,
 } from '@getech/research/types'
-import { memoToDocument, prepareMemo } from '@getech/research/citation'
+import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
 import type { RunRecord } from './runs-store'
@@ -1391,6 +1391,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                         )}
                       </p>
                     ))}
+
+                    {/* The mandatory caveat is the final substantive text on
+                        screen, exactly as it is in the exports. Nothing may
+                        render after it inside the results column. */}
+                    <p className="rs-caveat">{MANDATORY_CAVEAT}</p>
                   </div>
                 )}
 

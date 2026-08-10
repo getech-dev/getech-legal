@@ -5,6 +5,7 @@
   "exports": { "./*": "./src/*.ts" },
   "scripts": {
     "check": "tsx scripts/research-checks/run.ts",
+    "check:readiness": "tsx scripts/research-checks/readiness.ts",
     "fixture:state-law": "tsx scripts/download-state-fixture.ts",
     "typecheck": "tsc --noEmit"
   },

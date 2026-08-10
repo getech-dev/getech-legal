@@ -1,0 +1,378 @@
+// One way in and out of a language model, so the engine is not welded to a
+// single vendor's outage, price, or terms.
+//
+// WHY THE NORMALISED SHAPE IS OPENAI'S. The engine already parses the OpenAI
+// Responses payload, and `interpretSynthesisPayload` — the function that
+// decides whether a brief was refused, truncated, or usable — is covered by
+// invariants written against that shape. Translating Anthropic INTO it means
+// those invariants keep testing the thing that actually runs, instead of being
+// rewritten to match a new abstraction and quietly losing their grip. The
+// alternative (a third neutral shape) would have made every existing check a
+// test of adapter code rather than of engine behaviour.
+//
+// WHAT THIS IS NOT. It is not a compatibility layer for arbitrary requests. It
+// carries exactly what the three call sites need — system instructions, one
+// user input, an output budget, a reasoning effort, and optionally a strict
+// JSON schema — because a narrow surface is one that can be verified.
+//
+// CREDENTIALS. Each provider reads its own API key from the environment.
+// Subscription/OAuth tokens (`sk-ant-oat…`, session tokens) are NOT API
+// credentials and are refused on sight: they are issued for Claude's own
+// applications, and using one as a product backend credential is outside what
+// that credential permits. This check exists so the boundary is enforced by the
+// code rather than remembered by whoever is configuring a deployment.
+
+export type ModelPurpose = "alignment" | "synthesis" | "verification" | "citation";
+export type ModelEffort = "low" | "medium" | "high";
+export type ModelProvider = "openai" | "anthropic" | "scripted" | "codex-oauth-test";
+
+/** The OpenAI Responses payload shape, which is also this module's output. */
+export type ModelPayload = {
+  status?: string;
+  incomplete_details?: { reason?: string };
+  error?: { message?: string };
+  output?: Array<{
+    type?: string;
+    content?: Array<{ type?: string; text?: string; refusal?: string }>;
+  }>;
+  usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
+};
+
+export type ModelRequest = {
+  purpose: ModelPurpose;
+  instructions: string;
+  /** A plain string, or OpenAI-style input blocks passed through untouched. */
+  input: unknown;
+  maxOutputTokens: number;
+  effort: ModelEffort;
+  /** Strict structured output. Both providers enforce it, by different means. */
+  jsonSchema?: { name: string; schema: unknown };
+  signal?: AbortSignal;
+  timeoutMs: number;
+};
+
+export type ModelReply = { ok: boolean; httpStatus: number; payload: ModelPayload; model: string };
+
+export type ModelUsageEntry = {
+  purpose: ModelPurpose;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+};
+
+let measuredUsage: ModelUsageEntry[] = [];
+
+export function resetModelUsage(): void {
+  measuredUsage = [];
+}
+
+export function modelUsageSnapshot(): ModelUsageEntry[] {
+  return measuredUsage.map((entry) => ({ ...entry }));
+}
+
+function recordModelUsage(request: ModelRequest, reply: ModelReply): void {
+  const usage = reply.payload.usage;
+  const inputTokens = usage?.input_tokens ?? 0;
+  const outputTokens = usage?.output_tokens ?? 0;
+  measuredUsage.push({
+    purpose: request.purpose,
+    model: reply.model,
+    inputTokens,
+    outputTokens,
+    totalTokens: usage?.total_tokens ?? inputTokens + outputTokens,
+  });
+  const ceiling = Number(process.env.READINESS_OAUTH_MAX_TOKENS || 0);
+  if (activeProvider() === "codex-oauth-test" && Number.isFinite(ceiling) && ceiling > 0) {
+    const spent = measuredUsage.reduce((sum, entry) => sum + entry.totalTokens, 0);
+    if (spent > ceiling) throw new Error(`Codex OAuth pilot token ceiling exceeded (${spent} > ${ceiling}).`);
+  }
+}
+
+const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
+const ANTHROPIC_MESSAGES = "https://api.anthropic.com/v1/messages";
+const ANTHROPIC_VERSION = "2023-06-01";
+
+/**
+ * Anthropic's extended-thinking budget, in output tokens, per effort level.
+ * The floor of 1024 is the API's own minimum; below it thinking is refused
+ * rather than reduced.
+ */
+const THINKING_BUDGET: Record<ModelEffort, number> = { low: 0, medium: 2_048, high: 8_192 };
+
+export function activeProvider(): ModelProvider {
+  const configured = (process.env.RESEARCH_MODEL_PROVIDER || "openai").trim().toLowerCase();
+  if (configured !== "openai" && configured !== "anthropic" && configured !== "scripted" && configured !== "codex-oauth-test") {
+    throw new Error(
+      `RESEARCH_MODEL_PROVIDER is "${configured}" — expected "openai", "anthropic", "scripted", or "codex-oauth-test".`,
+    );
+  }
+  return configured;
+}
+
+/**
+ * Whether this provider's output can support a release claim.
+ *
+ * `scripted` does no reasoning, so a run against it tests plumbing only. The
+ * readiness gate reads this rather than string-matching a provider name, so a
+ * future stand-in cannot be added without answering the same question.
+ */
+export function providerCanCertify(provider = activeProvider()): boolean {
+  return provider !== "scripted" && provider !== "codex-oauth-test";
+}
+
+const OPENAI_MODELS: Record<ModelPurpose, () => string> = {
+  alignment: () => process.env.OPENAI_ALIGNMENT_MODEL || "gpt-5.6-terra",
+  synthesis: () => process.env.OPENAI_RESEARCH_MODEL || "gpt-5.6-terra",
+  verification: () =>
+    process.env.OPENAI_VERIFICATION_MODEL || process.env.OPENAI_RESEARCH_MODEL || "gpt-5.6-terra",
+  citation: () => process.env.OPENAI_CITATION_MODEL || "gpt-5.6-luna",
+};
+
+const ANTHROPIC_MODELS: Record<ModelPurpose, () => string> = {
+  alignment: () => process.env.ANTHROPIC_ALIGNMENT_MODEL || "claude-sonnet-5",
+  synthesis: () => process.env.ANTHROPIC_RESEARCH_MODEL || "claude-sonnet-5",
+  verification: () =>
+    process.env.ANTHROPIC_VERIFICATION_MODEL || process.env.ANTHROPIC_RESEARCH_MODEL || "claude-sonnet-5",
+  citation: () => process.env.ANTHROPIC_CITATION_MODEL || "claude-haiku-4-5-20251001",
+};
+
+export function modelFor(purpose: ModelPurpose, provider = activeProvider()): string {
+  if (provider === "scripted") return `scripted-${purpose}`;
+  if (provider === "codex-oauth-test") {
+    return purpose === "citation"
+      ? process.env.CODEX_OAUTH_CITATION_MODEL || "gpt-5.6-luna"
+      : process.env.CODEX_OAUTH_RESEARCH_MODEL || "gpt-5.6-terra";
+  }
+  return provider === "anthropic" ? ANTHROPIC_MODELS[purpose]() : OPENAI_MODELS[purpose]();
+}
+
+/** Every model identifier this configuration would use, for a run fingerprint. */
+export function modelFingerprint(): Record<string, string> {
+  const provider = activeProvider();
+  return {
+    provider,
+    alignment: modelFor("alignment", provider),
+    synthesis: modelFor("synthesis", provider),
+    verification: modelFor("verification", provider),
+    citation: modelFor("citation", provider),
+  };
+}
+
+/**
+ * A credential that is an API key rather than a subscription/OAuth token.
+ *
+ * Anthropic issues `sk-ant-api…` for programmatic use and `sk-ant-oat…` /
+ * session tokens for its own applications. Only the first may be used here, and
+ * the refusal names the reason so a misconfiguration is not mistaken for an
+ * outage.
+ */
+export function apiCredential(provider: ModelProvider): string {
+  if (provider === "scripted") return "scripted";
+  if (provider === "anthropic") {
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) throw new Error("ANTHROPIC_API_KEY is not configured.");
+    if (/^sk-ant-(?:oat|sid)/i.test(key)) {
+      throw new Error(
+        "ANTHROPIC_API_KEY holds a Claude subscription/OAuth token, which is not an API " +
+          "credential and cannot authenticate a backend service. Use an API key (sk-ant-api…).",
+      );
+    }
+    return key;
+  }
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new Error("OPENAI_API_KEY is not configured.");
+  return key;
+}
+
+function timeoutSignal(request: ModelRequest): AbortSignal {
+  const timeout = AbortSignal.timeout(request.timeoutMs);
+  return request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
+}
+
+/** Anthropic wants one user string; OpenAI input blocks are flattened to it. */
+function inputAsText(input: unknown): string {
+  if (typeof input === "string") return input;
+  if (Array.isArray(input)) {
+    return input
+      .flatMap((item) => {
+        const content = (item as { content?: unknown }).content;
+        if (typeof content === "string") return [content];
+        if (!Array.isArray(content)) return [];
+        return content
+          .map((block) => (block as { text?: unknown }).text)
+          .filter((text): text is string => typeof text === "string");
+      })
+      .join("\n");
+  }
+  return JSON.stringify(input);
+}
+
+type AnthropicPayload = {
+  stop_reason?: string;
+  model?: string;
+  error?: { message?: string };
+  content?: Array<{ type?: string; text?: string; input?: unknown; name?: string }>;
+  usage?: { input_tokens?: number; output_tokens?: number };
+};
+
+/**
+ * Anthropic Messages → the Responses shape.
+ *
+ * Three mappings carry meaning the engine acts on, and each is deliberate:
+ *   · a `tool_use` block IS the structured output, so its `input` object is
+ *     serialised into the text the caller parses;
+ *   · `stop_reason: "max_tokens"` becomes `status: "incomplete"` with the
+ *     reason string the engine already matches on, so a truncated brief is
+ *     reported as truncated rather than served as a short one;
+ *   · `stop_reason: "refusal"` becomes a refusal block, so a declined request
+ *     stays distinguishable from an empty one.
+ */
+export function normaliseAnthropic(payload: AnthropicPayload): ModelPayload {
+  if (payload.error) return { error: { message: payload.error.message } };
+
+  const blocks = payload.content ?? [];
+  if (payload.stop_reason === "refusal") {
+    return {
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "refusal", refusal: "The model declined this request." }] }],
+      usage: {
+        input_tokens: payload.usage?.input_tokens ?? 0,
+        output_tokens: payload.usage?.output_tokens ?? 0,
+        total_tokens: (payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0),
+      },
+    };
+  }
+
+  const text = blocks
+    .map((block) => {
+      if (block.type === "tool_use") return JSON.stringify(block.input ?? {});
+      if (block.type === "text" && typeof block.text === "string") return block.text;
+      return "";
+    })
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    status: payload.stop_reason === "max_tokens" ? "incomplete" : "completed",
+    ...(payload.stop_reason === "max_tokens"
+      ? { incomplete_details: { reason: "max_output_tokens" } }
+      : {}),
+    output: [{ type: "message", content: [{ type: "output_text", text }] }],
+    usage: {
+      input_tokens: payload.usage?.input_tokens ?? 0,
+      output_tokens: payload.usage?.output_tokens ?? 0,
+      total_tokens: (payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0),
+    },
+  };
+}
+
+async function callOpenAI(request: ModelRequest): Promise<ModelReply> {
+  const model = modelFor(request.purpose, "openai");
+  const response = await fetch(OPENAI_RESPONSES, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiCredential("openai")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      store: false,
+      reasoning: { effort: request.effort },
+      max_output_tokens: request.maxOutputTokens,
+      instructions: request.instructions,
+      input: request.input,
+      ...(request.jsonSchema
+        ? {
+            text: {
+              format: {
+                type: "json_schema",
+                name: request.jsonSchema.name,
+                strict: true,
+                schema: request.jsonSchema.schema,
+              },
+            },
+          }
+        : {}),
+    }),
+    signal: timeoutSignal(request),
+  });
+  const payload = (await response.json().catch(() => ({}))) as ModelPayload;
+  return { ok: response.ok, httpStatus: response.status, payload, model };
+}
+
+async function callAnthropic(request: ModelRequest): Promise<ModelReply> {
+  const model = modelFor(request.purpose, "anthropic");
+  // Structured output is a forced single-tool call: the schema becomes the
+  // tool's input schema, so the model cannot answer in prose when the caller
+  // needs JSON.
+  const tools = request.jsonSchema
+    ? {
+        tools: [
+          {
+            name: request.jsonSchema.name,
+            description: "Return the result using exactly this schema.",
+            input_schema: request.jsonSchema.schema,
+          },
+        ],
+        tool_choice: { type: "tool", name: request.jsonSchema.name },
+      }
+    : {};
+  // Thinking tokens come out of max_tokens, so the visible-output budget must
+  // survive alongside them or a long reasoning pass truncates the answer.
+  const budget = THINKING_BUDGET[request.effort];
+  const thinking =
+    budget >= 1024 && !request.jsonSchema ? { thinking: { type: "enabled", budget_tokens: budget } } : {};
+  const maxTokens = request.maxOutputTokens + (thinking.thinking ? budget : 0);
+
+  const response = await fetch(ANTHROPIC_MESSAGES, {
+    method: "POST",
+    headers: {
+      "x-api-key": apiCredential("anthropic"),
+      "anthropic-version": ANTHROPIC_VERSION,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: maxTokens,
+      system: request.instructions,
+      messages: [{ role: "user", content: inputAsText(request.input) }],
+      ...tools,
+      ...thinking,
+    }),
+    signal: timeoutSignal(request),
+  });
+  const raw = (await response.json().catch(() => ({}))) as AnthropicPayload;
+  return { ok: response.ok, httpStatus: response.status, payload: normaliseAnthropic(raw), model };
+}
+
+/** Call the configured provider and return a payload in the Responses shape. */
+export async function callModel(request: ModelRequest): Promise<ModelReply> {
+  const provider = activeProvider();
+  let reply: ModelReply;
+  if (provider === "codex-oauth-test") {
+    const { callCodexOAuthTest } = await import("./codex-oauth-test");
+    reply = await callCodexOAuthTest(request);
+  } else if (provider === "scripted") {
+    // Imported lazily so the stand-in is not part of the module graph of a
+    // deployment that never asks for it.
+    const { scriptedReply } = await import("./scripted-model");
+    reply = {
+      ok: true,
+      httpStatus: 200,
+      payload: scriptedReply(request),
+      model: modelFor(request.purpose, "scripted"),
+    };
+  } else {
+    reply = provider === "anthropic" ? await callAnthropic(request) : await callOpenAI(request);
+  }
+  recordModelUsage(request, reply);
+  return reply;
+}
+
+/** The text a caller should parse, from either provider's normalised payload. */
+export function payloadText(payload: ModelPayload): string {
+  return (payload.output ?? [])
+    .flatMap((item) => item.content ?? [])
+    .filter((block) => block.type === "output_text" && typeof block.text === "string")
+    .map((block) => block.text!)
+    .join("\n")
+    .trim();
+}

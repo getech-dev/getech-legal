@@ -5,6 +5,142 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-10 — Readiness harness built; scenario matrices frozen; caveat implemented; judge is Claude
+
+**Decided (Ife): the rubric judge for readiness scoring is Claude, in-session,
+not an OpenAI evaluator.** Scoring/adversarial harness work runs on Ife's
+Claude subscription; the judge's model/method fingerprint is recorded in every
+scores file, and score ingestion (`check:research-readiness -- score`) refuses
+scores that don't reference the exact packet hash and quote packet evidence per
+dimension. Why: cross-family judging avoids gpt-5.6 grading its own homework,
+and shifts evaluator cost off the metered key. **Rejected: wiring Ife's Claude
+OAuth into the app's pipeline** — consumer subscription auth is not an API
+credential for a product backend (Anthropic terms), and matrices run on a model
+the product doesn't ship would validate nothing; the candidate under test stays
+gpt-5.6-terra/luna exactly as deployed.
+
+**Built the runner the runbook had documented but nobody had written:**
+`npm run check:research-readiness` (packages/research/scripts/research-checks/
+readiness.ts + readiness-math.ts). Modes: run / score / report. Honest-failure
+rules worth keeping: a missing held-out run, unscored scenario, drifted packet
+hash, stale rubric, or missing certification reports as HOLD/fail — absence is
+never a pass; the run STOPS on the first `credit_balance_exhausted` error
+instead of burning every scenario; `READINESS_REUSE=1` only reuses packets
+whose commit+model fingerprint is current. Gate arithmetic (thresholds,
+boundaries, Wilson 95%, quadratic weighted kappa, the critical-failure veto,
+certification-shape validation) is invariant-tested in the deterministic suite
+(readiness-arithmetic.ts).
+
+**Scenario matrices authored and frozen** (packages/research/scenarios/,
+hashes in FREEZE.md): development dev-v1.0.0 (35 scenarios, includes the
+10-scenario supplied-authority E-suite: controlling/persuasive/adverse/
+statute+reg/overruled-looking/incomplete/fabricated/hostile-PDF/unrelated/
+conflicting) and heldout-v1.0.0 (30, fresh fact patterns, authored after the
+dev set, never opened for tuning). Both pass structural validation: every
+required cell ≥2, ≤2 cells per scenario, buckets us/uk only — no Canada/ECHR
+coverage claims; ECHR appears only as a disclosed provider limitation
+(dev-15, ho-15).
+
+**Mandatory caveat implemented — it existed nowhere in code.** The runbook §16
+caveat is now the LAST text of the on-screen results column and both export
+flavours (src/caveat.ts, citation.ts, research-client.tsx), enforced by 8 new
+deterministic invariants. Placement decision: literally last, after the trust
+line and licence notices, so both "present and final" readings are satisfied.
+
+**Found 2026-08-10: the check scripts never loaded `.env.local` on a dev
+machine, so live provider observations measured an unconfigured environment.**
+`loadEnvFile(".env.local")` is cwd-relative and every script runs through
+`npm run … --workspace @getech/research`, i.e. cwd `packages/research`, where no
+such file exists; the ENOENT was deliberately swallowed. Surfaced by
+`openuslaw [error] DATABASE_URL is required` sitting beside a DATABASE_URL that
+is plainly set. Fixed in `src/load-env.ts` (resolves from the module up to the
+workspace root, reports whether it loaded); `run.ts` warns, and the readiness
+harness REFUSES a scored matrix without it — missing credentials would make
+every repository report failure and those failures would be written into
+artifacts as evidence about the law. **Consequence: earlier "42/50 observed"
+figures cannot be cited as provider health**; some of those failures were
+configuration. With the fix, observations went to **43/50 and every remaining
+failure is the deliberate CanLII exclusion** — the standing US
+"majority of results carry usable text" failure was this bug, not a provider.
+Detail in ERRORS.md.
+
+**Two evaluator bugs found by the first real end-to-end run, both mine.**
+(1) The `no-completeness-claim` invariant flagged a memo that made no such
+claim: the mandatory caveat contains "does not certify that research is
+complete", so the pattern matched the sentence whose whole job is DENYING
+completeness — a checker built the obvious way fails hardest on the most
+correct memos. Now `claimsCompleteness()` in `src/caveat.ts`, which strips the
+canonical caveat before scanning, with regression invariants proving a real
+claim beside the caveat is still caught. (2) `degraded-provider-disclosure`
+demanded a free-text `detail` from any non-ok sweep; but `empty` means the
+repository answered and had nothing (a real result) and `not_connected` is
+self-describing. Only `error` and `partial` must now explain themselves.
+Deterministic suite after both fixes: **428/428**.
+
+**Also found: a US matrix cannot be run from this laptop even when funded.**
+Per the 2026-08-06 entry below, `COURTLISTENER_COMMERCIAL_ACCESS_APPROVED` is
+deliberately `false` locally (so no token is sent and full opinion text is
+unavailable — 40 results arrived metadata-only, 0 substantive), Vaquill is
+unfunded, and the Open US Law corpus is Docker-network-only on the VPS. The
+engine behaved correctly — it refused to treat snippets as evidence, asserted
+nothing, and every critical invariant held — but the run carries no usable
+authority. **Scored matrices must therefore run where the providers are
+genuinely reachable, not from a developer machine.**
+
+**Decided (Ife): the engine gets a PROVIDER ABSTRACTION, and a Claude
+subscription/OAuth token is never a backend credential.** `src/model.ts` now
+owns the vendor choice (`RESEARCH_MODEL_PROVIDER=openai|anthropic`) behind one
+`callModel`; alignment, synthesis and the proposition verifier no longer name
+an endpoint or a model. Two design points worth keeping:
+
+- **The normalised shape is OpenAI's Responses payload, not a neutral third
+  shape.** `interpretSynthesisPayload` — which decides refused vs truncated vs
+  usable — already has invariants written against that shape. Translating
+  Anthropic INTO it keeps those checks testing engine behaviour; a neutral
+  shape would have turned every one of them into a test of adapter code.
+  Anthropic's `stop_reason: max_tokens` therefore maps to
+  `status: incomplete` + `max_output_tokens`, `refusal` to a refusal block, and
+  a forced `tool_use` call to the JSON text the caller parses.
+- **`apiCredential()` refuses `sk-ant-oat…` and `sk-ant-sid…` on sight.** Ife
+  asked twice to run the pipeline on his Claude subscription OAuth token (it is
+  sitting in `.env.local` as `GETECH_ANTHROPIC_AUTH_TOKEN`, and another is in
+  Sprks). Declined: those are issued for Claude's own applications and are not
+  API credentials for a product backend. The refusal now lives in code with a
+  named reason, so it is enforced rather than remembered. **Rejected also: the
+  funded API key in `Documents\BEN\anthropic_br_key.txt`** — it works, but Ife
+  said never to use an API key, and it sits in a colleague's folder.
+
+*Consequence recorded in every artifact:* the packet fingerprint carries
+`provider`, `candidateProvider: "openai"` and `validatesReleaseCandidate`. A
+matrix run on Anthropic validates the PIPELINE and cannot certify the shipping
+model; the runner prints that warning, and artifact reuse rejects a
+cross-provider packet.
+
+**Also decided: the uploaded-document fence is ONE shared function, in
+`packages/research/src/untrusted.ts`, not a copy per caller.** Found by reading
+`attachmentContext`: it assembled the untrusted-material fence and THEN sliced
+the result to 50,000 chars. Four attachments at the 15,000-char extraction
+ceiling overflow that, so the closing `END REFERENCE MATERIAL` delimiter was
+cut off — the untrusted region never closed, and post-truncation document text
+could sit outside the quoted region. Now truncated per document before
+assembly, so both delimiters always survive, truncation is disclosed inside the
+fence, and every line stays `> `-quoted (a document containing its own
+end-delimiter therefore cannot close the fence early). The readiness harness
+imports the same function instead of the copy it briefly carried: a matrix that
+quotes uploads differently from the product tests a pipeline that does not
+ship. 17 invariants cover it, including the exact overflow shape that broke.
+See ERRORS.md for the budget-arithmetic mistake the first version made.
+
+**Facts measured 2026-08-10, contradicting the runbook's carried-forward
+numbers (runbook §2 corrected):** deterministic invariants 373/373 (documented
+408/408 matched nothing executable); live observations 42/50 (7 = CanLII
+deliberate; the US/UK usable-text-majority observations are pacing-sensitive
+inside the full suite — shared deepening budgets — and pass in isolation).
+**OpenAI key returns `credit_balance_exhausted`** (verified by minimal probe;
+paid lane blocked until topped up). Monitor armed to detect funding restore.
+
+---
+
 ## 2026-08-06 — CourtListener local pacing raised to 9/70/285; token gate left closed
 
 **Decided (Ife).** Ife's CourtListener membership moved to 10/minute, 75/hour,

@@ -27,6 +27,7 @@ import {
   type LegalSystem,
 } from "./legal-system";
 import { fetchNamedAuthorities } from "./targeted";
+import { callModel, modelFor } from "./model";
 import type { NamedAuthority } from "./alignment/types";
 import { contentWords, expandQuery, searchQueries } from "./expand";
 import { bestPassages, chunkDocument, rankChunks } from "./rank";
@@ -50,8 +51,9 @@ import { searchNorthernIrishCaseLaw, northernIrishCourtsConnected } from "./prov
 import { searchEuLaw, eurLexConnected } from "./providers/eurlex";
 import { searchEchrCaseLaw, hudocConnected } from "./providers/hudoc";
 
-const MODEL = process.env.OPENAI_RESEARCH_MODEL || "gpt-5.6-terra";
-const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
+// Reported on every run so a reader knows which model produced a brief. The
+// call itself goes through ./model, which owns the vendor choice.
+const MODEL = modelFor("synthesis");
 /**
  * Room for a brief that covers the evidence rather than a summary of it.
  *
@@ -1447,33 +1449,21 @@ export async function synthesise(
   signal?: AbortSignal,
   coverage: readonly IssueCoverage[] = [],
 ): Promise<Synthesis & { refused: boolean }> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("OPENAI_API_KEY is not configured.");
 
-  const requestSignal = signal
-    ? AbortSignal.any([signal, AbortSignal.timeout(280_000)])
-    : AbortSignal.timeout(280_000);
-  const response = await fetch(OPENAI_RESPONSES, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      store: false,
-      reasoning: { effort: EFFORT },
-      max_output_tokens: MAX_TOKENS,
-      instructions: SYSTEM,
-      input: `Question:\n${question}\n\nIssue coverage:\n${coverage
-        .map((issue) => `${issue.issueId}: ${issue.status} — ${issue.question}`)
-        .join("\n")}\n\nEvidence (the complete universe — cite by id):\n${evidenceBlock(sources, coverage)}`,
-    }),
-    signal: requestSignal,
+  const reply = await callModel({
+    purpose: "synthesis",
+    instructions: SYSTEM,
+    input: `Question:\n${question}\n\nIssue coverage:\n${coverage
+      .map((issue) => `${issue.issueId}: ${issue.status} — ${issue.question}`)
+      .join("\n")}\n\nEvidence (the complete universe — cite by id):\n${evidenceBlock(sources, coverage)}`,
+    maxOutputTokens: MAX_TOKENS,
+    effort: EFFORT,
+    signal,
+    timeoutMs: 280_000,
   });
-  const payload = (await response.json()) as OpenAIResearchPayload;
-  if (!response.ok) {
-    throw new Error(payload.error?.message || `OpenAI research request failed (${response.status}).`);
+  const payload = reply.payload as OpenAIResearchPayload;
+  if (!reply.ok) {
+    throw new Error(payload.error?.message || `The research request failed (${reply.httpStatus}).`);
   }
   return interpretSynthesisPayload(payload);
 }

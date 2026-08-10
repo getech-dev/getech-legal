@@ -2,14 +2,14 @@ import { emptyRun, gatherEvidence, selectEvidenceForSynthesis, synthesise } from
 import { legalModuleUnavailable } from "@/app/api/_lib/modules";
 import { verifyFindings, verifyMemo } from "@getech/research/verify";
 import { applyPropositionVerification, assessPropositionCoverage } from "@getech/research/proposition-coverage";
-import { verifyPropositionSupport } from "@getech/research/proposition-verifier";
+import { retainSupportedFindings, verifyPropositionSupport } from "@getech/research/proposition-verifier";
 import { splitByUsableText } from "@getech/research/evidence";
 import { rerankSources } from "@getech/research/rerank";
 import { PROBLEMS, STATUS_FOR, problemFromError } from "@getech/research/problems";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
 import { SELECTABLE_JURISDICTIONS, isDegraded, withImpliedJurisdictions } from "@getech/research/types";
-import type { ResearchProblem, ResearchRun } from "@getech/research/types";
+import type { Finding, ResearchProblem, ResearchRun } from "@getech/research/types";
 import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
@@ -398,14 +398,48 @@ export async function POST(req: Request): Promise<Response> {
     run.refused = synthesis.refused || undefined;
 
     const { findings, verification } = await verifyFindings(synthesis.findings, sources);
-    run.findings = findings;
-    const propositionVerification = await verifyPropositionSupport(findings, sources, req.signal);
+    const memoCheck = verifyMemo(synthesis.memo, sources);
+    const memoPropositions = memoCheck.memo?.paragraphs.flat() ?? [];
+    const memoAsFindings: Finding[] = memoPropositions.map((proposition) => ({
+      ...proposition,
+      adverse: proposition.propositionKind === "adverse-authority",
+    }));
+    const propositionVerification = await verifyPropositionSupport(
+      [...findings, ...memoAsFindings], sources, researchBrief, req.signal,
+    );
+    const findingChecks = propositionVerification.checks.filter((check) => check.index < findings.length);
+    const retained = retainSupportedFindings(findings, findingChecks, propositionVerification.ran);
+    run.findings = retained.findings;
+    const supportedMemoIndexes = new Set(
+      propositionVerification.checks
+        .filter((check) => check.index >= findings.length && check.supported)
+        .map((check) => check.index - findings.length),
+    );
+    let memoIndex = 0;
+    const memoParagraphs = (memoCheck.memo?.paragraphs ?? [])
+      .map((paragraph) => paragraph.filter(() => supportedMemoIndexes.has(memoIndex++)))
+      .filter((paragraph) => paragraph.length > 0);
+    run.memo = memoCheck.memo && memoParagraphs.length > 0
+      ? { ...memoCheck.memo, paragraphs: memoParagraphs }
+      : undefined;
+    const memoEntailmentDropped = memoPropositions
+      .map((proposition, index) => ({
+        proposition,
+        check: propositionVerification.checks.find((check) => check.index === findings.length + index),
+      }))
+      .filter(({ check }) => !propositionVerification.ran || !check?.supported)
+      .map(({ proposition, check }) => ({
+        text: proposition.text,
+        reason: propositionVerification.ran
+          ? check?.reason || "Independent proposition verification returned no verdict."
+          : "Independent proposition verification was unavailable.",
+      }));
     if (run.retrieval) {
       const structural = assessPropositionCoverage(findings, run.retrieval.issueCoverage ?? []);
       run.retrieval.propositionCoverage = applyPropositionVerification(
         structural,
         findings,
-        propositionVerification.checks,
+        findingChecks,
         propositionVerification.ran,
       );
       const unverifiedIssues = run.retrieval.propositionCoverage
@@ -422,20 +456,27 @@ export async function POST(req: Request): Promise<Response> {
 
     // The memo is verified against the same closed universe. Its discards join
     // the same ledger — a dropped assertion is a dropped assertion.
-    const memoCheck = verifyMemo(synthesis.memo, sources);
-    run.memo = memoCheck.memo;
     run.verification = {
       ...verification,
-      dropped: [...verification.dropped, ...memoCheck.dropped],
+      dropped: [...verification.dropped, ...memoCheck.dropped, ...retained.dropped, ...memoEntailmentDropped],
       propositionVerification: propositionVerification.ran ? "model" : "unavailable",
-      propositionChecks: propositionVerification.checks,
+      propositionChecks: findingChecks,
       propositionVerifierModel: propositionVerification.model,
       citationScanDetail: [verification.citationScanDetail, propositionVerification.ran ? "" : propositionVerification.detail]
         .filter(Boolean)
         .join(" ") || undefined,
     };
 
-    if (findings.length === 0 && !run.insufficient) {
+    const entailmentDropCount = retained.dropped.length + memoEntailmentDropped.length;
+    if (entailmentDropCount > 0) {
+      run.insufficient = true;
+      run.insufficientReason = [
+        run.insufficientReason ?? "",
+        `${entailmentDropCount} draft proposition${entailmentDropCount === 1 ? " was" : "s were"} withheld because independent verification did not support ${entailmentDropCount === 1 ? "it" : "them"}. This limitation does not mean contrary or additional authority does not exist.`,
+      ].filter(Boolean).join(" ");
+    }
+
+    if (run.findings.length === 0 && !run.insufficient) {
       run.insufficient = true;
       run.insufficientReason =
         "Every draft finding failed citation verification — nothing survives, so nothing is asserted.";
