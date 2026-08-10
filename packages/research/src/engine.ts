@@ -15,8 +15,9 @@ import type {
   Retrieval,
   Sweep,
   SweepStatus,
+  PropositionKind,
 } from "./types";
-import { isComingSoon } from "./types";
+import { isComingSoon, PROPOSITION_KINDS } from "./types";
 import { computationalUsePermitted } from "./licensing";
 import {
   authorityWeight,
@@ -62,7 +63,7 @@ const MAX_TOKENS = 32_000;
 
 /**
  * A repository hit is not issue coverage merely because it contains enough
- * characters. Require at least two of the issue's legal/content terms in the
+ * characters. Require a meaningful concept signature and several of the issue's legal/content terms in the
  * source itself. Unresponsive hits remain in the run for recall and inspection,
  * but they cannot turn an uncovered issue green or take the front of the model's
  * evidence queue.
@@ -79,7 +80,7 @@ export function sourceRespondsToIssue(source: LegalSource, question: string): bo
     .toLowerCase();
   const hasConceptSignature = expanded.phrases.length === 0 || expanded.phrases.some((phrase) => {
     const phraseTerms = contentWords(phrase).filter((term) => term.length > 3);
-    return phraseTerms.filter((term) => haystack.includes(term)).length >= Math.min(2, phraseTerms.length);
+    return phraseTerms.filter((term) => haystack.includes(term)).length >= Math.min(3, phraseTerms.length);
   });
   if (!hasConceptSignature) return false;
   let matches = 0;
@@ -189,13 +190,14 @@ export function searchableProviders(): ProviderStatus[] {
 }
 
 /** Full-text fetchers, for providers whose search returns metadata only. */
-const DEEPENERS: Partial<Record<ProviderId, (sourceId: string, signal?: AbortSignal) => Promise<string>>> = {
-  courtlistener: fetchOpinionText,
-  govinfo: fetchGranuleText,
+const DEEPENERS: Partial<Record<ProviderId, (source: LegalSource, signal?: AbortSignal) => Promise<string>>> = {
+  courtlistener: (source, signal) => fetchOpinionText(source.id, signal, source.providerDocumentId),
+  govinfo: (source) => fetchGranuleText(source.id),
 };
 
 /** No single repository may hold the whole survey hostage. EUR-Lex measured 34.8s. */
 const SWEEP_TIMEOUT_MS = 30_000;
+const OPEN_US_LAW_SWEEP_TIMEOUT_MS = 90_000;
 /** Full-text fetches are the expensive part; cap them and run them together. */
 const MAX_DEEPEN = 16;
 /**
@@ -267,15 +269,15 @@ function withTimeout<T>(
  * MAX_DEEPEN bounds LATENCY. This bounds the repository's own patience, which is
  * a different thing and for CourtListener a much tighter one.
  *
- * MEASURED, 3 August 2026, from their published limits: a default authenticated
- * token allows 5 requests per minute, 50 per hour and 125 per day. This engine
+ * MEASURED, 7 August 2026, from the configured account limits: an authenticated
+ * token allows 10 requests per minute, 75 per hour and 300 per day. This engine
  * fetches full opinions concurrently once the sweeps settle, so a run wanting
  * sixteen of them issues sixteen requests inside about a second. Every request
  * past the fifth is refused, and because `deepen` swallows its own failures, the
  * result is not an error — it is eleven sources silently carrying nothing but
  * their own case names, presented to a lawyer as retrieved authority.
  *
- * Four keeps one run inside the per-minute limit alongside the searches it has
+ * Three keeps one run inside the per-minute limit alongside the searches it has
  * already issued. It is deliberately low, and it is meant to be raised: a Free
  * Law Project membership or a commercial agreement lifts the ceiling, and
  * COURTLISTENER_DEEPEN_PER_RUN is how you spend it without touching this file.
@@ -294,7 +296,7 @@ async function deepen(source: LegalSource, rankingTerms: string[], signal?: Abor
   const fetcher = DEEPENERS[source.provider];
   if (!fetcher) return source;
   try {
-    const text = await fetcher(source.id, signal);
+    const text = await fetcher(source, signal);
     if (!text || text.length < MIN_USABLE_EXCERPT) return source;
     // Three 1,200-character passages cannot fit inside the old 1,800-character
     // cap after restoring reading order: an early introductory match consumed
@@ -303,7 +305,7 @@ async function deepen(source: LegalSource, rankingTerms: string[], signal?: Abor
     // bounded well below the synthesis evidence budget.
     const passages = bestPassages(chunkDocument(source.id, text), rankingTerms, { maxChars: 3_000 });
     if (!passages.text) return source;
-    return { ...source, excerpt: passages.text };
+    return { ...source, excerpt: passages.text, textCompleteness: "passage" };
   } catch {
     // A failed deepen leaves the source as it was: still listed, still
     // clickable, still honestly counted as carrying no usable text.
@@ -335,6 +337,24 @@ function authorityBoost(source: LegalSource): number {
 /** A release-quality brief answers every confirmed material issue, not merely one. */
 export function hasCompleteIssueCoverage(coverage: readonly IssueCoverage[]): boolean {
   return coverage.length > 0 && coverage.every((issue) => issue.status === "covered");
+}
+
+/**
+ * Coverage is a release gate, not a synonym for "one search result looked
+ * relevant". Two independent substantive authorities are the minimum for a
+ * clean green status; a single authority or a degraded provider remains thin.
+ */
+export function classifyIssueCoverage(input: {
+  issuedQueries: number;
+  sourceCount: number;
+  usableSourceCount: number;
+  providerDegraded: boolean;
+}): IssueCoverage["status"] {
+  if (input.issuedQueries === 0) return "budget-exhausted";
+  if (input.usableSourceCount >= 2 && !input.providerDegraded) return "covered";
+  if (input.usableSourceCount > 0 || input.sourceCount > 0) return "thin";
+  if (input.providerDegraded) return "provider-failed";
+  return "uncovered";
 }
 
 // ── The controlling hierarchy, for any US forum rather than one of them ──────
@@ -401,38 +421,45 @@ const FORUM_COURTS: Record<string, string[]> = {
   "new york": ["nysd", "nysb", "nyed"],
   texas: ["txwd", "txwb", "txnd"],
   california: ["cacd"],
+  delaware: ["ded"],
 };
 
 /** State appellate court ids verified against CourtListener's court API. */
 const STATE_COURTS: Record<string, string[]> = {
   "new york": ["ny", "nyappdiv", "nyappterm"],
-  texas: ["tex", "texapp"],
+  texas: ["tex", "texapp", "texcrimapp"],
   california: ["cal", "calctapp"],
+  delaware: ["del", "delch", "delsuperct"],
   florida: ["fla", "fladistctapp"],
   illinois: ["ill", "illappct"],
 };
 
 export type UsForum = { state?: string; circuit: string };
 
-/** The controlling hierarchy a forum string names, or null if it names none. */
-export function resolveUsForum(forum: string): UsForum | null {
+/** Every expressly named US state forum, preserving the order in the matter. */
+export function resolveUsForums(forum: string): UsForum[] {
   const text = forum.toLowerCase();
-  for (const state of Object.keys(STATE_CIRCUIT)) {
-    if (text.includes(state)) return { state, circuit: STATE_CIRCUIT[state] };
-  }
-  // Abbreviations are matched on token boundaries so "ca" in "Chicago" cannot
-  // resolve a matter to California.
+  const states = Object.keys(STATE_CIRCUIT)
+    .filter((state) => text.includes(state))
+    .sort((a, b) => text.indexOf(a) - text.indexOf(b));
+  if (states.length) return states.map((state) => ({ state, circuit: STATE_CIRCUIT[state] }));
+
   for (const [alias, state] of Object.entries(STATE_ALIAS)) {
     if (new RegExp(`(^|[^a-z])${alias.replace(".", "\\.")}\\.?([^a-z]|$)`, "i").test(text)) {
-      return { state, circuit: STATE_CIRCUIT[state] };
+      return [{ state, circuit: STATE_CIRCUIT[state] }];
     }
   }
   for (const [id, name] of Object.entries(CIRCUIT_NAME)) {
     if (new RegExp(`\\b${name.replace(".", "\\.")}\\s+circuit\\b`, "i").test(forum)) {
-      return { circuit: id };
+      return [{ circuit: id }];
     }
   }
-  return null;
+  return [];
+}
+
+/** The controlling hierarchy a forum string names, or null if it names none. */
+export function resolveUsForum(forum: string): UsForum | null {
+  return resolveUsForums(forum)[0] ?? null;
 }
 
 /**
@@ -590,6 +617,33 @@ export function authoritiesForConcepts(concepts: readonly string[]): NamedAuthor
       { citation: "Insolvency (Northern Ireland) Order 1989, art. 178", kind: "uk-legislation", instrument: "Insolvency (Northern Ireland) Order 1989", provision: "178" },
     );
   }
+  if (concepts.includes("texas-proportionate-responsibility")) {
+    authorities.push({ citation: "Tex. Civil Practice and Remedies Code § 33.001", kind: "us-state" });
+  }
+  if (concepts.includes("immigration-removability-definition")) {
+    authorities.push({ citation: "8 U.S.C. § 1101", kind: "us-code", title: "8", provision: "1101" });
+  }
+  if (concepts.includes("immigration-cancellation")) {
+    authorities.push({ citation: "8 U.S.C. § 1229b", kind: "us-code", title: "8", provision: "1229b" });
+  }
+  if (concepts.includes("immigration-protection")) {
+    authorities.push({ citation: "8 C.F.R. § 1208.16", kind: "cfr", title: "8", provision: "1208.16" });
+  }
+  if (concepts.includes("texas-exclusionary-rule")) {
+    authorities.push({ citation: "Tex. Code of Criminal Procedure § 38.23", kind: "us-state" });
+  }
+  if (concepts.includes("california-employee-restrictions")) {
+    authorities.push({ citation: "Cal. BPC § 16600", kind: "us-state" });
+  }
+  if (concepts.includes("federal-trade-secrets")) {
+    authorities.push({ citation: "18 U.S.C. § 1836", kind: "us-code", title: "18", provision: "1836" });
+  }
+  if (concepts.includes("cellphone-search")) {
+    authorities.push({ citation: "Riley v. California", kind: "us-case", caseName: "Riley v. California" });
+  }
+  if (concepts.includes("texas-spoliation")) {
+    authorities.push({ citation: "Brookshire Brothers, Ltd. v. Aldridge", kind: "us-case", caseName: "Brookshire Brothers, Ltd. v. Aldridge" });
+  }
   return authorities;
 }
 
@@ -602,16 +656,17 @@ export function providerQuery(
   if (provider !== "courtlistener") return unit.query;
   // This map is a federal hierarchy. A state-only matter must stay broad so
   // state courts can be retrieved and selected by the legal-system filter.
-  const resolved = resolveUsForum(forum);
+  const forums = resolveUsForums(forum);
+  const resolved = forums[0];
   if (!resolved) return unit.query;
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
-    const stateCourts = resolved.state ? STATE_COURTS[resolved.state] : undefined;
+    const stateCourts = [...new Set(forums.flatMap((entry) => entry.state ? (STATE_COURTS[entry.state] ?? []) : []))];
     const expanded = expandQuery(unit.question, ["us"]);
     const legalPhrases = expanded.phrases.slice(0, 3);
     const issueQuery = unit.query === unit.question && legalPhrases.length > 0
       ? `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`
       : unit.query;
-    return stateCourts?.length
+    return stateCourts.length
       ? `(${issueQuery}) AND (${stateCourts.map((id) => `court_id:${id}`).join(" OR ")})`
       : issueQuery;
   }
@@ -619,12 +674,15 @@ export function providerQuery(
   // calls. The matter-level context query stays broad to preserve persuasive
   // authority when controlling courts have no on-point decision.
   if (unit.issueId === "issue-context") return unit.query;
-  const ids = [
+  const ids = [...new Set([
     "scotus",
-    resolved.circuit,
-    ...(BAP_OF[resolved.circuit] ? [BAP_OF[resolved.circuit]] : []),
-    ...(resolved.state ? (FORUM_COURTS[resolved.state] ?? []) : []),
-  ];
+    ...forums.flatMap((entry) => [
+      entry.circuit,
+      ...(BAP_OF[entry.circuit] ? [BAP_OF[entry.circuit]] : []),
+      ...(entry.state ? (FORUM_COURTS[entry.state] ?? []) : []),
+      ...(governing.includes("us-state") && entry.state ? (STATE_COURTS[entry.state] ?? []) : []),
+    ]),
+  ])];
   return `(${unit.query}) AND (${ids.map((id) => `court_id:${id}`).join(" OR ")})`;
 }
 
@@ -820,25 +878,19 @@ export async function gatherEvidence(
       // relevant existed — when in truth the repository never answered. That is
       // the one failure this engine must never produce, and it was reachable by
       // any timeout or 500 from any of the ten repositories.
-      const providerUnits = def.provider === "courtlistener" && queryUnits.length > 0
-        ? [{
-            issueId: "issue-context",
-            issueIds: [...new Set(queryUnits.flatMap((unit) => issueIdsOf(unit)))],
-            question,
-            query: `(${issues.map((issue) => {
-              const expanded = expandQuery(issue.question, ["us"]);
-              const phrase = expanded.phrases[0] ?? issue.question;
-              return `"${phrase.replace(/"/g, "")}"`;
-            }).join(" OR ")})`,
-          }]
-        : queryUnits;
+      // Preserve issue provenance. Combining all issues into one broad OR query
+      // made every returned case appear to answer every issue and diluted the
+      // controlling terms until peripheral cases won. The shared limiter now
+      // coordinates the account safely, so each confirmed issue gets its own
+      // scoped case-law search just like every other provider.
+      const providerUnits = queryUnits;
       const settledQueries = await withTimeout(
         Promise.allSettled(providerUnits.map((unit) => def.run(
           providerQuery(def.provider, unit, plan?.forum, governing),
           plan?.forum,
           signal,
         ))),
-        SWEEP_TIMEOUT_MS,
+        def.provider === "openuslaw" ? OPEN_US_LAW_SWEEP_TIMEOUT_MS : SWEEP_TIMEOUT_MS,
         def.label,
         signal,
       );
@@ -910,6 +962,7 @@ export async function gatherEvidence(
           detail,
           failed: failures.length || undefined,
           issued: settledQueries.length,
+          queries: providerUnits.map((unit) => providerQuery(def.provider, unit, plan?.forum, governing)),
         },
         sources: merged,
         issueHits,
@@ -1063,9 +1116,17 @@ export async function gatherEvidence(
   ];
   const surviving = new Set(ordered.map((source) => source.id));
   const usableIds = new Set(ordered.filter(isSubstantive).map((source) => source.id));
-  const failedActiveSweeps = settled.filter((result) =>
-    ["error", "not_connected"].includes(result.sweep.status),
-  ).length;
+  const courtListenerTextUnavailable = settled.some((result) =>
+    result.sweep.provider === "courtlistener" &&
+    result.sweep.status === "ok" &&
+    result.sweep.found > 0 &&
+    !ordered.some((source) => source.provider === "courtlistener" && isSubstantive(source)),
+  );
+  // Only providers that actually attempted work can degrade the gate. A
+  // permanently unconnected optional provider must not poison every matter.
+  const providerDegraded = courtListenerTextUnavailable || settled.some((result) =>
+    ["error", "partial"].includes(result.sweep.status),
+  );
   const issueCoverage: IssueCoverage[] = issues.map((issue) => {
     const issued = queryUnits.filter((unit) => issueIdsOf(unit).includes(issue.id));
     const hitIds = new Set<string>();
@@ -1087,16 +1148,12 @@ export async function gatherEvidence(
     }
     const sourceIds = [...hitIds];
     const usableSourceIds = sourceIds.filter((id) => usableIds.has(id));
-    const status: IssueCoverage["status"] =
-      issued.length === 0
-        ? "budget-exhausted"
-        : usableSourceIds.length > 0
-          ? "covered"
-          : sourceIds.length > 0
-            ? "thin"
-            : failedActiveSweeps === activeSweeps && activeSweeps > 0
-              ? "provider-failed"
-              : "uncovered";
+    const status = classifyIssueCoverage({
+      issuedQueries: issued.length,
+      sourceCount: sourceIds.length,
+      usableSourceCount: usableSourceIds.length,
+      providerDegraded,
+    });
     return {
       issueId: issue.id,
       question: issue.question,
@@ -1108,11 +1165,14 @@ export async function gatherEvidence(
   });
 
   const finalSweeps = settled.map((result) => {
-    if (result.sweep.provider !== "courtlistener" || result.sweep.status !== "ok") return result.sweep;
-    const usableOpinions = ordered.some((source) => source.provider === "courtlistener" && isSubstantive(source));
-    if (usableOpinions || result.sweep.found === 0) return result.sweep;
+    const providerSources = ordered.filter((source) => source.provider === result.sweep.provider);
+    const substantiveFound = providerSources.filter(isSubstantive).length;
+    const metadataOnly = providerSources.filter((source) => !isSubstantive(source)).length;
+    const base = { ...result.sweep, substantiveFound, metadataOnly };
+    if (result.sweep.provider !== "courtlistener" || result.sweep.status !== "ok") return base;
+    if (substantiveFound > 0 || result.sweep.found === 0) return base;
     return {
-      ...result.sweep,
+      ...base,
       status: "partial" as const,
       detail: "Case search answered, but full opinion text was unavailable; search snippets are not treated as evidence.",
     };
@@ -1197,14 +1257,14 @@ The memo is continuous prose, not a list. Each paragraph is an ordered array of 
 Output format — respond with ONLY a JSON object, no markdown fences, no prose around it:
 {
   "findings": [
-    { "text": "One clear proposition a lawyer can check, grounded in the cited evidence.", "sourceIds": ["cl-123"], "adverse": false }
+    { "text": "One clear proposition a lawyer can check, grounded in the cited evidence.", "sourceIds": ["cl-123"], "issueId": "issue-1", "propositionKind": "governing-rule", "adverse": false }
   ],
   "memo": {
     "title": "A short document title — the legal question as a heading, not a sentence.",
     "paragraphs": [
       [
-        { "text": "One proposition, one or more sentences, no citation strings.", "sourceIds": ["cl-123", "gi-9"] },
-        { "text": "The next proposition in the same paragraph.", "sourceIds": ["gi-9"] }
+        { "text": "One proposition, one or more sentences, no citation strings.", "sourceIds": ["cl-123", "gi-9"], "issueId": "issue-1", "propositionKind": "governing-rule" },
+        { "text": "The next proposition in the same paragraph.", "sourceIds": ["gi-9"], "issueId": "issue-1", "propositionKind": "application" }
       ]
     ]
   },
@@ -1214,6 +1274,8 @@ Output format — respond with ONLY a JSON object, no markdown fences, no prose 
 Coverage is the standard, not brevity. Work the evidence through and state every distinct proposition it supports. A well-evidenced question usually yields 8 to 20 findings, and one spanning several legal systems more than that. Coming back with three or four means either the evidence is genuinely thin — say so via "insufficient" — or you stopped early. Never merge two propositions into one finding to keep the list short, and never restate one proposition twice to make it longer.
 
 Each finding is tight; the SET is exhaustive. One proposition per finding, plain language, no preamble, no filler.
+
+Every finding and memo proposition must carry the supplied issue id it answers and exactly one propositionKind: governing-rule, element, exception-defense, procedure, remedy, application, adverse-authority, or uncertainty. These labels route independent verification; they do not prove coverage. Use adverse-authority together with adverse: true.
 
 Go past the headline rule wherever the evidence reaches further: the exception and the qualification, the threshold or test the authority actually applies, the facts that moved it, how the systems in the evidence diverge on the same point, and the authority that cuts against the questioner. Adverse findings are the ones a lawyer is paying for.
 
@@ -1278,10 +1340,14 @@ function parseMemo(value: unknown): Memo | undefined {
     .map((para) =>
       (Array.isArray(para) ? para : [])
         .map((p) => {
-          const prop = (p ?? {}) as { text?: unknown; sourceIds?: unknown };
+          const prop = (p ?? {}) as { text?: unknown; sourceIds?: unknown; issueId?: unknown; propositionKind?: unknown };
           return {
             text: typeof prop.text === "string" ? prop.text.trim() : "",
             sourceIds: asStringArray(prop.sourceIds),
+            issueId: typeof prop.issueId === "string" ? prop.issueId : undefined,
+            propositionKind: typeof prop.propositionKind === "string" && PROPOSITION_KINDS.includes(prop.propositionKind as PropositionKind)
+              ? prop.propositionKind as PropositionKind
+              : undefined,
           };
         })
         .filter((p) => p.text.length > 0),
@@ -1301,7 +1367,7 @@ function extractJson(text: string): Synthesis | null {
   if (start === -1 || end <= start) return null;
   try {
     const parsed = JSON.parse(text.slice(start, end + 1)) as {
-      findings?: Array<{ text?: unknown; sourceIds?: unknown; adverse?: unknown }>;
+      findings?: Array<{ text?: unknown; sourceIds?: unknown; adverse?: unknown; issueId?: unknown; propositionKind?: unknown }>;
       memo?: unknown;
       insufficient?: unknown;
       insufficientReason?: unknown;
@@ -1314,6 +1380,10 @@ function extractJson(text: string): Synthesis | null {
               ? f.sourceIds.filter((x): x is string => typeof x === "string")
               : [],
             adverse: f.adverse === true,
+            issueId: typeof f.issueId === "string" ? f.issueId : undefined,
+            propositionKind: typeof f.propositionKind === "string" && PROPOSITION_KINDS.includes(f.propositionKind as PropositionKind)
+              ? f.propositionKind as PropositionKind
+              : undefined,
           }))
           .filter((f) => f.text.length > 0)
       : [];

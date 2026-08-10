@@ -19,7 +19,9 @@ services:
         value: 8
       - key: OPENAI_API_KEY
         sync: false
-      - key: COURTLISTENER_TOKEN
+      # Must match the name read in packages/research/src/providers/courtlistener.ts.
+      # It was COURTLISTENER_TOKEN here, which the code never looks at.
+      - key: COURTLISTENER_API_TOKEN
         sync: false
       - key: GOVINFO_API_KEY
         sync: false

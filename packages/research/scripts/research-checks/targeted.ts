@@ -11,6 +11,7 @@ import {
   forumAuthorityBoost,
   gatherEvidence,
   hasCompleteIssueCoverage,
+  classifyIssueCoverage,
   PROVIDER_SEARCH_BUDGET,
   querySlotsForBudget,
   querySlotsForRun,
@@ -27,6 +28,13 @@ import { keepEvidence, takeEvidence, resetEvidenceCache } from "../../src/eviden
 import { validateAlignmentPlan } from "../../src/alignment/validate";
 import type { NamedAuthority } from "../../src/alignment/types";
 import { expandQuery } from "../../src/expand";
+import { stateCodesOf } from "../../src/providers/open-us-law";
+import { isSubstantive } from "../../src/evidence";
+import { applyPropositionVerification, assessPropositionCoverage } from "../../src/proposition-coverage";
+import { groundPropositionChecks } from "../../src/proposition-verifier";
+import { extractOpinionText } from "../../src/providers/courtlistener";
+import { compileAuthorityQuery, executeAuthorityIndexTransaction } from "../../src/index/db";
+import { authorityStoragePolicy } from "../../src/index/policy";
 import { EVIDENCE } from "./fixtures";
 import { group, heading, invariant, invariantTrue, note, observed } from "./harness";
 
@@ -63,6 +71,84 @@ function plan(overrides: Record<string, unknown>) {
 }
 
 export async function run(): Promise<void> {
+  heading("CourtListener opinion-text contract");
+  group("provider text fields");
+  const extracted = extractOpinionText({
+    plain_text: "short record",
+    html_with_citations: "<p>A materially longer opinion representation with the court's reasoning.</p>",
+    xml_harvard: "<opinion><p>medium representation</p></opinion>",
+  });
+  invariant(
+    "the longest populated opinion representation wins",
+    extracted,
+    "A materially longer opinion representation with the court's reasoning.",
+  );
+  invariant(
+    "empty opinion fields remain text-unavailable",
+    extractOpinionText({ plain_text: "", html: "" }),
+    "",
+  );
+  invariantTrue(
+    "a CourtListener fragment is never substantive evidence",
+    !isSubstantive({
+      id: "cl-fragment",
+      provider: "courtlistener",
+      jurisdiction: "us",
+      type: "case",
+      title: "Fragment",
+      url: "https://www.courtlistener.com/",
+      excerpt: "x".repeat(169),
+      textCompleteness: "passage",
+    }),
+  );
+  group("durable authority receipts");
+  invariant(
+    "the PostgreSQL receipt adapter parameterizes every interpolation",
+    compileAuthorityQuery(["select ", "::text, ", "::int"] as const, 2),
+    "select $1::text, $2::int",
+  );
+  invariant(
+    "CourtListener text is not warehoused across matters by default",
+    authorityStoragePolicy("courtlistener"),
+    { storagePermission: "metadata-only", reusePermission: "same-run" },
+  );
+  invariant(
+    "official federal law can be retained in the canonical index",
+    authorityStoragePolicy("govinfo"),
+    { storagePermission: "full-text-and-derived", reusePermission: "cross-matter" },
+  );
+  const committed: string[] = [];
+  await executeAuthorityIndexTransaction(
+    {
+      query: async (text: string) => {
+        committed.push(text);
+        return { rows: [] } as never;
+      },
+      release: () => committed.push("RELEASE"),
+    },
+    async (sql) => { await sql(["select 1"] as unknown as TemplateStringsArray); },
+  );
+  invariant(
+    "a durable receipt transaction commits before releasing its connection",
+    committed,
+    ["BEGIN", "select 1", "COMMIT", "RELEASE"],
+  );
+  const rolledBack: string[] = [];
+  await executeAuthorityIndexTransaction(
+    {
+      query: async (text: string) => {
+        rolledBack.push(text);
+        return { rows: [] } as never;
+      },
+      release: () => rolledBack.push("RELEASE"),
+    },
+    async () => { throw new Error("simulated receipt failure"); },
+  ).catch(() => undefined);
+  invariant(
+    "a failed durable receipt rolls back before releasing its connection",
+    rolledBack,
+    ["BEGIN", "ROLLBACK", "RELEASE"],
+  );
   heading("Alignment contract — the plan can finally say which law governs");
   group("contract");
 
@@ -214,6 +300,26 @@ export async function run(): Promise<void> {
       { issueId: "gap", question: "material gap", queries: ["query"], sourceIds: [], usableSourceIds: [], status: "uncovered" as const },
     ]),
   );
+  invariant(
+    "one marginal substantive authority is thin rather than covered",
+    classifyIssueCoverage({ issuedQueries: 1, sourceCount: 1, usableSourceCount: 1, providerDegraded: false }),
+    "thin",
+  );
+  invariant(
+    "two substantive authorities pass only when attempted providers are healthy",
+    classifyIssueCoverage({ issuedQueries: 1, sourceCount: 2, usableSourceCount: 2, providerDegraded: false }),
+    "covered",
+  );
+  invariant(
+    "provider timeout prevents a clean coverage label despite evidence",
+    classifyIssueCoverage({ issuedQueries: 1, sourceCount: 3, usableSourceCount: 3, providerDegraded: true }),
+    "thin",
+  );
+  invariant(
+    "provider timeout without evidence reports provider failure",
+    classifyIssueCoverage({ issuedQueries: 1, sourceCount: 0, usableSourceCount: 0, providerDegraded: true }),
+    "provider-failed",
+  );
   invariantTrue(
     "CCTV preservation questions expand into spoliation doctrine",
     expandQuery(
@@ -248,6 +354,81 @@ export async function run(): Promise<void> {
       "Are the customer relationships, confidential information, and salesperson knowledge protectable?",
       ["us"],
     ).concepts.includes("confidential-information-customer-relationships"),
+  );
+  invariant(
+    "A parallel Delaware and California matter searches both state corpora in forum order",
+    stateCodesOf("Delaware Court of Chancery; parallel proceedings in California"),
+    ["de", "ca"],
+  );
+  const mixedForumQuery = providerQuery(
+    "courtlistener",
+    { issueId: "phone", question: "cellphone search", query: "cellphone warrant" },
+    "Texas state courts, Travis County / Supreme Court of the United States",
+    ["us-state", "us-fed"],
+  );
+  invariantTrue(
+    "A mixed Texas criminal search includes the Court of Criminal Appeals and SCOTUS",
+    mixedForumQuery.includes("court_id:texcrimapp") && mixedForumQuery.includes("court_id:scotus"),
+    mixedForumQuery,
+  );
+  const parallelForumQuery = providerQuery(
+    "courtlistener",
+    { issueId: "covenant", question: "restrictive covenant", query: "restrictive covenant" },
+    "Delaware Court of Chancery; parallel proceedings in California",
+    ["us-state", "us-fed"],
+  );
+  invariantTrue(
+    "A parallel-forum case search includes Delaware Chancery and California appellate courts",
+    parallelForumQuery.includes("court_id:delch") && parallelForumQuery.includes("court_id:calctapp"),
+    parallelForumQuery,
+  );
+  invariantTrue(
+    "A long CourtListener search snippet remains metadata rather than evidence",
+    !isSubstantive({ ...EVIDENCE[0], provider: "courtlistener", excerpt: "x".repeat(1_000), textCompleteness: "snippet" }),
+  );
+  const propositionFindings = [
+    { text: "Rule", sourceIds: ["s1"], adverse: false, issueId: "i1", propositionKind: "governing-rule" as const },
+    { text: "Application", sourceIds: ["s2"], adverse: false, issueId: "i1", propositionKind: "application" as const },
+  ];
+  const propositionIssue = [{
+    issueId: "i1", question: "issue", queries: ["q"], sourceIds: ["s1", "s2"], usableSourceIds: ["s1", "s2"], status: "covered" as const,
+  }];
+  const structuralCoverage = assessPropositionCoverage(propositionFindings, propositionIssue);
+  invariant("Complete model labels are provisional before independent verification", structuralCoverage[0]?.state, "provisional");
+  invariant(
+    "Independent support for every required proposition promotes the issue",
+    applyPropositionVerification(structuralCoverage, propositionFindings, [
+      { index: 0, supported: true, reason: "supported", supportingQuote: "Rule" },
+      { index: 1, supported: true, reason: "supported", supportingQuote: "Application" },
+    ], true)[0]?.state,
+    "passage-supported",
+  );
+  invariant(
+    "One unsupported required proposition fails the issue gate",
+    applyPropositionVerification(structuralCoverage, propositionFindings, [
+      { index: 0, supported: true, reason: "supported", supportingQuote: "Rule" },
+      { index: 1, supported: false, reason: "not entailed", supportingQuote: "" },
+    ], true)[0]?.state,
+    "incomplete",
+  );
+  const snippetOnly = { ...EVIDENCE[0], id: "snippet", provider: "courtlistener" as const, excerpt: "Memorized holding language", textCompleteness: "snippet" as const };
+  invariant(
+    "A verifier cannot ground a proposition in CourtListener snippet metadata",
+    groundPropositionChecks(
+      [{ index: 0, supported: true, reason: "model said yes", supportingQuote: "Memorized holding language" }],
+      [{ text: "Holding", sourceIds: ["snippet"], adverse: false }],
+      [snippetOnly],
+    )[0]?.supported,
+    false,
+  );
+  invariant(
+    "A verifier Boolean without an exact evidence span fails mechanical grounding",
+    groundPropositionChecks(
+      [{ index: 0, supported: true, reason: "model said yes", supportingQuote: "not in evidence" }],
+      [{ text: "Rule", sourceIds: [EVIDENCE[0].id], adverse: false }],
+      [EVIDENCE[0]],
+    )[0]?.supported,
+    false,
   );
 
   heading("Receipt — a survey's evidence answers only its own plan");

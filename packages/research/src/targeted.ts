@@ -26,6 +26,9 @@ import type { Jurisdiction, LegalSource } from "./types";
 import { computationalUsePermitted } from "./licensing";
 import { fetchUsCodeSection } from "./providers/govinfo";
 import { fetchUkProvision } from "./providers/legislation";
+import { fetchStateProvision } from "./providers/open-us-law";
+import { fetchUsCaseByName } from "./providers/courtlistener";
+import { fetchCfrProvision } from "./providers/ecfr";
 
 export type TargetedOutcome = {
   citation: string;
@@ -44,6 +47,8 @@ export type TargetedResult = {
 
 const JURISDICTION_OF: Record<NamedAuthority["kind"], Jurisdiction | null> = {
   "us-code": "us",
+  "us-state": "us",
+  "us-case": "us",
   cfr: "us",
   "uk-legislation": "uk",
   other: null,
@@ -68,7 +73,15 @@ export async function fetchNamedAuthorities(
     return (
       jurisdiction !== null &&
       jurisdictions.includes(jurisdiction) &&
-      computationalUsePermitted(a.kind === "uk-legislation" ? "legislation" : "govinfo")
+      computationalUsePermitted(
+        a.kind === "uk-legislation"
+          ? "legislation"
+          : a.kind === "us-state"
+            ? "openuslaw"
+            : a.kind === "us-case"
+              ? "courtlistener"
+            : "govinfo",
+      )
     );
   });
   if (wanted.length === 0) return { sources: [], outcomes: [], calls: 0 };
@@ -80,6 +93,12 @@ export async function fetchNamedAuthorities(
           ? await fetchUkProvision(authority.instrument!, authority.provision!, signal)
           : authority.kind === "us-code"
             ? await fetchUsCodeSection(authority.title!, authority.provision!, signal)
+            : authority.kind === "us-state"
+              ? await fetchStateProvision(authority.citation)
+              : authority.kind === "cfr"
+                ? await fetchCfrProvision(authority.title!, authority.provision!)
+              : authority.kind === "us-case"
+                ? await fetchUsCaseByName(authority.caseName ?? authority.citation, signal)
             : null;
       return { authority, source };
     }),

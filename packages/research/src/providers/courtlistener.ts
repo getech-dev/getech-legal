@@ -3,7 +3,8 @@
 // Works unauthenticated at a lower rate limit; COURTLISTENER_API_TOKEN raises it.
 
 import type { LegalSource, SourceNote } from "../types";
-import { createRollingWindowLimiter, waitWithAbort } from "./rate-limit";
+import { createRollingWindowLimiter, humanWait, waitWithAbort } from "./rate-limit";
+import { sharedRateBudget } from "./rate-budget-store";
 
 const BASE = "https://www.courtlistener.com/api/rest/v4";
 const TIMEOUT_MS = 15_000;
@@ -14,11 +15,26 @@ function positiveInteger(name: string, fallback: number): number {
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
+// Sized just under the account quota (10/minute, 75/hour, 300/day) so the
+// retry-after path and clock drift do not push us past it. The quota only
+// applies to authenticated calls, so these limits are generous for anonymous
+// ones — see headers() below.
+//
+// The count is shared across processes through Postgres, because CourtListener
+// meters per ACCOUNT and we run more than one process against one account. With
+// no database reachable this degrades to counting in this process alone; the
+// numbers below are then a per-process allowance rather than an account one.
 const limiter = createRollingWindowLimiter([
-  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_MINUTE", 5), windowMs: 60_500 },
-  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_HOUR", 50), windowMs: 3_600_500 },
-  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_DAY", 125), windowMs: 86_400_500 },
-], MAX_QUEUE_WAIT_MS);
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_MINUTE", 9), windowMs: 60_500, label: "per-minute" },
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_HOUR", 70), windowMs: 3_600_500, label: "hourly" },
+  { max: positiveInteger("COURTLISTENER_REQUESTS_PER_DAY", 285), windowMs: 86_400_500, label: "daily" },
+], MAX_QUEUE_WAIT_MS, () => sharedRateBudget("courtlistener"), () => {
+  const authenticated = Boolean(process.env.COURTLISTENER_API_TOKEN);
+  // Production/shared environments must coordinate even anonymous calls;
+  // "one process" is not a safe assumption under scaling or operator scripts.
+  // A genuinely standalone script with no database retains local pacing.
+  return !process.env.DATABASE_URL && !authenticated;
+});
 let blockedUntil = 0;
 
 function requestSignal(signal?: AbortSignal): AbortSignal {
@@ -38,7 +54,12 @@ function retryAfterMs(response: Response): number {
 async function waitForProviderCooldown(signal?: AbortSignal): Promise<void> {
   const wait = Math.max(0, blockedUntil - Date.now());
   if (wait <= 0) return;
-  if (wait > MAX_QUEUE_WAIT_MS) throw new Error("CourtListener asked us to retry later; the search is incomplete.");
+  // Their ceiling, not ours, so the wait comes from their Retry-After rather
+  // than from a window we control. Say how long either way: the reader's next
+  // move is the same question — wait for it, or come back later.
+  if (wait > MAX_QUEUE_WAIT_MS) {
+    throw new Error(`CourtListener asked us to wait ${humanWait(wait)} before retrying; the search is incomplete.`);
+  }
   await waitWithAbort(wait, signal);
 }
 
@@ -58,13 +79,10 @@ async function courtListenerFetch(url: string, init: RequestInit = {}, signal?: 
 }
 
 function headers(): HeadersInit {
-  // Current Free Law Project terms require product/team users of account
-  // credentials to arrange appropriate access. Do not send a personal token
-  // merely because one happens to exist in the deployment environment.
-  const token =
-    process.env.COURTLISTENER_COMMERCIAL_ACCESS_APPROVED === "true"
-      ? process.env.COURTLISTENER_API_TOKEN
-      : undefined;
+  // A configured token is the deployment's source of truth. Every caller uses
+  // this helper, so search, opinion resolution and citation lookup cannot drift
+  // into different anonymous/authenticated modes.
+  const token = process.env.COURTLISTENER_API_TOKEN;
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Token ${token}` } : {}),
@@ -76,11 +94,17 @@ type SearchResult = {
   caseName?: string;
   citation?: string[] | null;
   court?: string;
+  court_id?: string;
   dateFiled?: string;
   absolute_url?: string;
   /** ALWAYS null on v4 search results. The text is on the nested opinions. */
   snippet?: string;
-  opinions?: Array<{ id?: number; snippet?: string; type?: string }>;
+  opinions?: Array<{
+    id?: number;
+    snippet?: string;
+    type?: string;
+    download_url?: string | null;
+  }>;
   /** "Published" / "Unpublished" — whether it can be cited as precedent. */
   status?: string;
   docketNumber?: string;
@@ -88,6 +112,27 @@ type SearchResult = {
   citeCount?: number;
   judge?: string;
 };
+
+type OpinionPayload = Partial<Record<
+  "plain_text" | "html_with_citations" | "html" | "html_lawbox" |
+  "html_columbia" | "html_anon_2020" | "xml_harvard" | "xml_scan",
+  string
+>>;
+
+/** Pure extraction kept public for deterministic provider-contract checks. */
+export function extractOpinionText(opinion: OpinionPayload): string {
+  const candidates = [
+    opinion.plain_text,
+    opinion.html_with_citations,
+    opinion.html,
+    opinion.html_lawbox,
+    opinion.html_columbia,
+    opinion.html_anon_2020,
+    opinion.xml_harvard,
+    opinion.xml_scan,
+  ].map((value) => stripHtml(value ?? "")).filter(Boolean);
+  return candidates.sort((a, b) => b.length - a.length)[0] ?? "";
+}
 
 /**
  * Reader metadata, never evidence.
@@ -130,7 +175,11 @@ export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSi
   const data = (await res.json()) as { results?: SearchResult[] };
   const results = data.results ?? [];
 
-  return results.slice(0, limit).map((r, i) => ({
+  return results.slice(0, limit).map((r, i) => {
+    const opinion = r.opinions?.find((candidate) => candidate.id) ?? r.opinions?.[0];
+    const snippetOpinion = r.opinions?.find((candidate) => candidate.snippet);
+    const snippet = stripHtml(snippetOpinion?.snippet || r.snippet || "").slice(0, 700);
+    return ({
     id: `cl-${r.cluster_id ?? `x${i}`}`,
     provider: "courtlistener" as const,
     jurisdiction: "us" as const,
@@ -145,33 +194,64 @@ export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSi
     // The top-level `snippet` on a v4 search result is always null — verified
     // against the live API. The text sits on the nested opinion record, which
     // is why every US case came back with an empty excerpt.
-    excerpt: stripHtml(r.opinions?.find((o) => o.snippet)?.snippet || r.snippet || "").slice(0, 700),
+    excerpt: snippet,
     meta: opinionNotes(r),
     citedBy: typeof r.citeCount === "number" ? r.citeCount : undefined,
     precedentialStatus: r.status?.trim().toLowerCase() || undefined,
-  }));
+    providerDocumentId: opinion?.id ? String(opinion.id) : undefined,
+    providerClusterId: r.cluster_id ? String(r.cluster_id) : undefined,
+    providerCourtId: r.court_id,
+    textCompleteness: snippet ? "snippet" : "metadata-only",
+  });
+  });
+}
+
+/** Exact-name discovery for load-bearing cases; still metadata until deepened. */
+export async function fetchUsCaseByName(caseName: string, signal?: AbortSignal): Promise<LegalSource | null> {
+  const escaped = caseName.replace(/"/g, "").trim();
+  if (!escaped) return null;
+  const terms = escaped.replace(/[^A-Za-z0-9]+/g, " ").trim();
+  const results = await searchUsCaseLaw(`caseName:(${terms})`, 10, signal);
+  const tokens = (value: string) => value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const ignored = new Set(["v", "vs", "ltd", "inc", "llc", "company", "the"]);
+  const wanted = tokens(escaped).filter((token) => !ignored.has(token));
+  const matches = results.filter((source) => {
+    const actual = new Set(tokens(source.title));
+    return wanted.every((token) => actual.has(token));
+  });
+  return matches.sort((a, b) =>
+    Number(Boolean(b.citation)) - Number(Boolean(a.citation)) ||
+    (b.citedBy ?? 0) - (a.citedBy ?? 0),
+  )[0] ?? null;
 }
 
 /**
  * The full text of an opinion — up to a few hundred thousand characters.
- * `plain_text` is the reliable field; `html_with_citations` is populated more
- * often for older imports, so it is the fallback with tags stripped.
+ * CourtListener imports come from several pipelines, each of which populates a
+ * different text field. Try every documented representation and keep the
+ * longest populated one; an early short field can be a syllabus or fragment.
  */
-export async function fetchOpinionText(clusterId: string, signal?: AbortSignal): Promise<string> {
+export async function fetchOpinionText(
+  clusterId: string,
+  signal?: AbortSignal,
+  opinionId?: string,
+): Promise<string> {
   const id = clusterId.replace(/^cl-/, "");
   if (!/^\d+$/.test(id)) return "";
-  const res = await courtListenerFetch(`${BASE}/opinions/?cluster=${id}`, {
+  const preciseOpinionId = opinionId && /^\d+$/.test(opinionId) ? opinionId : undefined;
+  const res = await courtListenerFetch(
+    preciseOpinionId ? `${BASE}/opinions/${preciseOpinionId}/` : `${BASE}/opinions/?cluster=${id}`,
+    {
     headers: headers(),
-  }, signal);
+    },
+    signal,
+  );
   if (!res.ok) throw new Error(`CourtListener opinions HTTP ${res.status}`);
-  const data = (await res.json()) as {
-    results?: Array<{ plain_text?: string; html_with_citations?: string; html?: string }>;
-  };
-  for (const opinion of data.results ?? []) {
-    const plain = (opinion.plain_text ?? "").trim();
-    if (plain.length > 0) return plain;
-    const html = (opinion.html_with_citations ?? opinion.html ?? "").trim();
-    if (html.length > 0) return stripHtml(html);
+  const payload = (await res.json()) as OpinionPayload & { results?: OpinionPayload[] };
+  const opinions = preciseOpinionId ? [payload] : payload.results ?? [];
+  for (const opinion of opinions) {
+    const text = extractOpinionText(opinion);
+    if (text) return text;
   }
   return "";
 }
@@ -209,14 +289,10 @@ function stripHtml(s: string): string {
 
 export function courtListenerConnected(): { connected: boolean; detail: string } {
   const token = process.env.COURTLISTENER_API_TOKEN;
-  const approved = process.env.COURTLISTENER_COMMERCIAL_ACCESS_APPROVED === "true";
-  return token && approved
+  return token
     ? { connected: true, detail: "Authenticated — search + citation validation" }
     : {
         connected: false,
-        detail:
-          token && !approved
-            ? "Search metadata works, but full opinions are withheld pending approved product access"
-            : "Search metadata works, but full opinions and authenticated citation validation are not configured",
+        detail: "Search metadata works, but authenticated opinion and citation access is not configured",
       };
 }

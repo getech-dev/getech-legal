@@ -1,7 +1,10 @@
 import { emptyRun, gatherEvidence, selectEvidenceForSynthesis, synthesise } from "@getech/research/engine";
 import { legalModuleUnavailable } from "@/app/api/_lib/modules";
 import { verifyFindings, verifyMemo } from "@getech/research/verify";
+import { applyPropositionVerification, assessPropositionCoverage } from "@getech/research/proposition-coverage";
+import { verifyPropositionSupport } from "@getech/research/proposition-verifier";
 import { splitByUsableText } from "@getech/research/evidence";
+import { rerankSources } from "@getech/research/rerank";
 import { PROBLEMS, STATUS_FOR, problemFromError } from "@getech/research/problems";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
@@ -13,6 +16,7 @@ import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
+import { recordResearchReceipt } from "@getech/research/index/receipt";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
@@ -34,6 +38,22 @@ const MIN_SOURCES_FOR_BRIEF = 2;
  */
 const MAX_EVIDENCE_SOURCES = 40;
 const MAX_EVIDENCE_CHARS = 120_000;
+
+/**
+ * Escalation ladder, in sources shown to the model, when it reports the
+ * evidence insufficient.
+ *
+ * THE STEP SIZES ARE MEASURED, NOT CHOSEN. On a 40-query labelled set, semantic
+ * recall was FLAT at 85% from depth 10 through depth 40, then 90% at 80, 95% at
+ * 150 and 98% at 300. So the intuitive "show five more, then five more" buys
+ * nothing at all — the missing authority is not just outside the window, it is
+ * far outside it. Escalation has to jump, or it is theatre.
+ *
+ * Bounded at two extra attempts because each one is another paid synthesis over
+ * a larger prompt, and because a third failure is a retrieval problem that more
+ * of the same evidence will not fix.
+ */
+const ESCALATION_SOURCES = [120, 300];
 
 type Body = {
   question?: unknown;
@@ -241,6 +261,16 @@ export async function POST(req: Request): Promise<Response> {
         { sweeps, sources, retrieval },
         scope,
       );
+      const receipt = await recordResearchReceipt({
+        question: researchBrief,
+        plan: scope,
+        asOfDate: alignment?.asOfDate,
+        sources,
+        issueCoverage: retrieval.issueCoverage ?? [],
+        retrievalSource: "live",
+      });
+      run.durableReceiptId = receipt.id;
+      run.durableReceiptLimitations = receipt.limitations.length ? receipt.limitations : undefined;
       run.ms = Date.now() - t0;
       return Response.json(run);
     }
@@ -259,11 +289,26 @@ export async function POST(req: Request): Promise<Response> {
       return halt(run, PROBLEMS.thinEvidence(substantive.length, sources.length), t0);
     }
 
+    // RERANK BEFORE SELECTING. Selection honours the order it is handed —
+    // "sources arrive ordered by relevance" — so the quality of that order is
+    // the quality of the brief. Retrieval orders by embedding distance, which
+    // cannot read a scope clause: measured, it ranked California's COMMERCIAL
+    // deposit section above the residential one on a residential question,
+    // because "other than residential property" embeds close to "residential".
+    // A cross-encoder reads question and authority together and fixes that
+    // (hit@1 35% -> 55% on a 40-query labelled set).
+    //
+    // It only REORDERS. Nothing is dropped, so a candidate the reranker
+    // dislikes is still reachable by escalation below — which matters, because
+    // the same measurement showed hit@10 slipping 85% -> 80%. The reranker is
+    // confident and sometimes confidently wrong.
+    const reranked = await rerankSources(researchBrief, substantive, req.signal);
+
     // Only substantive sources are worth spending tokens on, but the closed
     // universe stays the FULL set — the verifier must still recognise any id
     // the model cites, including one it saw only as a title.
-    const evidence = selectEvidenceForSynthesis(
-      substantive,
+    let evidence = selectEvidenceForSynthesis(
+      reranked.sources,
       retrieval.issueCoverage ?? [],
       MAX_EVIDENCE_SOURCES,
       MAX_EVIDENCE_CHARS,
@@ -293,12 +338,55 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    const synthesis = await synthesise(
+    let synthesis = await synthesise(
       researchBrief,
       evidence,
       req.signal,
       retrieval.issueCoverage ?? [],
     );
+
+    // ESCALATION. `insufficient` was already an honest answer the model could
+    // give — and nothing consumed it. The brief was returned thin even when the
+    // governing authority sat just outside the window that was shown.
+    //
+    // Measured: 85% of correct authorities are inside the top 10 and the figure
+    // does not move again until depth 80. So when the model says the evidence
+    // will not carry an answer, the response is to widen HARD, not to nudge.
+    //
+    // Retrieval is NOT re-run: everything here was already fetched, so this
+    // costs one more synthesis over a bigger prompt and no extra crawling. The
+    // ladder stops as soon as the model is satisfied, and stops regardless
+    // after ESCALATION_SOURCES is exhausted — a third failure means the
+    // authority was never retrieved, which more of the same cannot fix.
+    for (const widerLimit of ESCALATION_SOURCES) {
+      if (!synthesis.insufficient || synthesis.refused) break;
+      if (req.signal.aborted) break;
+      // Nothing further to show: the last selection already held everything.
+      if (evidence.length >= reranked.sources.length) break;
+
+      const widerEvidence = selectEvidenceForSynthesis(
+        reranked.sources,
+        retrieval.issueCoverage ?? [],
+        widerLimit,
+        MAX_EVIDENCE_CHARS,
+      );
+      if (widerEvidence.length <= evidence.length) break;
+
+      const retry = await synthesise(
+        researchBrief,
+        widerEvidence,
+        req.signal,
+        retrieval.issueCoverage ?? [],
+      );
+      // Keep the wider attempt only if it actually answered. A second
+      // "insufficient" is not an improvement worth carrying forward, and the
+      // first answer's reason is the more precise one.
+      if (!retry.insufficient) {
+        synthesis = retry;
+        evidence = widerEvidence;
+        break;
+      }
+    }
     const degradedProviders = sweeps.filter(isDegraded).map((sweep) => sweep.label);
     run.insufficient = synthesis.insufficient || degradedProviders.length > 0;
     run.insufficientReason = [
@@ -311,6 +399,26 @@ export async function POST(req: Request): Promise<Response> {
 
     const { findings, verification } = await verifyFindings(synthesis.findings, sources);
     run.findings = findings;
+    const propositionVerification = await verifyPropositionSupport(findings, sources, req.signal);
+    if (run.retrieval) {
+      const structural = assessPropositionCoverage(findings, run.retrieval.issueCoverage ?? []);
+      run.retrieval.propositionCoverage = applyPropositionVerification(
+        structural,
+        findings,
+        propositionVerification.checks,
+        propositionVerification.ran,
+      );
+      const unverifiedIssues = run.retrieval.propositionCoverage
+        .filter((coverage) => coverage.state !== "verified")
+        .map((coverage) => coverage.issueId);
+      if (unverifiedIssues.length > 0) {
+        run.insufficient = true;
+        run.insufficientReason = [
+          run.insufficientReason ?? "",
+          `Independent proposition verification is incomplete for: ${unverifiedIssues.join(", ")}.`,
+        ].filter(Boolean).join(" ");
+      }
+    }
 
     // The memo is verified against the same closed universe. Its discards join
     // the same ledger — a dropped assertion is a dropped assertion.
@@ -319,6 +427,12 @@ export async function POST(req: Request): Promise<Response> {
     run.verification = {
       ...verification,
       dropped: [...verification.dropped, ...memoCheck.dropped],
+      propositionVerification: propositionVerification.ran ? "model" : "unavailable",
+      propositionChecks: propositionVerification.checks,
+      propositionVerifierModel: propositionVerification.model,
+      citationScanDetail: [verification.citationScanDetail, propositionVerification.ran ? "" : propositionVerification.detail]
+        .filter(Boolean)
+        .join(" ") || undefined,
     };
 
     if (findings.length === 0 && !run.insufficient) {
@@ -326,6 +440,22 @@ export async function POST(req: Request): Promise<Response> {
       run.insufficientReason =
         "Every draft finding failed citation verification — nothing survives, so nothing is asserted.";
     }
+
+    // Persist only after the winning synthesis attempt is known, so the
+    // receipt records both the full candidate universe and the exact ordered
+    // subset actually shown to the model. The transaction is all-or-nothing;
+    // a legal conclusion without a durable receipt is a release failure.
+    const receipt = await recordResearchReceipt({
+      question: researchBrief,
+      plan: scope,
+      asOfDate: alignment?.asOfDate,
+      sources,
+      issueCoverage: retrieval.issueCoverage ?? [],
+      retrievalSource: reused ? "revalidated-cache" : "live",
+      selectedSourceIds: evidence.map((source) => source.id),
+    });
+    run.durableReceiptId = receipt.id;
+    run.durableReceiptLimitations = receipt.limitations.length ? receipt.limitations : undefined;
 
     run.ms = Date.now() - t0;
     if (pilotSession) await recordPilotEvent(pilotSession, "research.run", "completed", { durationMs: run.ms, sources: run.sources.length, findings: run.findings.length });

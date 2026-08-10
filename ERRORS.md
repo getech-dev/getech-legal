@@ -1,5 +1,54 @@
 # ERRORS.md — approaches that failed, and what worked instead
 
+## Embedding 2M sections before verifying 20 of them (2026-08-07)
+
+**Didn't work.** A 2,046,009-section embedding run completed with **zero errors,
+100% coverage, zero stalls and a clean status file — and every vector was
+wrong.** Cost ~$20 and 7 hours, all scrap.
+
+The bug was a one-line JavaScript hazard introduced hours earlier while fixing
+something else:
+
+```js
+function inputFor(row, maxChars = MAX_CHARS) { ... }
+const inputs = todo.map(inputFor);   // Array.map passes (element, INDEX, array)
+```
+
+`Array.prototype.map` passes the index as the second argument, which bound to
+`maxChars`. Every row was truncated to **its own position in the batch**: index 0
+got `text.slice(0, 0)` — an empty body, embedded on its heading alone — index 1
+got one character, index 63 got sixty-three. When `inputFor` took a single
+parameter this was harmless; adding the second parameter for a shrink-on-retry
+fix silently weaponised the existing call site.
+
+**Why nothing caught it.** A truncated input still returns a perfectly valid,
+unit-normalised embedding. There is no error, no exception, no failed batch, no
+missing row. Coverage was genuinely 100%. Every signal the pipeline reported was
+green, because every signal measured *existence*, not *correctness*.
+
+**What worked.** Comparing a stored vector against a freshly computed embedding
+of its own text. Identical input to a deterministic model must give cosine
+≈ 1.0; the stored vectors scored 0.52–0.96. The giveaway was that similarity
+ROSE with batch position — index 0 worst, index 63 nearly right — which points
+straight at per-row truncation by index.
+
+Fixed with `todo.map((row) => inputFor(row))` and a comment at the call site
+saying not to "simplify" it back. Added `scripts/verify-embeddings.mjs`, which
+samples stored vectors, re-embeds their text and fails on any cosine below a
+threshold — plus it reports whether mismatches cluster in low batch positions,
+which is the fingerprint of exactly this bug.
+
+**Note for next time — this is the real lesson.** Test on a few hundred rows and
+VERIFY THE OUTPUT before committing a corpus-scale run. Not "does it complete"
+— that was never in doubt — but "is what it stored actually correct". A
+five-row check comparing stored against fresh would have caught this in under a
+minute and saved seven hours and $20. Coverage is not correctness, and a green
+run that measures only its own throughput proves nothing about its output.
+
+Also added `EMBED_ACT_ID_PREFIX` to the embedder so a small scoped run is
+possible at all — previously the only granularity was "the entire snapshot",
+which quietly discouraged exactly the check that was needed.
+
 ## Millisecond retry backoff against a WAF (2026-08-05)
 **Didn't work.** `ingest-delaware-authority.mjs` retried 5x with 700ms*i backoff
 (max ~3.5s) and `build-delaware-provenance-manifests.py` used 2s*(n+1) (max 12s).

@@ -118,6 +118,20 @@ export async function searchUsRegulations(query: string, limit = 6): Promise<Leg
   });
 }
 
+/** Resolve a CFR section into retrieved regulatory text for the targeted lane. */
+export async function fetchCfrProvision(
+  title: string,
+  provision: string,
+): Promise<LegalSource | null> {
+  const t = title.trim();
+  const p = provision.trim();
+  if (!/^\d{1,2}$/.test(t) || !/^\d[0-9A-Za-z.\-]*$/.test(p)) return null;
+  const results = await searchUsRegulations(`${t} CFR ${p}`, 10);
+  const normalise = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const wanted = normalise(`${t} CFR ${p}`);
+  return results.find((source) => normalise(source.citation ?? "") === wanted) ?? null;
+}
+
 function stripTags(s: string): string {
   return s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }

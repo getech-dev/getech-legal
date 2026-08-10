@@ -165,6 +165,14 @@ export type LegalSource = {
   citedBy?: number;
   /** Court-reported publication/precedential status, when supplied. */
   precedentialStatus?: string;
+  /** Provider-native document id used for precise follow-up retrieval. */
+  providerDocumentId?: string;
+  /** Provider-native cluster/container id when it differs from the document. */
+  providerClusterId?: string;
+  /** Provider-native court id; unlike the display name this is stable for filtering. */
+  providerCourtId?: string;
+  /** Whether `excerpt` is evidence text or search/discovery metadata. */
+  textCompleteness?: "full" | "passage" | "snippet" | "metadata-only" | "unknown";
 };
 
 export type SweepStatus =
@@ -194,6 +202,12 @@ export type Sweep = {
   failed?: number;
   /** How many were issued, so `failed` can be read as a proportion. */
   issued?: number;
+  /** Exact provider queries issued, for a reproducible retrieval receipt. */
+  queries?: string[];
+  /** Returned records carrying evidence-grade text after deepening. */
+  substantiveFound?: number;
+  /** Returned records that remain discovery metadata/snippets only. */
+  metadataOnly?: number;
 };
 
 /**
@@ -217,6 +231,35 @@ export type Finding = {
   text: string;
   sourceIds: string[];
   adverse: boolean;
+  issueId?: string;
+  propositionKind?: PropositionKind;
+};
+
+export const PROPOSITION_KINDS = [
+  "governing-rule",
+  "element",
+  "exception-defense",
+  "procedure",
+  "remedy",
+  "application",
+  "adverse-authority",
+  "uncertainty",
+] as const;
+export type PropositionKind = (typeof PROPOSITION_KINDS)[number];
+
+export type PropositionCoverage = {
+  issueId: string;
+  required: PropositionKind[];
+  present: PropositionKind[];
+  missing: PropositionKind[];
+  state: "incomplete" | "provisional" | "passage-supported" | "verified";
+};
+
+export type PropositionCheck = {
+  index: number;
+  supported: boolean;
+  reason: string;
+  supportingQuote: string;
 };
 
 export type DroppedFinding = {
@@ -231,6 +274,8 @@ export type DroppedFinding = {
 export type MemoProposition = {
   text: string;
   sourceIds: string[];
+  issueId?: string;
+  propositionKind?: PropositionKind;
 };
 
 export type Memo = {
@@ -282,6 +327,8 @@ export type Retrieval = {
   offSystem?: number;
   /** Coverage is owned by a confirmed issue, never inferred from a global pool. */
   issueCoverage?: IssueCoverage[];
+  /** Post-synthesis proposition completeness; only an independent verifier may mark verified. */
+  propositionCoverage?: PropositionCoverage[];
 };
 
 export type IssueCoverageStatus =
@@ -339,6 +386,9 @@ export type Verification = {
   citationScan?: "patterns+model" | "patterns-only";
   /** Why the model-assisted scan did not run. Absent when it did. */
   citationScanDetail?: string;
+  propositionVerification?: "model" | "unavailable";
+  propositionChecks?: PropositionCheck[];
+  propositionVerifierModel?: string;
 };
 
 export type ResearchRun = {
@@ -363,6 +413,10 @@ export type ResearchRun = {
    * presenting it retrieves evidence, it can never nominate any.
    */
   runToken?: string;
+  /** Durable database receipt for the exact versioned authority universe. */
+  durableReceiptId?: string;
+  /** Honest limits on what that receipt can reproduce under provider policy. */
+  durableReceiptLimitations?: string[];
   /** True when the brief was written from a survey's evidence rather than a re-sweep. */
   evidenceReused?: boolean;
 };

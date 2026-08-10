@@ -9,6 +9,16 @@ type IdRow = { authority_id: string; version_id?: string };
 export class AuthorityIndexStore {
   constructor(private readonly sql: AuthorityIndexDb) {}
 
+  async createRun(input: { questionHash: string; planHash: string; asOfDate?: string }): Promise<string> {
+    const [run] = await this.sql`
+      insert into research_evidence_runs (question_hash, plan_hash, as_of_date)
+      values (${input.questionHash}, ${input.planHash}, ${input.asOfDate ?? null})
+      returning id as run_id
+    ` as Array<{ run_id: string }>;
+    if (!run?.run_id) throw new Error("Evidence run insert returned no id.");
+    return run.run_id;
+  }
+
   async putVersion(input: AuthorityVersionInput): Promise<{ authorityId: string; versionId: string }> {
     const { identity, source } = input;
     const [authority] = await this.sql`

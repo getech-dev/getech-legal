@@ -290,6 +290,51 @@ const CONCEPTS: Concept[] = [
     ],
   },
   {
+    id: "california-employee-restrictions",
+    triggers: ["california employee", "california-based", "employee noncompetition", "employee non-compete", "out-of-state forum"],
+    phrasings: ["contracts restraining lawful profession trade or business", "California employee noncompetition", "California choice of law employment"],
+  },
+  {
+    id: "federal-trade-secrets",
+    triggers: ["dtsa", "defend trade secrets act", "federal trade secret", "trade-secret claims", "trade secret claims"],
+    phrasings: ["civil proceedings for misappropriation of trade secrets", "Defend Trade Secrets Act", "18 USC 1836"],
+  },
+  {
+    id: "immigration-removability-definition",
+    triggers: ["removability", "aggravated felony", "crime involving moral turpitude", "immigration definition of conviction", "categorical analysis"],
+    phrasings: ["definitions alien conviction aggravated felony", "crime involving moral turpitude", "categorical approach immigration"],
+  },
+  {
+    id: "immigration-cancellation",
+    triggers: ["cancellation of removal", "lawful-permanent-resident cancellation", "lpr cancellation"],
+    phrasings: ["cancellation of removal permanent residents", "inadmissible or deportable alien cancellation"],
+  },
+  {
+    id: "immigration-protection",
+    triggers: ["withholding of removal", "convention against torture", "cat protection", "asylum and withholding bars"],
+    phrasings: ["eligibility for withholding of removal", "protection under the Convention Against Torture", "8 CFR 1208.16"],
+  },
+  {
+    id: "texas-exclusionary-rule",
+    triggers: ["texas statutory exclusionary rule", "texas exclusionary rule", "article 38.23", "art. 38.23"],
+    phrasings: ["evidence obtained in violation of law Texas", "Texas Code of Criminal Procedure article 38.23"],
+  },
+  {
+    id: "cellphone-search",
+    triggers: ["cellphone", "cell phone", "phone search", "cloud extraction", "digital categories under a warrant"],
+    phrasings: ["search incident to arrest digital information on a cell phone", "cell phone warrant particularity", "digital data search and seizure"],
+  },
+  {
+    id: "texas-spoliation",
+    triggers: ["texas spoliation", "cctv and inspection records", "lost after notice of a claim"],
+    phrasings: ["Texas spoliation framework duty to preserve", "Brookshire Brothers Aldridge spoliation"],
+  },
+  {
+    id: "texas-proportionate-responsibility",
+    triggers: ["texas proportionate responsibility", "texas comparative responsibility", "responsible third parties", "claimant negligence"],
+    phrasings: ["proportionate responsibility claimant percentage responsibility", "Texas Civil Practice and Remedies Code chapter 33"],
+  },
+  {
     id: "confidential-information-customer-relationships",
     triggers: [
       "customer relationship",

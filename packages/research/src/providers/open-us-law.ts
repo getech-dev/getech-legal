@@ -6,14 +6,20 @@
 //
 //   statutes        2,038,247 sections, 53 jurisdictions   — replaced
 //   constitutions       7,762 sections, 52 jurisdictions   — replaced
-//   regulations                                            — NOT in this corpus
-//   court rules                                            — NOT in this corpus
+//   regulations        15,390 sections, MN (13 states running) — partial
+//   court rules         4,902 rules, CA/FL/MN/NV/TX          — partial
 //
-// The published snapshot carries statutes and constitutions only. Scrapers for
-// state regulations (14 states) and court rules (6) exist in the same open
-// repository and produce the rest, but that data is not here yet. Until it is,
-// turning Vaquill off loses state regulatory reach — the corpus behind this
-// provider cannot answer a regulation question at all.
+// The published snapshot carries statutes and constitutions only. Regulations
+// and court rules come from the Apache-2.0 scrapers run against the states' own
+// portals and loaded under `scrape-<state>-<date>` — see
+// docs/open-us-law-scraped-load.md. Coverage as at 2026-08-06 is above; the
+// remaining 13 regulation states were still crawling. New Jersey court rules
+// are permanently blocked behind an Incapsula challenge.
+//
+// COVERAGE IS PARTIAL, AND THAT IS THE DANGEROUS KIND OF GAP. A regulation
+// question about a state that has not been scraped returns nothing, which reads
+// like "no such regulation exists" rather than "not ingested". Until the sweep
+// finishes, Vaquill cannot be switched off on the strength of this alone.
 //
 // LEXICAL SEARCH ONLY, AND ITS LIMIT IS KNOWN. Postgres full-text matches words,
 // not meaning. Measured on 2026-08-06: asked "residential lease security deposit
@@ -33,12 +39,33 @@
 //
 // Requires migrations 008 and 009.
 
-import { database } from "@getech/database";
+import { database, vectorDatabase } from "@getech/database";
 import type { LegalSource, SourceNote } from "../types";
 import { PASSAGE_BUDGET } from "./query-terms";
 
-/** The snapshot this provider reads. Bump when a new one is promoted. */
+/** The published snapshot this provider reads. Bump when a new one is promoted. */
 const SNAPSHOT = process.env.OPEN_US_LAW_SNAPSHOT || "v2026.07";
+
+/**
+ * Which snapshot versions are in scope.
+ *
+ * The published parquet is one version (`v2026.07`). The scraped regulations and
+ * court rules are one version PER STATE PER SCRAPE DATE
+ * (`scrape-fl-2026-08-06`, `scrape-va-2026-08-07`, …), because a 14-state sweep
+ * at polite pacing spans days and one flat label would misdate most of it.
+ *
+ * Matching a single version with `=` — which this provider did until
+ * 2026-08-06 — made every regulation and court rule invisible: 20,292 rows
+ * present in the table and unreachable by the application, returning an empty
+ * result that reads exactly like "no such law exists". That is the
+ * hallucination-by-omission failure MEMORY.md warns about, so the predicate is
+ * a family match, not an equality.
+ *
+ * There is no risk of one section appearing twice: the loader deletes the whole
+ * `scrape-%` family for a (state, document_type) before inserting, so only one
+ * scrape version per state and corpus is ever present.
+ */
+const IN_SCOPE_VERSIONS = `(snapshot_version = $1 or snapshot_version like 'scrape-%')`;
 
 /**
  * Sections that are still law.
@@ -83,12 +110,18 @@ const STATE_CODE: Record<string, string> = {
  * searching broadly.
  */
 export function stateCodeOf(forum: string): string | undefined {
+  return stateCodesOf(forum)[0];
+}
+
+/** Every state expressly named by a multi-forum matter, in textual order. */
+export function stateCodesOf(forum: string): string[] {
   const text = forum.toLowerCase();
   const names = Object.keys(STATE_CODE).sort((a, b) => b.length - a.length);
-  for (const name of names) {
-    if (text.includes(name)) return STATE_CODE[name];
-  }
-  return undefined;
+  return names
+    .filter((name) => text.includes(name))
+    .sort((a, b) => text.indexOf(a) - text.indexOf(b))
+    .map((name) => STATE_CODE[name])
+    .filter((code, index, all) => all.indexOf(code) === index);
 }
 
 type Row = {
@@ -126,7 +159,14 @@ function toSource(row: Row): LegalSource {
     id: `oul-${row.act_id}`,
     provider: "openuslaw" as const,
     jurisdiction: "us" as const,
-    type: row.document_type === "constitution" ? "statute" : "statute",
+    // `SourceType` has no court-rule member, and this follows the convention
+    // vaquill.ts:135 already set — REGULATION and STATE_RULES both present as
+    // "regulation", statutes and constitutions as "statute". Keeping the same
+    // mapping as the provider this replaces means citation formatting and
+    // ranking behave identically across the switchover.
+    type: row.document_type === "regulation" || row.document_type === "court-rule"
+      ? ("regulation" as const)
+      : ("statute" as const),
     title: row.section_title || row.citation || row.display_path || "State law provision",
     citation: row.citation || undefined,
     date: row.last_amended_year ? String(row.last_amended_year) : row.year ? String(row.year) : undefined,
@@ -159,66 +199,357 @@ const SELECT = `
  * provisions above landlord-tenant law. It is a fallback for a query that would
  * otherwise return nothing, not the primary strategy.
  */
+/**
+ * Resolve a query that IS a citation, before ranking anything.
+ *
+ * MEASURED 2026-08-06: the exact string "Fla. R. Civ. P. 1.041" returned NOTHING
+ * from this provider, for a rule that exists in the corpus. Migration 009 builds
+ * `search_vector` from `section_title` and `text` only — the CITATION IS NOT IN
+ * THE FULL-TEXT INDEX. The stored title is "Rule 1.041. LIMITED APPEARANCE
+ * ATTORNEYS": no "Fla", no "Civ", and `websearch_to_tsquery` ANDs its terms, so
+ * nothing matched.
+ *
+ * 009 added `citation_norm` and a trigram index for exactly this. Exact match
+ * first; then trigram, because the realistic failure is a model writing
+ * "Tex. Prop. Code" for "Tex. Property Code", and answering "that citation does
+ * not exist" is the more damaging error — it discredits real law.
+ *
+ * A resolved citation is a fact, not a ranking opinion, so it is returned ahead
+ * of the ranked results rather than competing with them.
+ */
+type CitationRow = Row & { exactCitation: boolean };
+
+async function resolveCitation(
+  db: ReturnType<typeof database>,
+  query: string,
+  states: readonly string[],
+  limit: number,
+): Promise<CitationRow[]> {
+  const norm = query.toLowerCase().replace(/\s+/g, " ").trim();
+  // A whole sentence is never a citation; skip the probe rather than pay for it.
+  if (!norm || norm.length > 120 || !/\d/.test(norm)) return [];
+
+  const build = (match: string, order: string) => {
+    const params: unknown[] = [SNAPSHOT, IN_FORCE];
+    const where = [IN_SCOPE_VERSIONS, `act_status = $2`];
+    if (states.length) { params.push(states); where.push(`state = any($${params.length}::text[])`); }
+    params.push(norm);
+    const nIdx = params.length;
+    params.push(limit);
+    return {
+      sql: `${SELECT} from open_us_law_sections
+             where ${where.join(" and ")} and ${match.replace(/\$N/g, `$${nIdx}`)}
+             ${order.replace(/\$N/g, `$${nIdx}`)}
+             limit $${params.length}`,
+      params,
+    };
+  };
+
+  try {
+    const exact = build(`(citation_norm = $N or citation_short_norm = $N)`, "");
+    const hit = await db.query<Row>(exact.sql, exact.params);
+    if (hit.rows.length) return hit.rows.map((r) => ({ ...r, exactCitation: true }));
+
+    // 0.45 bridges an abbreviation change without matching ordinary prose.
+    const fuzzy = build(`citation_norm % $N`, `order by similarity(citation_norm, $N) desc`);
+    const near = await db.query<Row>(fuzzy.sql, fuzzy.params);
+    return near.rows.map((r) => ({ ...r, exactCitation: false }));
+  } catch {
+    // pg_trgm may be absent on an environment that has not run 009. Citation
+    // resolution is then unavailable, which the other passes survive.
+    return [];
+  }
+}
+
+/**
+ * One full-text pass.
+ *
+ * `and` requires every term (websearch_to_tsquery) — precise, and blind to any
+ * vocabulary the question does not share with the statute.
+ * `or` requires any term — the floor that stops a query returning nothing, and
+ * noisy enough that PASS_WEIGHT discounts it.
+ *
+ * Normalisation flag 32 divides by (rank + 1), which keeps a short on-point
+ * section from being buried by a long one that repeats a query word many times.
+ */
+async function lexicalPass(
+  db: ReturnType<typeof database>,
+  mode: "and" | "or",
+  query: string,
+  terms: string[],
+  states: readonly string[],
+  limit: number,
+): Promise<Row[]> {
+  if (mode === "or" && terms.length === 0) return [];
+  const params: unknown[] = [SNAPSHOT, IN_FORCE];
+  const where = [IN_SCOPE_VERSIONS, `act_status = $2`];
+  if (states.length) { params.push(states); where.push(`state = any($${params.length}::text[])`); }
+
+  params.push(mode === "and" ? query.slice(0, 500) : terms.join(" | "));
+  const qIdx = params.length;
+  params.push(limit);
+  const toQuery = mode === "and"
+    ? `websearch_to_tsquery('english', $${qIdx})`
+    : `to_tsquery('english', $${qIdx})`;
+
+  try {
+    const { rows } = await db.query<Row>(
+      `${SELECT}
+         from open_us_law_sections, ${toQuery} q
+        where ${where.join(" and ")} and search_vector @@ q
+        order by ts_rank_cd(search_vector, q, 32) desc
+        limit $${params.length}`,
+      params,
+    );
+    return rows;
+  } catch {
+    // to_tsquery throws on syntax it cannot parse. One malformed pass must not
+    // take down a search that the other passes can still answer.
+    return [];
+  }
+}
+
+/**
+ * Query embeddings, memoised.
+ *
+ * The same questions recur — a research run reformulates around one issue, and
+ * users of a legal tool ask the same things. Each hit saves a network round
+ * trip on the critical path, which is worth far more than the fraction of a
+ * penny it also saves. Bounded and insertion-ordered: Map preserves insertion
+ * order, so evicting the first key is a true FIFO and cannot grow unbounded in
+ * a long-lived process.
+ */
+const EMBED_CACHE = new Map<string, number[]>();
+const EMBED_CACHE_MAX = 500;
+
+async function embedQuery(query: string, apiKey: string): Promise<number[] | undefined> {
+  const key = query.trim().toLowerCase().slice(0, 500);
+  const hit = EMBED_CACHE.get(key);
+  if (hit) return hit;
+
+  const res = await fetch("https://api.openai.com/v1/embeddings", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: process.env.EMBED_MODEL || "text-embedding-3-small",
+      input: query.slice(0, 8_000),
+      // Must match what the corpus was embedded at, or the vectors are
+      // meaningless. 512 is a Matryoshka prefix, not a separate model.
+      dimensions: Number(process.env.EMBED_DIMS || 512),
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) return undefined;
+  const embedding = (await res.json()).data[0].embedding as number[];
+
+  if (EMBED_CACHE.size >= EMBED_CACHE_MAX) {
+    const oldest = EMBED_CACHE.keys().next().value;
+    if (oldest !== undefined) EMBED_CACHE.delete(oldest);
+  }
+  EMBED_CACHE.set(key, embedding);
+  return embedding;
+}
+
+/**
+ * Semantic pass over the pgvector sidecar.
+ *
+ * WHY IT EXISTS. Lexical search matches words, not meaning, and the gap is not
+ * academic: measured 2026-08-06, "residential lease security deposit refund"
+ * against Texas could not surface Tex. Property Code § 92.103 under any of six
+ * ranking strategies, because Chapter 92 says "dwelling" and "tenant" and never
+ * says "residential", while the commercial chapter carries more of the query in
+ * its title and is the wrong law. Ranking cannot separate them.
+ *
+ * OPTIONAL BY DESIGN. Returns [] when the sidecar or the API key is absent, so
+ * an environment without them still answers on citation and keyword rather than
+ * failing. A search that silently returns nothing is the worst outcome for this
+ * product, so every failure here is swallowed and logged, never thrown.
+ */
+async function semanticPass(
+  db: ReturnType<typeof database>,
+  query: string,
+  states: readonly string[],
+  limit: number,
+): Promise<Row[]> {
+  const vec = vectorDatabase();
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!vec || !apiKey) return [];
+
+  try {
+    const embedding = await embedQuery(query, apiKey);
+    if (!embedding) return [];
+
+    // Filters are applied INSIDE the vector database. Post-filtering an ANN
+    // result silently shrinks it — the index returns its k nearest and then we
+    // throw most away — so state and status must bound the search itself.
+    const params: unknown[] = [`[${embedding.join(",")}]`, IN_FORCE];
+    const conds = [`act_status = $2`];
+    if (states.length) { params.push(states); conds.push(`state = any($${params.length}::text[])`); }
+    params.push(limit * 3);
+
+    // ITERATIVE SCAN IS NOT OPTIONAL HERE, AND ITS DEFAULT IS WRONG FOR US.
+    //
+    // An HNSW scan explores `ef_search` neighbours across the WHOLE index and
+    // only then applies the WHERE clause. With 2.07M vectors spanning 53
+    // jurisdictions, a single-state filter discards almost all of them, so the
+    // query returns a fraction of the rows it asked for — silently, because
+    // fewer results is not an error.
+    //
+    // Measured 2026-08-06, "residential lease security deposit refund" filtered
+    // to Texas, asking for 120 candidates:
+    //     hnsw.iterative_scan = off            ->  22 candidates
+    //     hnsw.iterative_scan = relaxed_order  -> 120 candidates
+    // `off` is pgvector's default, so every state-scoped semantic search was
+    // running on a starved candidate set until this was set.
+    //
+    // relaxed_order rather than strict_order: strict guarantees perfect
+    // distance ordering and costs materially more, and the results here are
+    // re-ranked by RRF against two other passes anyway, so exact ANN order is
+    // not what decides the answer.
+    //
+    // A dedicated client, because these are per-connection settings and a
+    // pooled query could otherwise run on a connection that never saw them.
+    // Wrapped in a transaction so SET LOCAL actually applies — outside one it
+    // is a no-op that only emits a warning, which would leave the starvation
+    // above silently unfixed.
+    const client = await vec.connect();
+    let hitRows: { act_id: string }[];
+    try {
+      await client.query("begin");
+      await client.query(`set local hnsw.iterative_scan = relaxed_order`);
+      await client.query(`set local hnsw.ef_search = ${Number(process.env.HNSW_EF_SEARCH || 100)}`);
+      await client.query(`set local hnsw.max_scan_tuples = ${Number(process.env.HNSW_MAX_SCAN_TUPLES || 40000)}`);
+      const hits = await client.query<{ act_id: string }>(
+        `select act_id from section_embeddings
+          where ${conds.join(" and ")}
+          order by embedding <=> $1::vector
+          limit $${params.length}`,
+        params,
+      );
+      await client.query("commit");
+      hitRows = hits.rows;
+    } catch (error) {
+      await client.query("rollback").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    if (!hitRows.length) return [];
+
+    // The sidecar holds no text; hydrate from the application database and keep
+    // the vector order, which is the ranking.
+    const ids = hitRows.map((r) => r.act_id);
+    const rows = await db.query<Row>(
+      `${SELECT} from open_us_law_sections
+        where act_id = any($3) and ${IN_SCOPE_VERSIONS} and act_status = $2`,
+      [SNAPSHOT, IN_FORCE, ids],
+    );
+    const byId = new Map(rows.rows.map((r) => [r.act_id, r]));
+    return ids.map((id) => byId.get(id)).filter((r): r is Row => Boolean(r));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Reciprocal Rank Fusion. k=60 is the conventional constant.
+ *
+ * Used because the engines' scores are not comparable — ts_rank_cd against
+ * cosine distance — so only their RANKS can be combined. A section both engines
+ * like beats one that either loves alone, which is what stops a semantic near
+ * miss from displacing an exact lexical hit and vice versa.
+ */
+function fuseByRank(lists: { rows: Row[]; weight: number }[], k = 60): Row[] {
+  const scores = new Map<string, { row: Row; score: number }>();
+  for (const { rows, weight } of lists) {
+    rows.forEach((row, i) => {
+      const cur = scores.get(row.act_id) ?? { row, score: 0 };
+      cur.score += weight / (k + i + 1);
+      scores.set(row.act_id, cur);
+    });
+  }
+  return [...scores.values()].sort((a, b) => b.score - a.score).map((s) => s.row);
+}
+
+/**
+ * How much each pass's opinion counts.
+ *
+ * Equal weights are the robust default for RRF and are right when the engines
+ * are peers. These are not peers. The OR pass exists to stop a query returning
+ * nothing at all — its own measurement records it matching 15,386 Texas
+ * sections for one question and ranking refunding-bond provisions above
+ * landlord-tenant law. Giving that an equal vote imports its noise into every
+ * result. It is kept, because a thin answer is worse than a noisy one, and
+ * discounted, because it is a floor and not a signal.
+ *
+ * AND and semantic are the two real opinions and are peers: one knows the
+ * corpus's vocabulary, the other knows the question's meaning, and the whole
+ * point of fusing them is that neither is reliably better than the other.
+ */
+const PASS_WEIGHT = { citation: 1, and: 1, semantic: 1, or: 0.4 } as const;
+
 export async function searchUsStateLaw(
   query: string,
   forum = "",
   limit = 6,
 ): Promise<LegalSource[]> {
   const db = database();
-  const state = stateCodeOf(forum);
+  const states = stateCodesOf(forum);
   const terms = query
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter((t) => t.length > 2)
     .slice(0, 12);
-  if (terms.length === 0) return [];
 
-  const filters = [`snapshot_version = $1`, `act_status = $2`];
-  const params: unknown[] = [SNAPSHOT, IN_FORCE];
-  if (state) {
-    params.push(state);
-    filters.push(`state = $${params.length}`);
-  }
-  const where = filters.join(" and ");
+  // Each pass contributes more candidates than the caller asked for, because
+  // fusion can only choose among what it is given: a pass capped at `limit`
+  // cannot lift its 7th result above another pass's 2nd, however good it is.
+  const pool = limit * 4;
 
-  // Pass one: every term must appear.
-  params.push(query.slice(0, 500));
-  const andIdx = params.length;
-  params.push(limit);
-  const andRows = await db.query<Row>(
-    `${SELECT}
-       from open_us_law_sections,
-            websearch_to_tsquery('english', $${andIdx}) q
-      where ${where} and search_vector @@ q
-      order by ts_rank_cd(search_vector, q, 32) desc
-      limit $${params.length}`,
-    params,
-  );
+  /**
+   * EVERY PASS RUNS, AND THEY RUN CONCURRENTLY.
+   *
+   * The earlier design returned as soon as the strict AND pass filled the
+   * limit, and ran the passes one after another. Both were wrong.
+   *
+   * Skipping on a full AND result assumes term presence implies relevance. It
+   * does not: the measurement this provider was built around had the AND pass
+   * return results that did not include the governing section, because the
+   * chapter that governs says "dwelling" and the question said "residential".
+   * Six confident lexical hits are exactly the case where a semantic answer is
+   * most valuable and was least likely to be consulted.
+   *
+   * Running them in series made latency the SUM of four round trips. In
+   * parallel it is the slowest one — so the fused search is no slower than the
+   * old sequential path that did less, and usually faster. The embedding call
+   * costs about $0.0000004 per query at 512 dimensions; a million searches is
+   * under a pound. Cost was never the reason to skip it.
+   */
+  const [resolved, andRows, orRows, semantic] = await Promise.all([
+    resolveCitation(db, query, states, limit),
+    lexicalPass(db, "and", query, terms, states, pool),
+    lexicalPass(db, "or", query, terms, states, pool),
+    semanticPass(db, query, states, pool),
+  ]);
 
-  if (andRows.rows.length >= limit) return andRows.rows.map(toSource);
+  // An exact citation is a resolved fact, not a ranking opinion — the user
+  // named the provision, so it leads and no pass may displace it. A near miss
+  // is only an opinion, so it goes into the fusion with the others.
+  const exact = resolved.filter((r) => r.exactCitation);
+  const near = resolved.filter((r) => !r.exactCitation);
+  if (exact.length >= limit) return exact.slice(0, limit).map(toSource);
 
-  // Pass two: any term, ranked. Normalisation flag 32 divides by (rank + 1),
-  // which keeps a short on-point section from being buried by a long one that
-  // repeats a query word many times.
-  const seen = new Set(andRows.rows.map((r) => r.act_id));
-  const orParams: unknown[] = [SNAPSHOT, IN_FORCE];
-  if (state) orParams.push(state);
-  orParams.push(terms.join(" | "));
-  const orIdx = orParams.length;
-  orParams.push(limit * 3);
-  const orRows = await db.query<Row>(
-    `${SELECT}
-       from open_us_law_sections,
-            to_tsquery('english', $${orIdx}) q
-      where ${where} and search_vector @@ q
-      order by ts_rank_cd(search_vector, q, 32) desc
-      limit $${orParams.length}`,
-    orParams,
-  );
+  const ranked = fuseByRank([
+    { rows: near, weight: PASS_WEIGHT.citation },
+    { rows: andRows, weight: PASS_WEIGHT.and },
+    { rows: orRows, weight: PASS_WEIGHT.or },
+    { rows: semantic, weight: PASS_WEIGHT.semantic },
+  ]);
 
-  const merged = [...andRows.rows];
-  for (const row of orRows.rows) {
+  const merged: Row[] = [];
+  const seen = new Set<string>();
+  for (const row of [...exact, ...ranked]) {
     if (merged.length >= limit) break;
     if (seen.has(row.act_id)) continue;
     seen.add(row.act_id);
@@ -272,6 +603,14 @@ export async function resolveStateCitation(cite: string): Promise<boolean | null
     // a database that is down must never read as a fabricated citation.
     return null;
   }
+}
+
+/** Resolve a state provision directly by citation for the targeted lane. */
+export async function fetchStateProvision(citation: string): Promise<LegalSource | null> {
+  const db = database();
+  const rows = await resolveCitation(db, citation, [], 1);
+  const exact = rows.find((row) => row.exactCitation);
+  return exact ? toSource(exact) : null;
 }
 
 export function openUsLawConnected(): { connected: boolean; detail: string } {

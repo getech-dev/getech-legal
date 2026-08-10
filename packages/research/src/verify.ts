@@ -686,7 +686,13 @@ export async function verifyFindings(
       continue;
     }
 
-    kept.push({ text, sourceIds: f.sourceIds, adverse: Boolean(f.adverse) });
+    kept.push({
+      text,
+      sourceIds: f.sourceIds,
+      adverse: Boolean(f.adverse),
+      issueId: f.issueId,
+      propositionKind: f.propositionKind,
+    });
   }
 
   return {

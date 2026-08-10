@@ -99,7 +99,7 @@ export const PROVIDER_LICENCES: Record<ProviderId, ProviderLicence> = {
     computationalUse: FIND_CASE_LAW_COMPUTATIONAL_LICENCE ? "granted" : "not_granted",
     attribution: "Contains information licensed under the Open Justice - Licence v2.0.",
     attributionUrl: "https://caselaw.nationalarchives.gov.uk/open-justice-licence/version/2",
-    reviewed: "2026-07-30",
+    reviewed: "2026-08-07",
     note: "Computational analysis needs a separate licence from The National Archives. Free to apply for; caselawlicence@nationalarchives.gov.uk.",
   },
 
@@ -150,7 +150,7 @@ export const PROVIDER_LICENCES: Record<ProviderId, ProviderLicence> = {
     attribution:
       "CourtListener data is provided by Free Law Project, which does not endorse or verify this analysis.",
     note:
-      "Automated access is subject to responsibility, rate limits and honest attribution. Product/team credentials require appropriate access; personal tokens are withheld unless explicitly approved.",
+      "Automated access uses the configured Getech account token, account-wide database-backed rate reservations, and honest attribution. A populated opinion field can still be fragmentary, so text completeness is independently gated.",
   },
   govinfo: {
     instrument: "govinfo public-domain and copyright policy",

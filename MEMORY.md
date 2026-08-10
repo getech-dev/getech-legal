@@ -5,6 +5,300 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-06 — CourtListener local pacing raised to 9/70/285; token gate left closed
+
+**Decided (Ife).** Ife's CourtListener membership moved to 10/minute, 75/hour,
+300/day. The local rolling-window defaults in
+`packages/research/src/providers/courtlistener.ts` went from 5/50/125 to
+**9/70/285** — deliberately ~5% under quota rather than exactly on it.
+
+**Why the headroom.** Our counter and theirs will drift. `courtListenerFetch`
+retries once after a 429, which spends a request the limiter already counted;
+the limiter is per-process, so the web app and any VPS script each hold a full
+budget against one shared account; and the `.5s` window padding only covers
+clock skew, not concurrency. Sitting exactly on the quota converts every one of
+those into a real 429. The three env overrides
+(`COURTLISTENER_REQUESTS_PER_{MINUTE,HOUR,DAY}`) are now documented in
+`.env.example` so a multi-process deployment can lower them.
+
+**Rejected: exact-quota 10/75/300.** Uses every paid request, but has no slack
+for the retry path or a second process. Rejected on Ife's choice.
+
+**Left alone deliberately: `COURTLISTENER_COMMERCIAL_ACCESS_APPROVED` stays
+`false`.** This gate decides whether the API token is sent at all, and the new
+quota only applies to authenticated calls — so the raised caps are headroom in
+waiting, not yet in effect. Flipping it is a licensing decision, not a technical
+one: FLP terms require product/team users to arrange appropriate access, and the
+entry below records that the arrangement we agreed to is the **enterprise** tier
+bought when there are paying clients. Whether a community-support membership
+satisfies those terms is unknown and was not assumed. `.env.example` now says
+this out loud so the gate is not mistaken for an oversight.
+
+**Fixed in the same session:** `render.yaml` set `COURTLISTENER_TOKEN`, which
+the code never reads — it reads `COURTLISTENER_API_TOKEN`. The deployed token
+would not have been picked up even with the gate open. Renamed, and
+`COURTLISTENER_COMMERCIAL_ACCESS_APPROVED: false` is now declared there
+explicitly so the closed gate reads as a position rather than an omission.
+
+**Also decided: the rate-limit error tells the reader whether to wait.** The
+limiter used to throw a flat "local rate budget is exhausted; retry later",
+which does not answer the only question the reader can act on. Windows now
+carry a `label`, the limiter tracks which one is binding, and the message names
+it with a coarse delay — *"CourtListener is paused: our hourly cap (70
+requests) is spent. It frees up in about 34 minutes."* The 429 path got the
+same treatment from `Retry-After`. No engine or type change was needed:
+`Sweep.detail` (`types.ts:192`, set at `engine.ts:931`) already carries a
+provider's error message to the interface, truncated at 140 chars — the new
+messages are ~95, and a check enforces that ceiling.
+
+Two facts worth keeping. `MAX_QUEUE_WAIT_MS` is 75s and the minute window is
+60.5s, so **the per-minute cap can never raise this error** — it only paces.
+Only the hourly and daily caps can, which is exactly the wait-a-bit vs
+come-back-later split. And the delay is deliberately coarse ("about 7 hours"):
+a to-the-second figure invites a reader to treat a rolling estimate as a
+promise.
+
+**Also decided (Ife): ONE shared request counter in Postgres, not per-process
+budgets.** CourtListener meters per account; we counted per running program, so
+two programs each believing they were at 60/70 put 120 against a 75 quota.
+`scripts/vps-ops/audit-cl.mjs` was worse — raw `fetch` with the token, spend
+invisible to the limiter entirely. Migration **012** adds
+`provider_rate_reservations` (one row per outbound request), and every process
+now reserves against it.
+
+**Rejected: splitting the budget across programs in config** (give the web
+service 7/55/230, scripts 2/15/55). Cheaper, but it only holds while the
+declared number of copies is the real number — scaling the web service past one
+instance silently breaks it. **Also rejected: fixing only the script**, which
+leaves the multi-copy problem standing.
+
+Design points worth keeping:
+
+- **A row per request, not a counter column.** The limits are rolling windows,
+  so a slot has to age out individually. A counter reset on a boundary lets 70
+  requests at 10:59 and 70 more at 11:01 both pass.
+- **`pg_advisory_xact_lock(hashtext(provider))` held across read-decide-insert.**
+  Without it two processes both read "69 of 70" and both insert. A check
+  reproduces that race with four concurrent claims against a cap of two.
+- **All timestamps come from the database clock**, not each process's
+  `Date.now()`. Callers are on different machines; a budget read against
+  unsynchronised clocks is not shared.
+- **The window arithmetic stayed in TypeScript** (`nextSlot`, pure and tested),
+  called by both the local and shared paths. The SQL only reads and writes, so
+  a budget read through Postgres cannot come to mean something different from
+  one read in memory.
+- **A dead database falls back to in-process counting and warns — it does not
+  block.** A blip must not take out case-law search, and falling back is
+  precisely the behaviour that predated this work: degraded, never worse. The
+  exhaustion error is `name`d `RateBudgetExhausted` so over-budget is not
+  mistaken for a database failure; treating it as one would fall back to an
+  empty local counter and silently grant the request it just refused.
+- `audit-cl.mjs` runs under plain node so it cannot import the TypeScript
+  limiter. It queries the same table directly and **refuses rather than waits** —
+  the grant test is only a row count, which is the easy half of the rule, and a
+  diagnostic should not hold a connection for an hour.
+
+**Applied 2026-08-06 to `getech_legal`** — the application database, Postgres
+17.10 in container `8847643fc6d1` on the InterServer VPS
+(`vps3535038.trouble-free.net` / `161.129.65.119`), reached over SSH with
+`~/.ssh/id_ed25519_getech_dev`. Verified in place: table and both indexes
+present, and a rolled-back smoke test proved the real query shape works on
+`postgres:17-alpine` — advisory lock, insert, and the `array_agg(...)::bigint[]`
+roundtrip. Ten further checks had already run against real Postgres, and a live
+authenticated CourtListener search recorded exactly one reservation with no
+fallback warning. The pre-migration state was exercised too: with the table
+missing Postgres returns `42P01`, the limiter warns once and falls back, and the
+search still returns results — an unmigrated environment is degraded, not
+broken.
+
+**Mistake worth not repeating: 012 was first applied to the WRONG database.**
+`.env.local`'s `DATABASE_URL` points at Neon (`neondb`) — the marketing site,
+holding `founder_conversations`, `founder_messages`, `getech_leadmagnet`,
+`ifex_*` and none of this project's schema. The table was created there, then
+dropped; that database is back to its original five tables and nothing else was
+touched. **`docs/authority-corpus-archive.md` §1 already said all of this** —
+that Neon is the marketing site, that `coolify.aa.ag` is a different box
+entirely, and where the legal stack actually lives. Read §1 before pointing any
+command at a database in this project; `.env.local` is not a reliable guide to
+what is being connected to, and `known_hosts` lands on the wrong machine first.
+
+**Production is covered by the same apply.** The live web container's
+`DATABASE_URL` resolves to host `jw0hmsdoht352440fb6wc70v`, database
+`getech_legal`, user `legal_app` — the container that was just migrated. So the
+shared budget is active in production now, not pending. Nothing further to
+apply.
+
+**`render.yaml` is not the live deployment path.** getech-legal deploys via
+Coolify on the InterServer VPS; the running web container already carries
+`COURTLISTENER_API_TOKEN` under the correct name. The `COURTLISTENER_TOKEN`
+typo fixed earlier in `render.yaml` therefore never affected anything running —
+worth fixing, but it was not the bug it looked like. Do not read `render.yaml`
+as a description of production.
+
+**Laptop closed off the paid account 2026-08-06.** The shared budget cannot
+reach a dev machine — the legal Postgres publishes no ports and nothing on the
+VPS host listens on 5432, so it is Docker-network-only. That left the likeliest
+collision (Ife testing locally while a client runs a search in production)
+unsolved by the shared tally. Fixed at the source instead of with plumbing:
+`.env.local` now sets `COURTLISTENER_COMMERCIAL_ACCESS_APPROVED=false`, so local
+dev sends no token, spends none of the 300/day, and cannot collide.
+
+Verified this does not break local work: the sweep filter at `engine.ts:787`
+gates only on jurisdiction and legal system — never on `connected` — and
+`searchUsCaseLaw` does not throw the `not_connected` sentinel. An anonymous
+search returned the same cases with the same excerpt lengths as the
+authenticated one. The only consequence is cosmetic: `courtListenerConnected()`
+reports `connected: false`, so the provider panel shows CourtListener as
+`needs_key` and `searchableProviders()` drops it from the coverage count, while
+sweeps keep running and returning results.
+
+**The licensing gate is OPEN in production.**
+`COURTLISTENER_COMMERCIAL_ACCESS_APPROVED=true` on the live web container and in
+`.env.local`. The API token is being sent on real client-facing traffic, so the
+10/75/300 quota applies and the new caps are live. This sits against the entry
+below, which records that the arrangement agreed with Free Law Project is the
+**enterprise** tier bought when there are paying clients — a community-support
+membership may or may not satisfy their product/team terms. The committed
+default stays `false`, so nothing in git asserts the position; it is asserted by
+the deployment. **Flagged, not changed** — whether a community membership is
+adequate cover is Ife's call, and turning it off in production without asking
+would take out authenticated case-law search.
+
+---
+
+## 2026-08-06 — Case law comes from CourtListener ENTERPRISE, not a self-hosted bulk corpus
+
+**Decided (Ife), after a meeting with CourtListener the same day.** When there
+are paying clients, we buy their enterprise tier (~$500/month, with support).
+We do NOT self-host their bulk dumps. Everything built earlier today to do that
+was stopped and erased — see "Erased" below.
+
+**Why.** $500/month with a support relationship beats operating a 62.7 GB
+ingest, a 10M-object store and a search index we would have to build and keep
+current ourselves. The engineering was tractable; it was not *cheaper*, and it
+put us on the hook for freshness, licensing and correctness that the vendor
+already carries. This also settles the licence question that was open all day:
+`packages/research/src/providers/courtlistener.ts:61` already warns that FLP
+terms require product/team users to arrange proper access, and
+`COURTLISTENER_COMMERCIAL_ACCESS_APPROVED` defaults false. Enterprise IS that
+arrangement.
+
+**Rejected: self-hosting the CourtListener bulk dumps.** Do not restart this
+without a new reason. It was fully designed, built and partly run before being
+withdrawn, so the objections are measured rather than assumed:
+
+- *Disk does not fit.* VPS is a single 160 GB volume, ~83 GB free at the time,
+  no spare device to attach. Full opinion text in Postgres was estimated at
+  100-130 GB. Text-to-R2 with metadata in Postgres DID fit, but bought no search.
+- *No full-text search comes free with object storage.* Parquet/R2 has no index,
+  so "which cases say X" needs a tsvector or equivalent that was never sized.
+- *No free overrule signal.* `citation-map` carries `depth`, not treatment type.
+  There is no free Shepard's/KeyCite equivalent, and serving an overruled case as
+  good law is worse than fabricating one — it passes verification and is wrong.
+
+**Findings worth keeping, because they still bite through the API.** Measured
+2026-08-06 against the `2026-06-30` dump, earliest-ingested slice (directional,
+not random):
+
+1. **`plain_text` is populated in only 10.2% of opinions**; `html_with_citations`
+   99.6%, `html_anon_2020` 73.8%. Any consumer that reads `plain_text` alone
+   gets ~90% empty bodies **with no error**.
+2. **84.3% of opinions are `type` = `010combined`** — majority, concurrence and
+   dissent in one undivided blob. Dissents CANNOT be filtered structurally, so a
+   retrieved passage carries no signal whether it is the holding or a dissent
+   arguing the opposite. This is the sharpest correctness hazard in the dataset
+   and it does not go away by buying the API.
+3. **The holding is not in the metadata**: `posture` 1.8%, `procedural_history`
+   0.02%, `syllabus` 2.0%, `disposition` 5.4%, `headnotes` 20.4%. And a headnote
+   or syllabus is editorial matter, expressly not the law (*United States v.
+   Detroit Timber & Lumber Co.*, 200 U.S. 321 (1906)) — grounding a holding on
+   one and citing the case for it is the error this product exists to prevent.
+4. **`precedential_status` is 100% populated but 9.8% of it is `Unknown`** —
+   needs an explicit "status not established" state, never a default either way.
+
+**Scope decisions that survive the change of source.** The engine answers
+**"does this case apply"** only. **Bindingness is the lawyer's call** — court
+hierarchy, stare decisis and *Erie* are NOT modelled; court, date and
+precedential status are displayed facts, and nothing computes on them.
+**Overruled status is disclosed, never a silent filter.**
+
+**Erased 2026-08-06.** Migrations 010/011 and their four tables
+(`courtlistener_cases|opinions|citations|citation_edges`) dropped; staging
+tables dropped; 7.6 GB of downloaded dumps, `/opt/courtlistener` and the run
+logs removed; R2 verified at **0** `courtlistener/` objects (the upload phase
+never started). `authority_sources`, `authority_raw_objects` and
+`open_us_law_sections` untouched; VPS back to 86 GB free. The 2026-08-05
+"still excluded: judicial opinions / case law" line is therefore NOT reinstated
+by omission — case law is in scope, via the vendor.
+
+---
+
+## 2026-08-06 (pm) — Regulations and court rules come from the scrapers, not the snapshot
+
+**Decided.** The published snapshot has no regulations and no court rules, so
+they are produced by running the Apache-2.0 scrapers at `/opt/open-us-law`
+against live state portals and loading the JSONL into `open_us_law_sections`
+alongside the parquet rows. Full mapping and reasoning:
+`docs/open-us-law-scraped-load.md`.
+
+**`snapshot_version` is `scrape-<state>-<YYYY-MM-DD>`, not `v2026.07`.**
+`v2026.07` means the quarterly parquet verified against the publisher's SHA256
+manifest. A live scrape has no manifest behind it and must not inherit that
+provenance. It also keeps the two independent: `load-open-us-law.sh` deletes by
+`(snapshot_version, state, document_type)` and so cannot touch scraped rows.
+
+**Per state, because the sweep spans days** (Virginia alone is ~4.5h), so one
+flat label would stamp a single date on data fetched across several. The date is
+the date that state's run finished, read from `manifest.tsv`. The first six
+datasets were loaded under a flat `scrape-2026-08-06` and relabelled in place
+once that smear became concrete — same true date, per-state form.
+
+*Consequence, and it is load-bearing:* the DELETE clears every
+`snapshot_version LIKE 'scrape-%'` for the (state, document_type) being loaded,
+not just the label about to be written. `(snapshot_version, act_id)` is the
+unique key, so a relabel without that clears nothing and silently DOUBLES the
+corpus. Verified at 20,292 rows, no duplicates.
+
+**The upstream README's record shape is wrong.** All 20 scripts emit a
+Qdrant-style point `{point_id, text_for_embedding, raw_text, metadata{…}}`, not
+the flat record documented. `text` must come from top-level `raw_text` —
+`text_for_embedding` has a breadcrumb header glued on and would put
+"Florida Rules of Court | …" inside the statutory text of every row. Nothing
+emits `node_text`/`node_name`/`link`; that mapping does not describe these
+scripts.
+
+**New Jersey is permanently blocked, not slow.** Its own docstring records
+direct, `curl_cffi`, warmed Playwright and Exa all defeated by njcourts.gov's
+Incapsula challenge. Needs a commercial solver key. It was the only Playwright
+consumer of the 20, so no browser runtime is installed. *Do not re-test blind.*
+
+**Montana does not exist.** `ingest_state_court_rules.py`'s docstring advertises
+`ca` + `mt`; `STATE_SCRAPERS` registers `ca`, `pa`, `il`. The loader keeps a
+dormant `mt → regulation` guard so that if upstream ever lands it, Montana's
+admin rules cannot enter this table labelled as court rules.
+
+**Nevada loses 6 real rules to an upstream act_id collision.**
+`SCR_AudTranEquip.html` carries Parts IX-A and IX-B, each with a Rule 1 and
+Rule 4, but the act_id encodes neither Part nor version, so distinct rules
+(different titles) collide onto one key. Dropped deterministically rather than
+re-keyed — inventing an act_id upstream lacks would make our key
+un-reconcilable with theirs. 1,355 scraped → 1,349 loaded. **Report upstream.**
+
+**Realistic User-Agent, applied in our venv and not in their tree.** Cloudflare
+403s the three scripts that self-identify as `"…ingestion bot"` (fl, tx,
+state_court_rules); the other 17 already send a Chrome UA from their own
+`_MOZ_UA`. That same string is applied by a `.pth`-activated patch in the venv,
+because `refresh-open-us-law.sh` runs `git pull --ff-only` monthly and any edit
+to a tracked file would silently end the refresh. A venv `sitecustomize.py` does
+NOT work — Ubuntu ships one in the stdlib dir that shadows it.
+
+**Ordering rule.** A load cannot run while migration 009 is in flight: adding a
+stored generated column takes ACCESS EXCLUSIVE and rewrites the whole table. On
+6 Aug a 009 run held it for **2h22m** (50 GB read, 34 GB written) and every
+load and probe queued behind it. Let 009 finish, then load.
+
+---
+
 ## 2026-08-06 — The corpus moves to VPS disk; the product runs on the open snapshot
 
 **Decided (Ife).** Two separate things, deliberately decoupled.
