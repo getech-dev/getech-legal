@@ -12,6 +12,11 @@ export function database(): Pool {
     max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    // A timed-out HTTP/retrieval task must not leave its PostgreSQL statement
+    // scanning the multi-gigabyte statute corpus after the caller has moved on.
+    // Server-side cancellation is required: a JavaScript Promise timeout alone
+    // only abandons the result while PostgreSQL keeps consuming I/O.
+    statement_timeout: Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS ?? 60_000),
     application_name: process.env.RENDER_SERVICE_NAME ?? "getech-legal"
   };
   pool = new Pool(config);
@@ -48,6 +53,7 @@ export function vectorDatabase(): Pool | undefined {
     max: Number(process.env.VECTOR_POOL_SIZE ?? 3),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
+    statement_timeout: Number(process.env.VECTOR_STATEMENT_TIMEOUT_MS ?? 60_000),
     application_name: `${process.env.RENDER_SERVICE_NAME ?? "getech-legal"}-vectors`
   });
   return vectorPool;
@@ -62,4 +68,3 @@ export async function closeDatabase(): Promise<void> {
   await pool.end();
   pool = undefined;
 }
-

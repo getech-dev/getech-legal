@@ -135,7 +135,11 @@ export type LegalSource = {
   type: SourceType;
   title: string;
   citation?: string;
+  /** Provider-supplied parallel reporters used for exact identity matching. */
+  parallelCitations?: string[];
   court?: string;
+  /** Provider-reported docket number used to disambiguate same-caption cases. */
+  docketNumber?: string;
   date?: string;
   url: string;
   excerpt: string;
@@ -173,6 +177,23 @@ export type LegalSource = {
   providerCourtId?: string;
   /** Whether `excerpt` is evidence text or search/discovery metadata. */
   textCompleteness?: "full" | "passage" | "snippet" | "metadata-only" | "unknown";
+  /** How this source entered the run; targeted means an exact named authority. */
+  retrievalMode?: "search" | "targeted" | "citation-graph";
+  /**
+   * Evidence-backed research roles assigned by a reviewed resolver/reviewer.
+   * Never inferred from a few matching words in opinion text.
+   */
+  authorityRoles?: AuthorityCategory[];
+  /** Provenance for explicit authority-role classification. */
+  authorityRoleReview?: {
+    basis: "reviewed-seed" | "reviewed-source";
+    reviewedAt: string;
+    note: string;
+    /** Doctrine concepts for which the role was actually reviewed. */
+    applicableConcepts: string[];
+    /** Jurisdiction/forum tokens in which a controlling role is binding. */
+    bindingScope?: string[];
+  };
 };
 
 export type SweepStatus =
@@ -283,12 +304,30 @@ export type Memo = {
   paragraphs: MemoProposition[][];
 };
 
+/** The continuous-prose reasoning order requested by the lawyer. */
+export type OutputStructure = "irac" | "creac";
+
 // What retrieval actually did, so the UI can show it rather than assert it.
 export type Retrieval = {
   /** Concept ids from the vocabulary map that matched the question. */
   concepts: string[];
+  /**
+   * Legal systems actually engaged by the run. This may add a system needed by
+   * a reviewed, exact concept authority (for example state predicate law in a
+   * federal immigration analysis); it never admits ordinary cross-system hits.
+   */
+  engagedSystems?: import("./legal-system").LegalSystem[];
   /** The search strings actually issued. */
   queries: string[];
+  /**
+   * What kind of search each of those queries was, and what it yielded.
+   *
+   * A query count alone cannot distinguish looking up the governing section by
+   * citation from firing paraphrases at a relevance ranker. A route with zero
+   * issued queries is a route the run never took, which is not the same finding
+   * as a route that was taken and returned nothing.
+   */
+  queryRoutes?: import("./query-routing").QueryRouteMetric[];
   /** Documents whose full text was fetched and reduced to passages. */
   deepened: number;
   /** Documents that carry text a model can reason from. */
@@ -318,6 +357,10 @@ export type Retrieval = {
   deepenSkipped?: number;
   /** Provider calls issued, against the run's ceiling. See PROVIDER_CALL_BUDGET. */
   providerCalls?: { issued: number; budget: number };
+  /** Safe rate-limit state for operators and certification artifacts. */
+  providerRateLimit?: import("./providers/rate-limit-metadata").ProviderRateLimitMetadata;
+  /** Bounded citation-graph expansion over resolved full opinions. */
+  citationGraph?: import("./citation-graph").CitationGraphReceipt;
   /**
    * Sources dropped because they belong to a legal system this matter does not
    * engage — the Northern Irish Order in an English matter, the Oregon decision
@@ -345,6 +388,97 @@ export type IssueCoverage = {
   sourceIds: string[];
   usableSourceIds: string[];
   status: IssueCoverageStatus;
+  /** Category-level research contract. Present on candidates using authority-plan-v1. */
+  authorityPlan?: AuthorityPlanIssue;
+};
+
+export const AUTHORITY_CATEGORIES = [
+  "governing-text",
+  "controlling-authority",
+  "later-applications",
+  "adverse-authority",
+  "burden-standard",
+  "procedure-remedy",
+  "factual-unknowns",
+] as const;
+
+export type AuthorityCategory = (typeof AUTHORITY_CATEGORIES)[number];
+export type AuthorityCategoryStatus =
+  | "satisfied"
+  | "missing"
+  | "provider-failed"
+  | "budget-exhausted"
+  | "not-applicable";
+
+export type AuthorityCategoryResult = {
+  category: AuthorityCategory;
+  required: boolean;
+  queries: string[];
+  sourceIds: string[];
+  status: AuthorityCategoryStatus;
+  /** Observable reason for a terminal state; never a claim that law does not exist. */
+  detail?: string;
+  /**
+   * How the sources filling this category earned their role.
+   *
+   * A satisfied category is not self-describing: "controlling authority found"
+   * means one thing when a lawyer read the official reporter text and assigned
+   * the role, and a weaker thing when an automated screen matched a form of
+   * words in whatever the search returned. Both are legitimate inputs; conflating
+   * them in the receipt is what would not be.
+   */
+  basis?: ("reviewed-seed" | "reviewed-source")[];
+};
+
+export type AuthorityPlanIssue = {
+  version: "authority-plan-v1";
+  issueId: string;
+  question: string;
+  jurisdiction: string;
+  concepts: string[];
+  categories: AuthorityCategoryResult[];
+  readyForSynthesis: boolean;
+  reviewers: {
+    hierarchy: "pass" | "fail";
+    adverseAuthority: "pass" | "fail";
+    validityAndTreatment: "pass" | "fail";
+    coverage: "pass" | "fail";
+  };
+  reviewFindings?: import("./authority-review").AuthorityReviewFinding[];
+  /**
+   * Observable retrieval accounting for this issue.
+   *
+   * Kept beside the categories because a green plan and a thin plan can look
+   * identical from the category list alone: both say "satisfied". These numbers
+   * are what distinguish an issue answered from full primary text reviewed at
+   * source level from one answered by an automated text screen over whatever a
+   * search happened to return.
+   */
+  metrics?: AuthorityPlanMetrics;
+  /**
+   * Mandatory categories the run proceeded WITHOUT, having searched and found
+   * nothing. Never a provider failure — that still vetoes. Every entry here
+   * must reach the reader: a gap the memo does not name is a gap the memo hides.
+   */
+  disclosedGaps?: AuthorityCategory[];
+};
+
+export type AuthorityPlanMetrics = {
+  /** Sources attributed to this issue, before any usability filter. */
+  sourcesConsidered: number;
+  /** …of those, the ones carrying evidence-grade primary text. */
+  sourcesWithPrimaryText: number;
+  /** Roles taken from a source-level reviewed seed. */
+  rolesFromReviewedSeed: number;
+  /** Roles taken from the automated full-text screen. */
+  rolesFromTextReview: number;
+  /** Mandatory authority categories filled, out of those required. */
+  categoriesSatisfied: number;
+  /** …of the unsatisfied, how many proceeded as disclosed gaps. */
+  categoriesDisclosed?: number;
+  categoriesRequired: number;
+  /** Category queries this plan asked for, whether or not they were issued. */
+  categoryQueries: number;
 };
 
 /**
@@ -419,6 +553,8 @@ export type ResearchRun = {
   durableReceiptLimitations?: string[];
   /** True when the brief was written from a survey's evidence rather than a re-sweep. */
   evidenceReused?: boolean;
+  /** Requested organisation for this saved memo; evidence and citations stay unchanged. */
+  outputStructure?: OutputStructure;
 };
 
 /**

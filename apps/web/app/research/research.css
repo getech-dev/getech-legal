@@ -724,6 +724,28 @@
 .rs-scope-all:hover {
   background: #f7f5ee;
 }
+
+/* A preference, not a legal conclusion: controls the prose order of the next
+   memo and stays alongside the jurisdiction scope. */
+.rs-structure select {
+  height: 30px;
+  padding: 0 27px 0 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.rs-structure select:hover:not(:disabled),
+.rs-structure select:focus-visible {
+  border-color: var(--brass);
+  outline: none;
+}
+.rs-structure select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 /* No margin-left:auto here — .rs-tool-right already pushes the whole right
    cluster over, and a second auto margin would split send off from the icons. */
 .rs-send {
@@ -1134,6 +1156,14 @@ button.rs-sweepline:hover {
   font-weight: 520;
   letter-spacing: -0.015em;
   line-height: 1.35;
+}
+.rs-memo-structure {
+  margin: 9px 0 -2px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass);
 }
 .rs-memo-meta {
   margin-top: 7px;

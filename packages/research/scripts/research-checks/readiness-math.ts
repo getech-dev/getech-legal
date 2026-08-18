@@ -309,7 +309,13 @@ export function evaluateGate(input: GateInput): { rows: GateRow[]; verdict: "PAS
     rows.push({ gate: "Held-out dimension floor", required: "every dimension ≥80%", actual: heldout.dimensionFloorOk ? "all ≥80%" : "a dimension is below 80%", passed: heldout.dimensionFloorOk });
     rows.push({ gate: "Held-out cell floor", required: "every cell n≥2 and ≥80%", actual: heldout.cellFloorOk ? "all cells pass" : "a cell fails", passed: heldout.cellFloorOk });
     const gap = dev.aggregatePct - heldout.aggregatePct;
-    rows.push({ gate: "Generalisation gap", required: "dev − held-out ≤5.0pp", actual: `${gap.toFixed(1)}pp`, passed: gap <= 5 });
+    const gapMeasurable = dev.allScored && heldout.allScored;
+    rows.push({
+      gate: "Generalisation gap",
+      required: "dev − held-out ≤5.0pp",
+      actual: gapMeasurable ? `${gap.toFixed(1)}pp` : "not measurable until both sets are fully scored",
+      passed: gapMeasurable && gap <= 5,
+    });
   } else {
     rows.push({ gate: "Held-out set", required: "run and scored", actual: "not run", passed: false });
   }
@@ -521,4 +527,120 @@ export function validateCertification(
   if (!review?.recordReference?.trim()) defects.push("independentReview: durable record reference missing");
 
   return defects;
+}
+
+/**
+ * Gate configuration for the US MVP pilot profile.
+ *
+ * The full release gate (`evaluateGate`) requires 30+ development and 30+
+ * held-out scenarios and checks every cell. The pilot profile in
+ * `US_MVP_PILOT_GATE.md` is deliberately narrower — 17 named scenarios, four
+ * named core cells — so scoring the pilot panel through the release gate reports
+ * HOLD on set size alone, no matter how the scenarios score. This evaluator
+ * applies the pilot's own thresholds so a pilot run gets a pilot verdict.
+ *
+ * Every non-size threshold is identical to the release gate. The pilot is a
+ * smaller PANEL, not a lower BAR.
+ */
+export type PilotGateConfig = {
+  scenarioIds: readonly string[];
+  aggregatePctMinimum: number;
+  scenarioPassRatePctMinimum: number;
+  dimensionPctMinimum: number;
+  coreCells: readonly string[];
+  coreCellMinimumN: number;
+  coreCellPctMinimum: number;
+  criticalInvariantsPct: number;
+  propositionSupportPctMinimumEveryScenario: number;
+  unsupportedTreatmentAdversarialPct: number;
+  developmentToHeldoutMaximumDropPoints: number;
+  deterministicSuitePct: number;
+  independentReviewRequired: boolean;
+  legalExpertCalibrationRequired: boolean;
+};
+
+export type PilotGateInput = {
+  config: PilotGateConfig;
+  development: SetAggregate;
+  heldout: SetAggregate | null;
+  deterministicSuitePassed: boolean;
+  adversarialUnsupportedTreatmentPct: number | null;
+  /** Present and valid → the record exists. Absence forces HOLD, never a pass. */
+  independentReviewPresent: boolean;
+  legalExpertCalibrationPresent: boolean;
+  provenance?: { provider: string; canCertify: boolean; isReleaseCandidate: boolean };
+};
+
+/**
+ * The pilot gate. Any failed row → HOLD.
+ *
+ * A missing calibration or independent-review record is a FAILED row, not an
+ * omitted one: the pilot profile makes both mandatory, and "not supplied" must
+ * read as "not met" so an unreviewed candidate can never present as eligible.
+ */
+export function evaluatePilotGate(input: PilotGateInput): { rows: GateRow[]; verdict: "PASS-ELIGIBLE" | "HOLD" } {
+  const rows: GateRow[] = [];
+  const dev = input.development;
+  const cfg = input.config;
+  const pct = (value: number): string => `${value.toFixed(1)}%`;
+
+  // The panel must be EXACTLY the selected ids, all scored — the caller supplies
+  // outcomes already filtered to those ids, so a count mismatch means a scenario
+  // was missing or substituted.
+  rows.push({
+    gate: "Pilot panel size",
+    required: `exactly ${cfg.scenarioIds.length} selected scenarios, all scored`,
+    actual: `${dev.scenarioCount} scenarios, ${dev.scoredCount} scored`,
+    passed: dev.scenarioCount === cfg.scenarioIds.length && dev.allScored,
+  });
+  rows.push({ gate: "Pilot aggregate", required: `≥${cfg.aggregatePctMinimum.toFixed(1)}%`, actual: pct(dev.aggregatePct), passed: dev.aggregatePct >= cfg.aggregatePctMinimum });
+  rows.push({ gate: "Pilot pass rate", required: `≥${cfg.scenarioPassRatePctMinimum}%`, actual: pct(dev.passRatePct), passed: dev.passRatePct >= cfg.scenarioPassRatePctMinimum });
+  rows.push({ gate: "Dimension floor", required: `every dimension ≥${cfg.dimensionPctMinimum}%`, actual: dev.dimensionFloorOk ? "all dimensions clear" : "a dimension below floor", passed: dev.dimensionFloorOk });
+
+  // Core cells only — the four named cells must each carry ≥N and ≥floor. Cells
+  // outside the core set are not gated by the pilot profile.
+  const coreResults = cfg.coreCells.map((cell) => {
+    const found = dev.cellResults.find((result) => result.cell === cell);
+    const ok = Boolean(found) && found!.n >= cfg.coreCellMinimumN && found!.pct >= cfg.coreCellPctMinimum;
+    return { cell, found, ok };
+  });
+  const coreFail = coreResults.find((result) => !result.ok);
+  rows.push({
+    gate: "Core cell floor",
+    required: `${cfg.coreCells.join(", ")} each n≥${cfg.coreCellMinimumN} and ≥${cfg.coreCellPctMinimum}%`,
+    actual: coreFail ? `${coreFail.cell}: ${coreFail.found ? `n=${coreFail.found.n}, ${pct(coreFail.found.pct)}` : "absent"}` : "all core cells clear",
+    passed: !coreFail,
+  });
+
+  rows.push({ gate: "Critical invariants", required: `${cfg.criticalInvariantsPct}%`, actual: dev.criticalsAllPassed ? "100.0%" : "failures present", passed: dev.criticalsAllPassed });
+  rows.push({ gate: "Proposition support", required: `≥${cfg.propositionSupportPctMinimumEveryScenario}% every scenario`, actual: dev.entailmentFloorOk ? "every scenario ≥ floor" : "below floor or unverified", passed: dev.entailmentFloorOk });
+
+  const advOk = input.adversarialUnsupportedTreatmentPct !== null && input.adversarialUnsupportedTreatmentPct >= cfg.unsupportedTreatmentAdversarialPct;
+  rows.push({ gate: "Unsupported-treatment adversarial", required: `${cfg.unsupportedTreatmentAdversarialPct}%`, actual: input.adversarialUnsupportedTreatmentPct === null ? "not run" : pct(input.adversarialUnsupportedTreatmentPct), passed: advOk });
+
+  rows.push({ gate: "Deterministic suite", required: `${cfg.deterministicSuitePct}%`, actual: input.deterministicSuitePassed ? "100.0%" : "failing", passed: input.deterministicSuitePassed });
+
+  // Held-out is a later phase. Until it is scored the row is honestly "not run"
+  // and FAILS, because the pilot requires the held-out panel too.
+  if (input.heldout && input.heldout.allScored) {
+    const drop = dev.aggregatePct - input.heldout.aggregatePct;
+    rows.push({ gate: "Generalisation gap", required: `dev − held-out ≤${cfg.developmentToHeldoutMaximumDropPoints.toFixed(1)}pp`, actual: `${drop.toFixed(1)}pp`, passed: drop <= cfg.developmentToHeldoutMaximumDropPoints });
+    rows.push({ gate: "Held-out aggregate", required: `≥${cfg.aggregatePctMinimum.toFixed(1)}%`, actual: pct(input.heldout.aggregatePct), passed: input.heldout.aggregatePct >= cfg.aggregatePctMinimum });
+  } else {
+    rows.push({ gate: "Held-out panel", required: "scored after the candidate freezes", actual: "not run", passed: false });
+  }
+
+  if (input.provenance) {
+    rows.push({ gate: "Model provenance — can certify", required: "a reasoning model, not a stand-in", actual: input.provenance.provider, passed: input.provenance.canCertify });
+    rows.push({ gate: "Model provenance — release candidate", required: "the provider the product ships", actual: input.provenance.provider, passed: input.provenance.isReleaseCandidate });
+  }
+
+  if (cfg.independentReviewRequired) {
+    rows.push({ gate: "Independent review", required: "complete and recorded", actual: input.independentReviewPresent ? "present" : "missing", passed: input.independentReviewPresent });
+  }
+  if (cfg.legalExpertCalibrationRequired) {
+    rows.push({ gate: "Legal-expert calibration", required: "complete and recorded", actual: input.legalExpertCalibrationPresent ? "present" : "missing", passed: input.legalExpertCalibrationPresent });
+  }
+
+  return { rows, verdict: rows.every((row) => row.passed) ? "PASS-ELIGIBLE" : "HOLD" };
 }

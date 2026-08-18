@@ -6,8 +6,17 @@
 //
 //   statutes        2,038,247 sections, 53 jurisdictions   — replaced
 //   constitutions       7,762 sections, 52 jurisdictions   — replaced
-//   regulations        15,390 sections, MN (13 states running) — partial
-//   court rules         4,902 rules, CA/FL/MN/NV/TX          — partial
+//   regulations       167,755 sections, 12 states          — partial, STALLED
+//   court rules         7,413 rules,   7 states              — partial
+//
+// The regulation figure above was verified against the live table on
+// 2026-08-18, and it corrects a long-stale claim here of "Minnesota only". The
+// 12 states are WA VA OH WI MN MD ID NM SC KY ME CO. The sweep is not finished:
+// it ran 6-7 August, was killed on Kansas (out of memory, zero rows, three
+// attempts) and never resumed. Montana — the ARM this pilot's dev-23 asks for —
+// was never queued and has no scraper; its rules live at rules.mt.gov behind an
+// anti-bot portal, so loading them is net-new work, not a restart.
+// The authoritative loaded-state list lives in state-regulation-coverage.ts.
 //
 // The published snapshot carries statutes and constitutions only. Regulations
 // and court rules come from the Apache-2.0 scrapers run against the states' own
@@ -81,6 +90,24 @@ const IN_SCOPE_VERSIONS = `(snapshot_version = $1 or snapshot_version like 'scra
  * That is the right trade while the product's promise is current law.
  */
 const IN_FORCE = "in_force";
+// Snapshot v2026.07 contains a small number of demonstrably mislabelled rows.
+// Overrides are citation-specific and require current official-source review;
+// never broaden this to all long or non-empty `reserved` rows. Texas § 74.351
+// was checked against the Legislature's current Chapter 74 text on 2026-08-11:
+// the corpus holds the operative 120-day expert-report rule but marks it
+// `reserved`. Remove this override after the next corrected snapshot.
+const REVIEWED_STATUS_OVERRIDES = new Map<string, readonly string[]>([
+  ["tex. civil practice and remedies code § 74.351", [IN_FORCE, "reserved"]],
+]);
+
+export function allowedStatusesForStateCitation(citation: string): readonly string[] {
+  const candidates = stateCitationNormCandidates(citation);
+  for (const candidate of candidates) {
+    const override = REVIEWED_STATUS_OVERRIDES.get(candidate);
+    if (override) return override;
+  }
+  return [IN_FORCE];
+}
 
 /**
  * How a lawyer writes a forum, mapped to the two-letter code the corpus stores.
@@ -154,7 +181,25 @@ function notes(row: Row): SourceNote[] | undefined {
   return out;
 }
 
-function toSource(row: Row): LegalSource {
+export function canonicalStateCitation(
+  citation: string | null | undefined,
+  sectionTitle: string | null | undefined,
+): string | undefined {
+  if (!citation) return undefined;
+  // Some source datasets flatten a decimal subsection into the act id and
+  // stored citation (for example Georgia 51-12-5.1 becomes 51-12-5-1), while
+  // preserving the official number in section_title. Use that canonical title
+  // number for display and downstream verification rather than emitting the
+  // storage key as though it were the legal citation.
+  const canonical = /§\s*([0-9A-Za-z.-]+)/.exec(sectionTitle ?? "")?.[1];
+  const marker = citation.indexOf("§");
+  return canonical && marker >= 0
+    ? `${citation.slice(0, marker + 1)} ${canonical}`
+    : citation;
+}
+
+function toSource(row: Row, excerptChars: number = PASSAGE_BUDGET.maxChars): LegalSource {
+  const citation = canonicalStateCitation(row.citation, row.section_title);
   return {
     id: `oul-${row.act_id}`,
     provider: "openuslaw" as const,
@@ -167,13 +212,13 @@ function toSource(row: Row): LegalSource {
     type: row.document_type === "regulation" || row.document_type === "court-rule"
       ? ("regulation" as const)
       : ("statute" as const),
-    title: row.section_title || row.citation || row.display_path || "State law provision",
-    citation: row.citation || undefined,
+    title: row.section_title || citation || row.display_path || "State law provision",
+    citation,
     date: row.last_amended_year ? String(row.last_amended_year) : row.year ? String(row.year) : undefined,
     // The government's own page, never a compiler's mirror. A reader following a
     // citation needs the official copy.
     url: row.source_url || "https://huggingface.co/datasets/vaquill/open-us-law",
-    excerpt: (row.text ?? "").trim().slice(0, PASSAGE_BUDGET.maxChars),
+    excerpt: (row.text ?? "").trim().slice(0, excerptChars),
     meta: notes(row),
   };
 }
@@ -219,21 +264,39 @@ const SELECT = `
  */
 type CitationRow = Row & { exactCitation: boolean };
 
+export function stateCitationNormCandidates(citation: string): string[] {
+  const norm = citation.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!norm) return [];
+  const flattened = norm.replace(/(\d+-\d+-\d+)\.(\d+)\b/g, "$1-$2");
+  // Open US Law uses the official California code abbreviations (for example
+  // `Cal. LAB § 1102.5`), while lawyers and alignment models naturally write
+  // `California Labor Code section 1102.5`. Resolve that ordinary long form as
+  // the same citation instead of sending it through an expensive fuzzy scan.
+  const californiaCode = norm
+    .replace(/^california\b/, "cal.")
+    .replace(/\blabor code\b/, "lab")
+    .replace(/\bsection\b/, "§")
+    .replace(/\s+/g, " ")
+    .trim();
+  return [...new Set([norm, flattened, californiaCode])];
+}
+
 async function resolveCitation(
   db: ReturnType<typeof database>,
   query: string,
   states: readonly string[],
   limit: number,
+  allowedStatuses: readonly string[] = [IN_FORCE],
 ): Promise<CitationRow[]> {
   const norm = query.toLowerCase().replace(/\s+/g, " ").trim();
   // A whole sentence is never a citation; skip the probe rather than pay for it.
   if (!norm || norm.length > 120 || !/\d/.test(norm)) return [];
 
-  const build = (match: string, order: string) => {
-    const params: unknown[] = [SNAPSHOT, IN_FORCE];
-    const where = [IN_SCOPE_VERSIONS, `act_status = $2`];
+  const build = (match: string, order: string, value: unknown = norm) => {
+    const params: unknown[] = [SNAPSHOT, allowedStatuses];
+    const where = [IN_SCOPE_VERSIONS, `act_status = any($2::text[])`];
     if (states.length) { params.push(states); where.push(`state = any($${params.length}::text[])`); }
-    params.push(norm);
+    params.push(value);
     const nIdx = params.length;
     params.push(limit);
     return {
@@ -246,7 +309,12 @@ async function resolveCitation(
   };
 
   try {
-    const exact = build(`(citation_norm = $N or citation_short_norm = $N)`, "");
+    const exactValues = stateCitationNormCandidates(query);
+    const exact = build(
+      `(citation_norm = any($N::text[]) or citation_short_norm = any($N::text[]))`,
+      "",
+      exactValues,
+    );
     const hit = await db.query<Row>(exact.sql, exact.params);
     if (hit.rows.length) return hit.rows.map((r) => ({ ...r, exactCitation: true }));
 
@@ -538,7 +606,7 @@ export async function searchUsStateLaw(
   // is only an opinion, so it goes into the fusion with the others.
   const exact = resolved.filter((r) => r.exactCitation);
   const near = resolved.filter((r) => !r.exactCitation);
-  if (exact.length >= limit) return exact.slice(0, limit).map(toSource);
+  if (exact.length >= limit) return exact.slice(0, limit).map((row) => toSource(row));
 
   const ranked = fuseByRank([
     { rows: near, weight: PASS_WEIGHT.citation },
@@ -555,7 +623,7 @@ export async function searchUsStateLaw(
     seen.add(row.act_id);
     merged.push(row);
   }
-  return merged.map(toSource);
+  return merged.map((row) => toSource(row));
 }
 
 /**
@@ -608,9 +676,12 @@ export async function resolveStateCitation(cite: string): Promise<boolean | null
 /** Resolve a state provision directly by citation for the targeted lane. */
 export async function fetchStateProvision(citation: string): Promise<LegalSource | null> {
   const db = database();
-  const rows = await resolveCitation(db, citation, [], 1);
+  const rows = await resolveCitation(db, citation, [], 1, allowedStatusesForStateCitation(citation));
   const exact = rows.find((row) => row.exactCitation);
-  return exact ? toSource(exact) : null;
+  // Exact lawyer-supplied provisions need later subsections as evidence. Keep
+  // search snippets compact, but do not truncate a directly resolved statute
+  // before its exceptions, remedies or notice rules.
+  return exact ? toSource(exact, 20_000) : null;
 }
 
 export function openUsLawConnected(): { connected: boolean; detail: string } {

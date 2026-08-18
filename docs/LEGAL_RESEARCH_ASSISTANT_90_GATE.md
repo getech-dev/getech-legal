@@ -167,6 +167,10 @@ Authoritative review sources:
 
 ## 11. Evidence behind this gate
 
+## Deferred V2 discovery
+
+Controlled public-web discovery and official United States Supreme Court supplementation are deliberately outside the active V1 candidate. Their design, verification boundary, safety controls, observability requirements, and additional certification matrix are specified in `docs/LEGAL_RESEARCH_V2_DISCOVERY_SPEC.md`. They must not be enabled until V1 is release-certified, and enabling them requires the complete gate to be rerun.
+
 The design follows the distinction between primary authority and secondary commentary, and between mandatory and persuasive authority. It also treats generated false content and citations as a consequential-system risk requiring testing, verification and human oversight. Lawyer review remains mandatory because the lawyer retains responsibility for competence, confidentiality, candour and the work product when using generative AI.
 
 Authoritative references:

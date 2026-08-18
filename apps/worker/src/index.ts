@@ -8,9 +8,14 @@ let stopping = false;
 let lastHeartbeat = 0;
 let lastAttachmentCleanup = 0;
 
+async function purgeExpiredResearchHistory(): Promise<void> {
+  await database().query(`delete from pilot_research_history where expires_at <= now()`);
+}
+
 async function purgeExpiredAttachments(): Promise<void> {
   if (Date.now() - lastAttachmentCleanup < 60 * 60_000) return;
   lastAttachmentCleanup = Date.now();
+  await purgeExpiredResearchHistory();
   const endpoint = process.env.CLOUDFLARE_R2_ENDPOINT;
   const accessKeyId = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;

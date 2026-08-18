@@ -51,11 +51,12 @@ function governingSystems(value: unknown, jurisdictions: Jurisdiction[]): LegalS
 }
 
 /**
- * Authorities the lawyer named, kept only where they are actually resolvable.
+ * Authorities the lawyer named, retained even where they are not resolvable.
  *
  * A citation with no provision cannot be fetched, and carrying it would put a
  * row in the retrieval report that never resolves — the reader would read
- * "targeted" and get nothing. Dropped rather than displayed.
+ * "targeted" and get nothing. The targeted lane now displays that miss safely
+ * without guessing or issuing a request for an incomplete identity.
  */
 function namedAuthorities(value: unknown): NamedAuthority[] {
   if (!Array.isArray(value)) return [];
@@ -67,7 +68,7 @@ function namedAuthorities(value: unknown): NamedAuthority[] {
     const kind = AUTHORITY_KINDS.includes(item.kind as NamedAuthority["kind"])
       ? (item.kind as NamedAuthority["kind"])
       : "other";
-    if (!citation || kind === "other") continue;
+    if (!citation) continue;
     const field = (name: string): string | undefined => {
       const v = item[name];
       return typeof v === "string" && v.trim() ? v.trim().slice(0, 120) : undefined;
@@ -80,21 +81,14 @@ function namedAuthorities(value: unknown): NamedAuthority[] {
       instrument: field("instrument"),
       caseName: field("caseName"),
     };
-    const resolvable =
-      kind === "uk-legislation"
-        ? Boolean(authority.instrument && authority.provision)
-        : kind === "us-code"
-          ? Boolean(authority.title && authority.provision)
-          : kind === "cfr"
-            ? Boolean(authority.title && authority.provision)
-            : kind === "us-case"
-              ? Boolean(authority.caseName)
-              : kind === "us-state"
-                ? Boolean(authority.citation)
-                : false;
-    if (resolvable) {
-      const key = `${kind}:${(authority.caseName ?? citation).toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}`;
-      if (!out.some((item) => `${item.kind}:${(item.caseName ?? item.citation).toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}` === key)) {
+    {
+      // The citation is the authority's stable identity. Alignment may retain
+      // a corporate suffix that a scenario's structured caseName omits (or
+      // vice versa); keying US cases by caption would then spend two provider
+      // calls on the same reporter citation. Exact-case resolution still uses
+      // caseName after this merge, so deduplication does not loosen matching.
+      const key = `${kind}:${citation.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}`;
+      if (!out.some((item) => `${item.kind}:${item.citation.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}` === key)) {
         out.push(authority);
       }
     }

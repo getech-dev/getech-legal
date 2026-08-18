@@ -20,12 +20,12 @@
 // A supplied document is therefore a lead, never self-authenticating evidence.
 
 import type { NamedAuthority } from "./alignment/types";
-import type { Jurisdiction, LegalSource } from "./types";
+import type { AuthorityCategory, Jurisdiction, LegalSource } from "./types";
 import { computationalUsePermitted } from "./licensing";
 import { fetchUsCodeSection } from "./providers/govinfo";
 import { fetchUkProvision } from "./providers/legislation";
 import { fetchStateProvision } from "./providers/open-us-law";
-import { fetchUsCaseByName } from "./providers/courtlistener";
+import { courtListenerErrorDetail, fetchOpinionText, fetchUsCaseByName } from "./providers/courtlistener";
 import { fetchCfrProvision } from "./providers/ecfr";
 
 export type TargetedOutcome = {
@@ -43,6 +43,12 @@ export type TargetedResult = {
   calls: number;
 };
 
+/** Internal reviewed seeds may classify a resolved source's research roles. */
+export type ReviewedNamedAuthority = NamedAuthority & {
+  authorityRoles?: AuthorityCategory[];
+  authorityRoleReview?: LegalSource["authorityRoleReview"];
+};
+
 const JURISDICTION_OF: Record<NamedAuthority["kind"], Jurisdiction | null> = {
   "us-code": "us",
   "us-state": "us",
@@ -51,6 +57,33 @@ const JURISDICTION_OF: Record<NamedAuthority["kind"], Jurisdiction | null> = {
   "uk-legislation": "uk",
   other: null,
 };
+
+function fetchable(authority: NamedAuthority): boolean {
+  return authority.kind === "uk-legislation"
+    ? Boolean(authority.instrument && authority.provision)
+    : authority.kind === "us-code" || authority.kind === "cfr"
+      ? Boolean(authority.title && authority.provision)
+      : authority.kind === "us-case"
+        ? Boolean(authority.caseName)
+        : authority.kind === "us-state"
+          // The state resolver itself refuses prose and requires a numbered
+          // citation. Classify that here too so an incomplete state-law lead
+          // becomes a zero-call unresolved outcome rather than a DB lookup.
+          ? authority.citation.length <= 120 && /\d/.test(authority.citation)
+          : false;
+}
+
+function permitted(authority: NamedAuthority): boolean {
+  return computationalUsePermitted(
+    authority.kind === "uk-legislation"
+      ? "legislation"
+      : authority.kind === "us-state"
+        ? "openuslaw"
+        : authority.kind === "us-case"
+          ? "courtlistener"
+          : "govinfo",
+  );
+}
 
 /**
  * The lane. Never throws: a repository that will not answer must degrade this
@@ -62,27 +95,16 @@ const JURISDICTION_OF: Record<NamedAuthority["kind"], Jurisdiction | null> = {
  * arrived, and those are not the same fact.
  */
 export async function fetchNamedAuthorities(
-  authorities: readonly NamedAuthority[],
+  authorities: readonly ReviewedNamedAuthority[],
   jurisdictions: readonly Jurisdiction[],
   signal?: AbortSignal,
 ): Promise<TargetedResult> {
-  const wanted = authorities.filter((a) => {
+  const reportable = authorities.filter((a) => {
     const jurisdiction = JURISDICTION_OF[a.kind];
-    return (
-      jurisdiction !== null &&
-      jurisdictions.includes(jurisdiction) &&
-      computationalUsePermitted(
-        a.kind === "uk-legislation"
-          ? "legislation"
-          : a.kind === "us-state"
-            ? "openuslaw"
-            : a.kind === "us-case"
-              ? "courtlistener"
-            : "govinfo",
-      )
-    );
+    return jurisdiction === null || jurisdictions.includes(jurisdiction);
   });
-  if (wanted.length === 0) return { sources: [], outcomes: [], calls: 0 };
+  if (reportable.length === 0) return { sources: [], outcomes: [], calls: 0 };
+  const wanted = reportable.filter((authority) => fetchable(authority) && permitted(authority));
 
   const settled = await Promise.allSettled(
     wanted.map(async (authority): Promise<{ authority: NamedAuthority; source: LegalSource | null }> => {
@@ -94,23 +116,53 @@ export async function fetchNamedAuthorities(
             : authority.kind === "us-state"
               ? await fetchStateProvision(authority.citation)
               : authority.kind === "cfr"
-                ? await fetchCfrProvision(authority.title!, authority.provision!)
+                ? await fetchCfrProvision(authority.title!, authority.provision!, signal)
               : authority.kind === "us-case"
-                ? await fetchUsCaseByName(authority.caseName ?? authority.citation, signal)
+                ? await (async () => {
+                    const metadata = await fetchUsCaseByName(
+                      authority.caseName ?? authority.citation,
+                      signal,
+                      authority.citation,
+                    );
+                    if (!metadata) return null;
+                    const text = await fetchOpinionText(
+                      metadata.id,
+                      signal,
+                    );
+                    // A matched cluster is discovery, not resolution. The
+                    // targeted outcome promises "fetched and usable", so make
+                    // that true here instead of hoping the general deepening
+                    // budget later selects the lawyer's load-bearing case.
+                    if (text.trim().length <= 700) {
+                      throw new Error("matched case metadata but full opinion text was unavailable");
+                    }
+                    return { ...metadata, excerpt: text, textCompleteness: "full" as const };
+                  })()
             : null;
       return { authority, source };
     }),
   );
 
   const sources: LegalSource[] = [];
-  const outcomes: TargetedOutcome[] = [];
+  const outcomes: TargetedOutcome[] = reportable.flatMap((authority) => {
+    if (!fetchable(authority)) return [{
+      citation: authority.citation,
+      resolved: false,
+      detail: "the supplied citation is insufficient to verify against an approved repository; no authority was guessed",
+    }];
+    if (!permitted(authority)) return [{
+      citation: authority.citation,
+      resolved: false,
+      detail: "the approved repository is not licensed or enabled for computational use in this environment",
+    }];
+    return [];
+  });
   const seen = new Set<string>();
 
   wanted.forEach((authority, index) => {
     const result = settled[index];
     if (result.status === "rejected") {
-      const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
-      outcomes.push({ citation: authority.citation, resolved: false, detail: message.slice(0, 140) });
+      outcomes.push({ citation: authority.citation, resolved: false, detail: courtListenerErrorDetail(result.reason) });
       return;
     }
     const source = result.value.source;
@@ -128,10 +180,20 @@ export async function fetchNamedAuthorities(
     outcomes.push({ citation: authority.citation, resolved: true });
     if (seen.has(source.id)) return;
     seen.add(source.id);
-    sources.push(source);
+    sources.push({
+      ...source,
+      retrievalMode: "targeted",
+      authorityRoles: authority.authorityRoles ? [...authority.authorityRoles] : source.authorityRoles,
+      authorityRoleReview: authority.authorityRoleReview ?? source.authorityRoleReview,
+    });
   });
 
-  // UK resolution costs two calls (title feed, then provision); US costs one.
-  const calls = wanted.reduce((n, a) => n + (a.kind === "uk-legislation" ? 2 : 1), 0);
+  // UK resolution costs two calls (title feed, then provision). A US case also
+  // costs two: exact-name discovery plus the opinion-text fetch that makes the
+  // "resolved" outcome true. Statutes and regulations cost one.
+  const calls = wanted.reduce(
+    (n, a) => n + (a.kind === "uk-legislation" || a.kind === "us-case" ? 2 : 1),
+    0,
+  );
   return { sources, outcomes, calls };
 }

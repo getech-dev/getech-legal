@@ -3,19 +3,21 @@ import { legalModuleUnavailable } from "@/app/api/_lib/modules";
 import { verifyFindings, verifyMemo } from "@getech/research/verify";
 import { applyPropositionVerification, assessPropositionCoverage } from "@getech/research/proposition-coverage";
 import { retainSupportedFindings, verifyPropositionSupport } from "@getech/research/proposition-verifier";
+import { appendCoverageDisclosures, appendMissingVerifiedFindings } from "@getech/research/coverage-disclosure";
 import { splitByUsableText } from "@getech/research/evidence";
 import { rerankSources } from "@getech/research/rerank";
 import { PROBLEMS, STATUS_FOR, problemFromError } from "@getech/research/problems";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
-import { SELECTABLE_JURISDICTIONS, isDegraded, withImpliedJurisdictions } from "@getech/research/types";
-import type { Finding, ResearchProblem, ResearchRun } from "@getech/research/types";
+import { isDegraded, withImpliedJurisdictions } from "@getech/research/types";
+import type { Finding, Jurisdiction, OutputStructure, ResearchProblem, ResearchRun } from "@getech/research/types";
 import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
+import { PILOT_JURISDICTIONS } from "@/lib/research/pilot-jurisdictions";
 import { recordResearchReceipt } from "@getech/research/index/receipt";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +65,7 @@ type Body = {
   runToken?: unknown;
   alignment?: unknown;
   attachmentIds?: unknown;
+  outputStructure?: unknown;
 };
 
 function propositionBrief(question: string, plan: AlignmentPlan | null): string {
@@ -122,6 +125,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Parse and validate before any repository traffic or paid-budget accounting.
   const question = typeof body.question === "string" ? body.question.trim() : "";
+  const outputStructure: OutputStructure = body.outputStructure === "irac" ? "irac" : "creac";
   if (question.length < 12 || question.length > 2_000) {
     return fail(
       PROBLEMS.invalidQuestion(
@@ -148,20 +152,20 @@ export async function POST(req: Request): Promise<Response> {
   const attachedMaterial = attachmentContext(attachments);
   const researchBrief = [propositionBrief(question, alignment), attachedMaterial].filter(Boolean).join("\n\n");
 
-  // Coming-soon jurisdictions are filtered out here rather than rejected: a
-  // request naming one alongside others should still answer on the others.
+  // The external pilot is US-only. Filter again at the API boundary so a
+  // crafted request cannot reach an internal UK or Canadian adapter.
   const requested = Array.isArray(body.jurisdictions)
     ? body.jurisdictions
-    : SELECTABLE_JURISDICTIONS;
-  const chosen = SELECTABLE_JURISDICTIONS.filter((j) => requested.includes(j));
-  // Europe is not ticked, it is carried: a UK matter reaches Strasbourg because
-  // the Convention is UK law. Expanded here so the sweep filter and the run
-  // record the user reads are derived from the same set.
+    : PILOT_JURISDICTIONS;
+  if (requested.length === 0 || !requested.every((jurisdiction) => PILOT_JURISDICTIONS.includes(jurisdiction as Jurisdiction))) {
+    return fail(PROBLEMS.invalidQuestion("The current pilot supports United States law only. UK and Canadian research is coming soon."));
+  }
+  const chosen: Jurisdiction[] = PILOT_JURISDICTIONS.filter((jurisdiction) => requested.includes(jurisdiction));
   const jurisdictions = withImpliedJurisdictions(chosen);
   if (jurisdictions.length === 0) {
     return fail(
       PROBLEMS.invalidQuestion(
-        "No searchable jurisdiction was requested. Canada is not yet offered — its case-law coverage is too narrow to answer on.",
+        "The current pilot supports United States law only. UK and Canadian research is coming soon.",
       ),
     );
   }
@@ -205,6 +209,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const t0 = Date.now();
   const run = emptyRun(question, jurisdictions);
+  run.outputStructure = outputStructure;
 
   try {
     // A brief may present the receipt its survey was given, in which case the
@@ -343,6 +348,7 @@ export async function POST(req: Request): Promise<Response> {
       evidence,
       req.signal,
       retrieval.issueCoverage ?? [],
+      outputStructure,
     );
 
     // ESCALATION. `insufficient` was already an honest answer the model could
@@ -377,6 +383,7 @@ export async function POST(req: Request): Promise<Response> {
         widerEvidence,
         req.signal,
         retrieval.issueCoverage ?? [],
+        outputStructure,
       );
       // Keep the wider attempt only if it actually answered. A second
       // "insufficient" is not an improvement worth carrying forward, and the
@@ -419,9 +426,25 @@ export async function POST(req: Request): Promise<Response> {
     const memoParagraphs = (memoCheck.memo?.paragraphs ?? [])
       .map((paragraph) => paragraph.filter(() => supportedMemoIndexes.has(memoIndex++)))
       .filter((paragraph) => paragraph.length > 0);
-    run.memo = memoCheck.memo && memoParagraphs.length > 0
+    const verifiedMemo = memoCheck.memo && memoParagraphs.length > 0
       ? { ...memoCheck.memo, paragraphs: memoParagraphs }
       : undefined;
+    // Never let rejected model memo prose suppress separately verified findings.
+    // Retain only the draft title in this fallback; its unverified paragraphs do
+    // not re-enter the response.
+    const backfillBase = verifiedMemo ?? (synthesis.memo ? { ...synthesis.memo, paragraphs: [] } : undefined);
+    const completeMemo = appendMissingVerifiedFindings(backfillBase, retained.findings);
+    const answeredIssueIds = new Set([
+      ...retained.findings.map((finding) => finding.issueId).filter((id): id is string => Boolean(id)),
+      ...(completeMemo?.paragraphs.flat().map((proposition) => proposition.issueId).filter((id): id is string => Boolean(id)) ?? []),
+    ]);
+    run.memo = appendCoverageDisclosures(
+      completeMemo,
+      retrieval.issueCoverage ?? [],
+      sweeps,
+      answeredIssueIds,
+      plan?.forum,
+    );
     const memoEntailmentDropped = memoPropositions
       .map((proposition, index) => ({
         proposition,

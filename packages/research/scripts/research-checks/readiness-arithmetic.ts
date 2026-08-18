@@ -57,6 +57,56 @@ export async function run(): Promise<void> {
   ) as ScenarioSet;
   invariant("the development set has no structural defects", validateScenarioSet(developmentSet).length, 0);
   invariantTrue("the development set holds at least 30 scenarios", developmentSet.scenarios.length >= 30);
+  const pilotProfile = JSON.parse(
+    readFileSync(path.join(scenariosDir, "pilot-us-development.v1.json"), "utf8"),
+  ) as {
+    profile: string;
+    status: string;
+    developmentSelection: { sourceUsScenarioCount: number; selectedScenarioCount: number; rule: string; scenarioIds: string[] };
+    heldoutSelection: { inspectBeforeDevelopmentPass: boolean };
+    gates: { coreCells: string[]; coreCellMinimumN: number };
+  };
+  const usScenarios = developmentSet.scenarios.filter((scenario) => scenario.bucket === "us");
+  const pilotScenarios = pilotProfile.developmentSelection.scenarioIds.map((id) =>
+    developmentSet.scenarios.find((scenario) => scenario.id === id),
+  );
+  const contentBlindPilotSelection = [
+    ...usScenarios.slice(0, 13),
+    ...usScenarios.filter((scenario) => scenario.cells.includes("incomplete-repository")).slice(0, 1),
+    ...usScenarios.filter((scenario) =>
+      (scenario.suppliedAuthorities?.length ?? 0) > 0 || Boolean(scenario.suppliedDocument),
+    ).slice(0, 3),
+  ].filter((scenario, index, all) => all.findIndex((candidate) => candidate.id === scenario.id) === index);
+  invariant("the pilot profile is versioned", pilotProfile.profile, "pilot-us-v1");
+  invariant("the pilot profile is frozen before paid evaluation", pilotProfile.status, "frozen-before-paid-evaluation");
+  invariant("the recorded US source count matches the maintained matrix", pilotProfile.developmentSelection.sourceUsScenarioCount, usScenarios.length);
+  invariant("the recorded pilot count matches its IDs", pilotProfile.developmentSelection.selectedScenarioCount, pilotProfile.developmentSelection.scenarioIds.length);
+  invariantTrue("the pilot selection rule is recorded", pilotProfile.developmentSelection.rule.trim().length > 40);
+  invariant(
+    "the frozen pilot IDs equal the content-blind stratified rule",
+    pilotProfile.developmentSelection.scenarioIds.join(","),
+    contentBlindPilotSelection.map((scenario) => scenario.id).join(","),
+  );
+  invariantTrue("the US pilot covers at least half of maintained US development", pilotScenarios.length >= Math.ceil(usScenarios.length / 2));
+  invariantTrue("every pilot ID exists and is US-only", pilotScenarios.every((scenario) => scenario?.bucket === "us"));
+  invariantTrue("the pilot IDs are unique", new Set(pilotProfile.developmentSelection.scenarioIds).size === pilotScenarios.length);
+  invariantTrue("held-out inspection remains forbidden before development passes", !pilotProfile.heldoutSelection.inspectBeforeDevelopmentPass);
+  for (const cell of pilotProfile.gates.coreCells) {
+    invariantTrue(
+      `the US pilot has at least ${pilotProfile.gates.coreCellMinimumN} ${cell} scenarios`,
+      pilotScenarios.filter((scenario) => scenario?.cells.includes(cell)).length >= pilotProfile.gates.coreCellMinimumN,
+    );
+  }
+  invariantTrue(
+    "the US pilot includes supplied-authority adversarial scenarios",
+    pilotScenarios.filter((scenario) => (scenario?.suppliedAuthorities?.length ?? 0) > 0 || scenario?.suppliedDocument).length >= 3,
+  );
+  for (const attackCell of ["adverse-controlling", "unsettled-law", "incomplete-repository"]) {
+    invariantTrue(
+      `the US pilot includes the ${attackCell} attack class`,
+      pilotScenarios.some((scenario) => scenario?.cells.includes(attackCell)),
+    );
+  }
   const truncated = { ...developmentSet, scenarios: developmentSet.scenarios.slice(0, 12) };
   invariantTrue("a 12-scenario set is rejected — the old matrix cannot pose as the gate", validateScenarioSet(truncated).length > 0);
   const heldoutPath = path.join(scenariosDir, "heldout.v1.json");
@@ -68,6 +118,10 @@ export async function run(): Promise<void> {
       !heldoutSet.scenarios.some((scenario) =>
         developmentSet.scenarios.some((development) => development.id === scenario.id),
       ),
+    );
+    invariantTrue(
+      "the frozen held-out rule has at least 17 US scenarios available",
+      heldoutSet.scenarios.filter((scenario) => scenario.bucket === "us").length >= 17,
     );
   }
 
@@ -125,6 +179,14 @@ export async function run(): Promise<void> {
     evaluateGate({ development: passingSet, heldout: passingSet, deterministicSuitePassed: true, adversarialUnsupportedTreatmentPct: 100, certificationDefects: null }).verdict,
     "HOLD",
   );
+  const incompleteHeldout = aggregateSet([
+    ...Array.from({ length: 29 }, (_, index) => outcome({ scenarioId: `h${index}` })),
+    outcome({ scenarioId: "h-unscored", scores: undefined }),
+  ]);
+  const incompleteGap = evaluateGate({ development: passingSet, heldout: incompleteHeldout, deterministicSuitePassed: true, adversarialUnsupportedTreatmentPct: 100, certificationDefects: [] })
+    .rows.find((row) => row.gate === "Generalisation gap");
+  invariant("an incomplete held-out set cannot pass the generalisation gap", incompleteGap?.passed, false);
+  invariant("an incomplete generalisation gap is reported as unmeasurable", incompleteGap?.actual, "not measurable until both sets are fully scored");
   const withCriticalFailure = aggregateSet([
     ...Array.from({ length: 29 }, (_, index) => outcome({ scenarioId: `c${index}`, cells: ["civil-litigation"] })),
     outcome({ scenarioId: "critical-fail", invariants: [{ name: "closed-universe-membership", critical: true, passed: false }] }),

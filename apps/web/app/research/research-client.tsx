@@ -25,6 +25,7 @@ import type {
   ProviderStatus,
   ResearchProblem,
   ResearchRun,
+  OutputStructure,
 } from '@getech/research/types'
 import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
@@ -43,6 +44,13 @@ import {
 } from './runs-store'
 import { getScope, getServerScope, setScope, subscribeScope } from './scope-store'
 import { ScopePicker } from './scope-picker'
+import {
+  getOutputStructure,
+  getServerOutputStructure,
+  OUTPUT_STRUCTURE_LABEL,
+  setOutputStructure,
+  subscribeOutputStructure,
+} from './output-structure-store'
 
 const SYSTEM_LABEL: Record<LegalSystem, string> = {
   'us-fed': 'US federal law',
@@ -143,7 +151,7 @@ const SUGGESTIONS = [
 // Module-level so the component stays pure under the react-hooks/purity lint.
 function newRecordMeta(): { id: string; at: number } {
   const at = Date.now()
-  return { id: `r${at.toString(36)}`, at }
+  return { id: crypto.randomUUID(), at }
 }
 
 function greetingFor(hours: number, firstName = ''): string {
@@ -256,6 +264,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const runs = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns)
   const now = useSyncExternalStore(subscribeClock, getClock, getServerClock)
   const scope = useSyncExternalStore(subscribeScope, getScope, getServerScope)
+  const outputStructure = useSyncExternalStore(
+    subscribeOutputStructure,
+    getOutputStructure,
+    getServerOutputStructure,
+  )
   const [activeId, setActiveId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
   const [stage, setStage] = useState<Stage>('idle')
@@ -276,6 +289,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [accessError, setAccessError] = useState('')
   const [attachments, setAttachments] = useState<PendingAttachment[]>([])
   const [mediaError, setMediaError] = useState('')
+  const [unsavedRecord, setUnsavedRecord] = useState<RunRecord | null>(null)
   const [uploading, setUploading] = useState(false)
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
@@ -307,11 +321,55 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       })
   }, [])
 
+  useEffect(() => {
+    if (access !== 'granted') return
+    fetch('/api/research/history', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((data: { runs?: RunRecord[] }) => {
+        const loaded = Array.isArray(data.runs) ? data.runs : []
+        const merged = new Map(loaded.map((record) => [record.id, record]))
+        for (const record of getRuns()) merged.set(record.id, record)
+        setRuns([...merged.values()].sort((a, b) => b.at - a.at))
+      })
+      .catch(() => setMediaError('Saved research could not be loaded. New work will remain visible on this page.'))
+    fetch('/api/research/preferences', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((data: { outputStructure?: OutputStructure }) => {
+        if (data.outputStructure) setOutputStructure(data.outputStructure)
+      })
+      .catch(() => setMediaError('Your saved memo preference could not be loaded.'))
+  }, [access])
+
   const active = runs.find((r) => r.id === activeId) ?? null
   const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
   const attachmentIds = attachments.map((item) => item.id)
 
   const persist = (next: RunRecord[]) => setRuns(next)
+
+  const saveRecord = (record: RunRecord) => {
+    setUnsavedRecord(null)
+    void fetch('/api/research/history', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(record),
+    }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    }).catch(() => {
+      setUnsavedRecord(record)
+      setMediaError('This research is visible here, but is not saved to your account. Keep this page open and try again.')
+    })
+  }
+
+  const changeOutputStructure = (next: OutputStructure) => {
+    setOutputStructure(next)
+    void fetch('/api/research/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outputStructure: next }),
+    }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    }).catch(() => setMediaError('Your memo preference could not be saved to your account.'))
+  }
 
   const scrollFlow = () => {
     requestAnimationFrame(() => {
@@ -334,6 +392,13 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, stopRun])
+
+  useEffect(() => {
+    if (!unsavedRecord) return
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warnBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
+  }, [unsavedRecord])
 
   /**
    * A precondition is not an exception. When the server halts a run it still
@@ -376,16 +441,22 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     askRef.current?.focus()
   }
 
-  function clearResearchHistory() {
+  async function clearResearchHistory() {
     if (
       !window.confirm(
-        'Clear all research saved in this browser? Download anything you need first. This cannot be undone.',
+        'Clear all research saved to your account? Download anything you need first. This cannot be undone.',
       )
     ) {
       return
     }
-    setRuns([])
-    newResearch()
+    try {
+      const response = await fetch('/api/research/history', { method: 'DELETE' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setRuns([])
+      newResearch()
+    } catch {
+      setMediaError('Research history could not be cleared. Please try again.')
+    }
   }
 
   /**
@@ -439,6 +510,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       ...newRecordMeta(),
       question: theQuestion,
       alignment: confirmed ?? undefined,
+      outputStructure,
     }
     const base = [record, ...runs]
     persist(base)
@@ -449,7 +521,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds, outputStructure },
         controller.signal,
       )
       survey = result.run
@@ -472,6 +544,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     }
 
     persist([{ ...record, survey }, ...runs])
+    saveRecord({ ...record, survey })
 
     if (survey.sources.length === 0) {
       setStage('done')
@@ -487,13 +560,15 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds, outputStructure },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
       const brief = result.run
       if (result.problem) setProblem(result.problem)
-      persist([{ ...record, survey, brief: brief && !result.problem ? brief : undefined }, ...runs])
+      const completed = { ...record, survey, brief: brief && !result.problem ? brief : undefined }
+      persist([completed, ...runs])
+      saveRecord(completed)
       setStage('done')
     } catch (e) {
       if (!controller.signal.aborted) setProblem(problemFromClient(e))
@@ -649,7 +724,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   /** One description of the run, shared by the clipboard and the download. */
   function memoMeta(run: ResearchRun): string {
-    return `Prepared ${new Date(run.startedAt).toLocaleDateString(undefined, {
+    const structure = run.outputStructure ?? active?.outputStructure ?? 'creac'
+    return `${OUTPUT_STRUCTURE_LABEL[structure]} continuous prose — Prepared ${new Date(run.startedAt).toLocaleDateString(undefined, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -845,6 +921,18 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           onChange={setScope}
           disabled={busy}
         />
+        <label className="rs-structure" title="Organisation of new continuous-prose research memos">
+          <span className="sr-only">Memo organisation</span>
+          <select
+            value={outputStructure}
+            onChange={(event) => changeOutputStructure(event.target.value as OutputStructure)}
+            disabled={busy}
+            aria-label="Memo organisation"
+          >
+            <option value="creac">CREAC memo</option>
+            <option value="irac">IRAC memo</option>
+          </select>
+        </label>
         <span className="rs-composer-hint">
           {busy ? 'Esc to stop' : 'Enter to ask'}
         </span>
@@ -996,7 +1084,14 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
         {runs.length > 0 && (
           <div className="rs-local-history">
-            <span>Saved only in this browser</span>
+            <span>
+              {unsavedRecord
+                ? 'Not saved to your account — keep this page open'
+                : 'Your 40 most recent researches are saved to your account for 7 days and available across your devices'}
+            </span>
+            {unsavedRecord && (
+              <button type="button" onClick={() => saveRecord(unsavedRecord)}>Retry save</button>
+            )}
             <button type="button" onClick={clearResearchHistory}>
               <Trash2 size={13} aria-hidden="true" />
               Clear history
@@ -1225,6 +1320,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                     {shownView === 'memo' && prepared && (
                       <div className="rs-memo">
                         <h3>{prepared.title || brief.question}</h3>
+                        <p className="rs-memo-structure">
+                          {OUTPUT_STRUCTURE_LABEL[brief.outputStructure ?? active?.outputStructure ?? 'creac']} continuous prose
+                        </p>
                         <p className="rs-memo-meta">
                           {brief.jurisdictions.map((j) => j.toUpperCase()).join(' & ')} sources ·{' '}
                           {brief.sources.length} authorities surveyed ·{' '}

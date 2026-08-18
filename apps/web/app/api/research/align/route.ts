@@ -4,13 +4,13 @@ import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard"
 import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent } from "@/lib/pilot/usage";
 import {
-  SELECTABLE_JURISDICTIONS,
   withImpliedJurisdictions,
   type Jurisdiction,
 } from "@getech/research/types";
 import { AlignmentSafetyError } from "@getech/research/alignment/safety";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
+import { isPilotJurisdiction } from "@/lib/research/pilot-jurisdictions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -71,15 +71,13 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError("The question and attached material exceed the alignment capacity. Attach fewer or shorter documents.", 413);
   }
 
-  const requested = Array.isArray(body.jurisdictions)
-    ? body.jurisdictions.filter(
-        (item): item is Jurisdiction =>
-          typeof item === "string" &&
-          SELECTABLE_JURISDICTIONS.includes(item as Jurisdiction),
-      )
-    : [];
-  // The planner must see the same scope the run will search, or it cannot name a
-  // Convention issue on a UK matter.
+  const rawJurisdictions = Array.isArray(body.jurisdictions) ? body.jurisdictions : [];
+  if (rawJurisdictions.length === 0 || !rawJurisdictions.every(isPilotJurisdiction)) {
+    return jsonError("The current pilot supports United States law only. UK and Canadian research is coming soon.", 400);
+  }
+  const requested: Jurisdiction[] = rawJurisdictions;
+  // The external pilot is US-only even though the internal engine keeps its
+  // other jurisdiction adapters available for development certification.
   const jurisdictions = withImpliedJurisdictions([...new Set(requested)]);
 
   const verdict = guardResearchRequest(request, {

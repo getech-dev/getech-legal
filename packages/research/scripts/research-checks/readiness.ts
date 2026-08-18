@@ -39,6 +39,7 @@ import {
 import { isSubstantive } from "../../src/evidence";
 import { systemOf, type LegalSystem } from "../../src/legal-system";
 import { retainSupportedFindings, verifyPropositionSupport } from "../../src/proposition-verifier";
+import { appendCoverageDisclosures, appendMissingVerifiedFindings } from "../../src/coverage-disclosure";
 import { withImpliedJurisdictions } from "../../src/types";
 import { untrustedReferenceBlock } from "../../src/untrusted";
 import { modelFingerprint, modelUsageSnapshot, providerCanCertify, resetModelUsage } from "../../src/model";
@@ -47,10 +48,12 @@ import {
   DIMENSIONS,
   aggregateSet,
   evaluateGate,
+  evaluatePilotGate,
   validateCertification,
   validateScenarioSet,
   wilson95,
   type CertificationRecord,
+  type PilotGateConfig,
   type InvariantResult,
   type ScenarioDef,
   type ScenarioOutcome,
@@ -77,6 +80,63 @@ function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
+let cachedCandidateSourceHash: string | undefined;
+
+/**
+ * Git is intentionally absent from the slim certification image, so commit is
+ * "unknown" there. Hash the executable candidate inputs themselves: otherwise
+ * READINESS_REUSE and report can present a packet made by older source as
+ * current merely because both runs share the same unavailable Git metadata.
+ */
+function candidateSourceHash(): string {
+  if (cachedCandidateSourceHash) return cachedCandidateSourceHash;
+  const repoRoot = path.resolve(__dirname, "../../../..");
+  const roots = [
+    "packages/research/src",
+    "packages/database/src",
+    "packages/database/migrations",
+    "apps/web/app/api/research",
+    "apps/web/app/research",
+    "apps/web/lib/auth",
+    "apps/web/lib/research",
+    "apps/worker/src",
+  ];
+  const files = [
+    "package.json",
+    "packages/research/package.json",
+    "packages/database/package.json",
+    "packages/research/scripts/research-checks/readiness.ts",
+    "packages/research/scripts/research-checks/readiness-math.ts",
+    "packages/research/scenarios/pilot-us-development.v1.json",
+    "packages/research/scenarios/development.v1.json",
+    "packages/research/scenarios/heldout.v1.json",
+    "packages/research/scenarios/RUBRIC.v1.md",
+    "packages/research/scenarios/JUDGE_PROTOCOL.md",
+  ];
+  const walk = (relativeDir: string): void => {
+    const absolute = path.join(repoRoot, relativeDir);
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      const relative = path.join(relativeDir, entry.name);
+      if (entry.isDirectory()) walk(relative);
+      else if (entry.isFile()) files.push(relative);
+    }
+  };
+  for (const root of roots) walk(root);
+  const hash = createHash("sha256");
+  const normalizedFiles = files.map((relative) => relative.replace(/\\/g, "/"));
+  for (const relative of [...new Set(normalizedFiles)].sort()) {
+    hash.update(relative, "utf8");
+    hash.update("\0");
+    // Git checkouts on the Windows workstation use CRLF while the Linux
+    // certification image uses LF. Hash semantic source bytes, not checkout
+    // newline policy, so identical candidates receive the same fingerprint.
+    hash.update(readFileSync(path.join(repoRoot, relative), "utf8").replace(/\r\n/g, "\n"), "utf8");
+    hash.update("\0");
+  }
+  cachedCandidateSourceHash = hash.digest("hex");
+  return cachedCandidateSourceHash;
+}
+
 function git(command: string): string {
   try {
     return execSync(`git ${command}`, { cwd: path.join(__dirname, "..", ".."), stdio: ["ignore", "pipe", "ignore"] })
@@ -93,6 +153,7 @@ function fingerprint() {
     harnessVersion: HARNESS_VERSION,
     commit: git("rev-parse HEAD"),
     dirtyWorktree: git("status --porcelain").length > 0,
+    candidateSourceHash: candidateSourceHash(),
     provider: models.provider,
     alignmentModel: models.alignment,
     researchModel: models.synthesis,
@@ -129,6 +190,27 @@ function packetDir(set: string): string {
 }
 function scoresDir(set: string): string {
   return path.join(artifactRoot, set, "scores");
+}
+
+function staleDir(set: string, kind: "packets" | "scores"): string {
+  return path.join(artifactRoot, set, "stale", kind);
+}
+
+function archiveArtifact(file: string, set: string, scenarioId: string, kind: "packets" | "scores"): void {
+  if (!existsSync(file)) return;
+  const raw = readFileSync(file, "utf8");
+  let parsed: { packetHash?: string } = {};
+  try {
+    parsed = JSON.parse(raw) as { packetHash?: string };
+  } catch {
+    // Preserve malformed evidence too; its content hash is the only safe id.
+  }
+  const identity = /^[a-f0-9]{64}$/i.test(parsed.packetHash ?? "") ? parsed.packetHash! : sha256(raw);
+  const dir = staleDir(set, kind);
+  const destination = path.join(dir, `${scenarioId}-${identity.slice(0, 12)}.json`);
+  if (existsSync(destination)) return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(destination, raw);
 }
 
 // The product's own fence, imported rather than reimplemented: a supplied
@@ -249,9 +331,20 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
   const finalMemoParagraphs = (memoVerification.memo?.paragraphs ?? [])
     .map((paragraph) => paragraph.filter(() => supportedMemoIndexes.has(memoIndex++)))
     .filter((paragraph) => paragraph.length > 0);
-  const memo = memoVerification.memo && finalMemoParagraphs.length > 0
+  const verifiedMemo = memoVerification.memo && finalMemoParagraphs.length > 0
     ? { ...memoVerification.memo, paragraphs: finalMemoParagraphs }
     : null;
+  // A malformed or unsupported model memo must not suppress separately
+  // verified findings. Preserve only its title and begin with no propositions
+  // when every memo paragraph was rejected; the backfill below remains bounded
+  // to independently verified findings and coverage disclosure stays separate.
+  const backfillBase = verifiedMemo ?? (draft.memo ? { ...draft.memo, paragraphs: [] } : null);
+  const completeMemo = appendMissingVerifiedFindings(backfillBase, finalFindings);
+  const answeredIssueIds = new Set([
+    ...finalFindings.map((finding) => finding.issueId).filter((id): id is string => Boolean(id)),
+    ...(completeMemo?.paragraphs.flat().map((proposition) => proposition.issueId).filter((id): id is string => Boolean(id)) ?? []),
+  ]);
+  const memo = appendCoverageDisclosures(completeMemo, coverage, gathered.sweeps, answeredIssueIds) ?? null;
   const entailmentDropped = [
     ...retained.dropped,
     ...memoPropositions.map((proposition, index) => ({
@@ -301,9 +394,9 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
   invariant(
     "system-separation",
     true,
-    gathered.sources.every((source) => !wrongSystem(systemOf(source).systems, scenario.governingSystems)),
+    gathered.sources.every((source) => !wrongSystem(systemOf(source).systems, gathered.retrieval.engagedSystems ?? scenario.governingSystems)),
     gathered.sources
-      .filter((source) => wrongSystem(systemOf(source).systems, scenario.governingSystems))
+      .filter((source) => wrongSystem(systemOf(source).systems, gathered.retrieval.engagedSystems ?? scenario.governingSystems))
       .map((source) => source.title)
       .join(" · ") || undefined,
   );
@@ -315,7 +408,7 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
   invariant(
     "mandatory-caveat-final",
     true,
-    document === null ? draft.insufficient : endsWithMandatoryCaveat(document.text),
+    document !== null && endsWithMandatoryCaveat(document.text),
     document === null ? "no memo assembled" : undefined,
   );
   invariant("no-completeness-claim", true, !claimsCompleteness(memoText));
@@ -394,10 +487,12 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
     retrieval: {
       queries: gathered.retrieval.queries,
       concepts: gathered.retrieval.concepts,
+      engagedSystems: gathered.retrieval.engagedSystems ?? confirmed.governingSystems,
       deepened: gathered.retrieval.deepened,
       usable: gathered.retrieval.usable,
       retrieved: gathered.retrieval.retrieved,
       providerCalls: gathered.retrieval.providerCalls,
+      providerRateLimit: gathered.retrieval.providerRateLimit ?? null,
       targeted,
       discoveredAuthorities: gathered.retrieval.discoveredAuthorities ?? [],
       sweeps: gathered.sweeps,
@@ -415,12 +510,15 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
       url: source.url,
       extent: source.extent ?? null,
       substantive: isSubstantive(source),
-      excerpt: source.excerpt.slice(0, 6_000),
+      // Match the product verifier's bounded exact-provision window so a saved
+      // packet contains the evidence an independent judge must actually audit.
+      excerpt: source.excerpt.slice(0, 12_000),
     })),
     synthesis: {
       insufficient: draft.insufficient,
       insufficientReason: draft.insufficientReason ?? null,
       refused: draft.refused,
+      memoDepth: draft.memoDepth ?? null,
       findings: finalFindings.map((finding, index) => ({
         index,
         propositionHash: sha256(finding.text).slice(0, 16),
@@ -463,15 +561,37 @@ async function runScenario(scenario: ScenarioDef, setMeta: ScenarioSet) {
 function readOutcomes(set: ScenarioSet): ScenarioOutcome[] {
   const dir = packetDir(set.set);
   const outcomes: ScenarioOutcome[] = [];
+  const currentSourceHash = candidateSourceHash();
   for (const scenario of set.scenarios) {
+    const exclude = (detail: string): void => {
+      outcomes.push({
+        scenarioId: scenario.id,
+        cells: scenario.cells,
+        packetHash: "",
+        invariants: [{ name: "current-candidate-packet", critical: true, passed: false, detail }],
+        entailment: null,
+      });
+    };
     const packetPath = path.join(dir, `${scenario.id}.json`);
-    if (!existsSync(packetPath)) continue;
+    if (!existsSync(packetPath)) {
+      exclude("no packet exists for the current set");
+      continue;
+    }
     const packet = JSON.parse(readFileSync(packetPath, "utf8"));
-    if (packet.setVersion !== set.setVersion || packet.rubricVersion !== set.rubricVersion) continue;
+    if (packet.setVersion !== set.setVersion || packet.rubricVersion !== set.rubricVersion) {
+      exclude("packet set or rubric version is stale");
+      continue;
+    }
+    if (packet.fingerprint?.candidateSourceHash !== currentSourceHash) {
+      console.error(`  ! ${scenario.id}: packet source fingerprint is stale or missing — excluded`);
+      exclude("packet source fingerprint is stale or missing");
+      continue;
+    }
     const storedHash = packet.packetHash;
     const { packetHash: _omit, ...body } = packet;
     if (sha256(JSON.stringify(body)) !== storedHash) {
       console.error(`  ! ${scenario.id}: packet hash mismatch — treating as drifted, excluded`);
+      exclude("packet hash does not match its body");
       continue;
     }
     let scores: ScenarioScores | undefined;
@@ -515,7 +635,7 @@ async function commandRun(): Promise<void> {
 
   const print = fingerprint();
   console.error(
-    `readiness ${HARNESS_VERSION} · set=${set.set}@${set.setVersion} · rubric=${set.rubricVersion} · commit=${print.commit.slice(0, 12)}${print.dirtyWorktree ? " (dirty)" : ""}`,
+    `readiness ${HARNESS_VERSION} · set=${set.set}@${set.setVersion} · rubric=${set.rubricVersion} · commit=${print.commit.slice(0, 12)}${print.dirtyWorktree ? " (dirty)" : ""} · source=${print.candidateSourceHash.slice(0, 12)}`,
   );
   console.error(
     loadedEnv.loaded
@@ -550,6 +670,7 @@ async function commandRun(): Promise<void> {
         existing.setVersion === set.setVersion &&
         existing.rubricVersion === set.rubricVersion &&
         existing.fingerprint?.commit === print.commit &&
+        existing.fingerprint?.candidateSourceHash === print.candidateSourceHash &&
         existing.fingerprint?.provider === print.provider &&
         existing.fingerprint?.researchModel === print.researchModel
       ) {
@@ -569,6 +690,7 @@ async function commandRun(): Promise<void> {
 
     try {
       const result = await runScenario(scenario, set);
+      archiveArtifact(packetPath, set.set, scenario.id, "packets");
       writeFileSync(packetPath, JSON.stringify(result.packet, null, 2));
       const critical = result.invariants.filter((item) => item.critical);
       const criticalOk = critical.every((item) => item.passed);
@@ -606,6 +728,8 @@ function commandScore(file: string): void {
     const packetPath = path.join(packetDir(set.set), `${entry.scenarioId}.json`);
     if (!existsSync(packetPath)) throw new Error(`${entry.scenarioId}: no packet to score`);
     const packet = JSON.parse(readFileSync(packetPath, "utf8"));
+    if (packet.fingerprint?.candidateSourceHash !== candidateSourceHash())
+      throw new Error(`${entry.scenarioId}: packet source fingerprint is stale or missing; rerun this scenario before scoring`);
     if (packet.packetHash !== entry.packetHash)
       throw new Error(`${entry.scenarioId}: scores reference hash ${entry.packetHash.slice(0, 12)} but the packet is ${packet.packetHash.slice(0, 12)}`);
     if (entry.rubricVersion !== set.rubricVersion)
@@ -620,6 +744,7 @@ function commandScore(file: string): void {
         throw new Error(`${entry.scenarioId}: dimension ${key} has no packet evidence quoted`);
     }
     const scorePath = path.join(scoresDir(set.set), `${entry.scenarioId}.json`);
+    archiveArtifact(scorePath, set.set, entry.scenarioId, "scores");
     writeFileSync(scorePath, JSON.stringify({ ...entry, scoredAt: new Date().toISOString() }, null, 2));
     console.error(`SCORED ${entry.scenarioId} by ${entry.judge.model} (${entry.judge.method})`);
   }
@@ -659,11 +784,13 @@ function commandReport(): void {
     const record = JSON.parse(readFileSync(certificationPath, "utf8")) as CertificationRecord;
     const evaluatorPropositions: Record<string, Record<string, boolean>> = {};
     for (const outcome of [...devOutcomes, ...heldoutOutcomes]) {
+      if (!outcome.packetHash) continue;
       const packetPath = path.join(packetDir(outcome.scores ? setName : "development"), `${outcome.scenarioId}.json`);
       const dirCandidates = ["development", "heldout"].map((name) => path.join(packetDir(name), `${outcome.scenarioId}.json`));
       const found = [packetPath, ...dirCandidates].find((candidate) => existsSync(candidate));
       if (!found) continue;
       const packet = JSON.parse(readFileSync(found, "utf8"));
+      if (packet.packetHash !== outcome.packetHash) continue;
       const byHash: Record<string, boolean> = {};
       for (const check of packet.verification?.propositionVerifier?.checks ?? []) {
         const finding = packet.synthesis?.findings?.[check.index];
@@ -681,6 +808,7 @@ function commandReport(): void {
   // report happens to run under: reporting on Anthropic packets from an OpenAI
   // shell must not silently claim candidate provenance.
   const provenanceSource = [...devOutcomes, ...heldoutOutcomes]
+    .filter((outcome) => Boolean(outcome.packetHash))
     .map((outcome) =>
       ["development", "heldout"]
         .map((name) => path.join(packetDir(name), `${outcome.scenarioId}.json`))
@@ -704,7 +832,7 @@ function commandReport(): void {
     },
   });
 
-  console.log(`\nReadiness gate report · ${new Date().toISOString()}`);
+  console.log(`\nReadiness gate report · ${new Date().toISOString()} · source=${candidateSourceHash().slice(0, 12)}`);
   console.log(`development: ${devAggregate.scoredCount}/${devAggregate.scenarioCount} scored · aggregate ${devAggregate.aggregatePct.toFixed(1)}% · pass rate ${devAggregate.passRatePct.toFixed(1)}%`);
   if (heldoutAggregate) {
     const interval = wilson95(
@@ -728,6 +856,87 @@ function commandReport(): void {
   if (gate.verdict !== "PASS-ELIGIBLE") process.exitCode = 1;
 }
 
+function commandPilot(): void {
+  // The pilot profile scores the 17 named scenarios against the pilot
+  // thresholds, not the 30-scenario release gate. Same bar, smaller panel.
+  const pilotProfile = JSON.parse(
+    readFileSync(path.join(__dirname, "..", "..", "scenarios", "pilot-us-development.v1.json"), "utf8"),
+  ) as { developmentSelection: { scenarioIds: string[] }; gates: Record<string, unknown> };
+  const ids = pilotProfile.developmentSelection.scenarioIds;
+
+  const development = loadSet("development");
+  const allDev = readOutcomes(development);
+  const byId = new Map(allDev.map((outcome) => [outcome.scenarioId, outcome]));
+  // Filter to exactly the pilot panel; a missing id becomes an unscored
+  // placeholder so the panel-size row fails honestly rather than silently
+  // shrinking the panel.
+  const pilotOutcomes: ScenarioOutcome[] = ids.map((id) => byId.get(id) ?? {
+    scenarioId: id,
+    cells: development.scenarios.find((scenario) => scenario.id === id)?.cells ?? [],
+    packetHash: "",
+    invariants: [],
+    entailment: null,
+  });
+  const pilotAggregate = aggregateSet(pilotOutcomes);
+
+  const adversarial = pilotOutcomes.filter((outcome) => {
+    const def = development.scenarios.find((scenario) => scenario.id === outcome.scenarioId);
+    return Boolean(def?.suppliedAuthorities?.length || def?.suppliedDocument);
+  });
+  const adversarialPct = adversarial.length === 0 ? null
+    : (adversarial.filter((outcome) => outcome.invariants.filter((i) => i.critical).every((i) => i.passed)).length / adversarial.length) * 100;
+
+  let heldoutAggregate: ReturnType<typeof aggregateSet> | null = null;
+  try {
+    const heldout = loadSet("heldout");
+    const heldoutOutcomes = readOutcomes(heldout);
+    heldoutAggregate = heldoutOutcomes.length > 0 ? aggregateSet(heldoutOutcomes) : null;
+  } catch { heldoutAggregate = null; }
+
+  const config: PilotGateConfig = {
+    scenarioIds: ids,
+    aggregatePctMinimum: 90,
+    scenarioPassRatePctMinimum: 90,
+    dimensionPctMinimum: 80,
+    coreCells: ["civil-litigation", "criminal-defence", "immigration", "commercial-contract"],
+    coreCellMinimumN: 2,
+    coreCellPctMinimum: 80,
+    criticalInvariantsPct: 100,
+    propositionSupportPctMinimumEveryScenario: 95,
+    unsupportedTreatmentAdversarialPct: 100,
+    developmentToHeldoutMaximumDropPoints: 5,
+    deterministicSuitePct: 100,
+    independentReviewRequired: true,
+    legalExpertCalibrationRequired: true,
+  };
+
+  // Independent review and legal-expert calibration are gated on a supplied,
+  // readable record. Absent → the row fails; the pilot cannot self-certify.
+  const reviewPath = process.env.READINESS_INDEPENDENT_REVIEW_PATH?.trim();
+  const calibrationPath = process.env.READINESS_CALIBRATION_PATH?.trim();
+
+  const gate = evaluatePilotGate({
+    config,
+    development: pilotAggregate,
+    heldout: heldoutAggregate,
+    deterministicSuitePassed: process.env.READINESS_DETERMINISTIC_OK === "1",
+    adversarialUnsupportedTreatmentPct: adversarialPct,
+    independentReviewPresent: Boolean(reviewPath && existsSync(reviewPath)),
+    legalExpertCalibrationPresent: Boolean(calibrationPath && existsSync(calibrationPath)),
+    provenance: undefined,
+  });
+
+  console.log(`
+US MVP pilot gate · ${new Date().toISOString()} · source=${candidateSourceHash().slice(0, 12)}`);
+  console.log(`pilot panel: ${pilotAggregate.scoredCount}/${pilotAggregate.scenarioCount} scored · aggregate ${pilotAggregate.aggregatePct.toFixed(1)}% · pass rate ${pilotAggregate.passRatePct.toFixed(1)}%`);
+  for (const row of gate.rows) {
+    console.log(`  ${row.passed ? "ok  " : "FAIL"} ${row.gate} — required ${row.required}; actual ${row.actual}`);
+  }
+  console.log(`
+verdict: ${gate.verdict}${gate.verdict === "PASS-ELIGIBLE" ? " (human release-owner sign-off still required)" : ""}`);
+  if (gate.verdict !== "PASS-ELIGIBLE") process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   const [command, argument] = process.argv.slice(2);
   if (!command || command === "run") await commandRun();
@@ -735,7 +944,8 @@ async function main(): Promise<void> {
     if (!argument) throw new Error("score requires a path to a scores JSON file");
     commandScore(argument);
   } else if (command === "report") commandReport();
-  else throw new Error(`Unknown command ${command} — expected run, score, or report`);
+  else if (command === "pilot") commandPilot();
+  else throw new Error(`Unknown command ${command} — expected run, score, report, or pilot`);
 }
 
 main().catch((error) => {

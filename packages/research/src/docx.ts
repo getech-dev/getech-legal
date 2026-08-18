@@ -10,7 +10,7 @@
 // by the person who clicks download, so it stays out of the page bundle.
 
 import type { PreparedMemo, CiteSegment } from "./citation";
-import { TRUST_LINE } from "./citation";
+import { MANDATORY_CAVEAT, TRUST_LINE } from "./citation";
 
 /**
  * Georgia, to match what the Copy button already produces — a firm whose house
@@ -84,6 +84,16 @@ export async function buildMemoDocx(
       }),
     );
   }
+
+  // The caveat is mandatory and must be the final substantive text of every
+  // export. The screen and HTML/clipboard document already follow this rule;
+  // a Word download must not silently become the exception.
+  body.push(
+    new Paragraph({
+      spacing: { before: 140 },
+      children: [new TextRun({ text: MANDATORY_CAVEAT, font: SERIF, size: PT(9), color: "444444" })],
+    }),
+  );
 
   const doc = new Document({
     creator: "Getech legal engine",

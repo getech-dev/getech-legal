@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Globe } from 'lucide-react'
 import {
   ALL_JURISDICTIONS,
-  SELECTABLE_JURISDICTIONS,
   impliedBy,
   isComingSoon,
 } from '@getech/research/types'
 import type { Jurisdiction, ProviderStatus } from '@getech/research/types'
+import { isPilotJurisdiction } from '@/lib/research/pilot-jurisdictions'
 import { JURISDICTION_NAME, JURISDICTION_SHORT, scopeLabel } from './scope-store'
 
 // One quiet control that always says which law is being searched, and opens
@@ -84,7 +84,7 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
   }, [open])
 
   function toggle(jurisdiction: Jurisdiction) {
-    if (isComingSoon(jurisdiction) || impliedBy(jurisdiction)) return
+    if (!isPilotJurisdiction(jurisdiction) || isComingSoon(jurisdiction) || impliedBy(jurisdiction)) return
     const on = scope.includes(jurisdiction)
     if (on && scope.length === 1) {
       // Searching nothing is not a state worth reaching.
@@ -95,11 +95,9 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
     onChange(
       on
         ? scope.filter((j) => j !== jurisdiction)
-        : SELECTABLE_JURISDICTIONS.filter((j) => j === jurisdiction || scope.includes(j)),
+        : [...scope, jurisdiction],
     )
   }
-
-  const all = scope.length >= SELECTABLE_JURISDICTIONS.length
 
   return (
     <div className="rs-scope-root" ref={rootRef}>
@@ -110,11 +108,9 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
           aria-label="Search which law"
         >
           {ALL_JURISDICTIONS.map((jurisdiction) => {
-            const soon = isComingSoon(jurisdiction)
-            // Europe has no box of its own: it is carried by the UK, because
-            // Convention authority is UK law. Shown rather than hidden, so the
-            // repositories behind it stay visible and nobody has to guess
-            // whether a UK run reached Strasbourg.
+            const soon = !isPilotJurisdiction(jurisdiction) || isComingSoon(jurisdiction)
+            // Internal jurisdiction relationships remain visible for the future,
+            // but every non-US row is disabled during the external pilot.
             const carrier = impliedBy(jurisdiction)
             const on = carrier
               ? scope.includes(carrier)
@@ -132,7 +128,7 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
                 aria-disabled={fixed || undefined}
                 title={
                   soon
-                    ? 'Not yet offered — Canadian case-law coverage is too narrow to answer on'
+                    ? `${JURISDICTION_NAME[jurisdiction]} research is coming soon. The current pilot supports United States law only.`
                     : carrier
                       ? `Human rights judgments are searched with ${JURISDICTION_NAME[carrier]} — the Convention is part of UK law. EU law is searched only where the matter turns on it.`
                       : partial
@@ -161,11 +157,6 @@ export function ScopePicker({ scope, providers, onChange, disabled }: ScopePicke
 
           {blocked && <p className="rs-scope-warn">Keep at least one.</p>}
 
-          {!all && (
-            <button className="rs-scope-all" onClick={() => onChange(SELECTABLE_JURISDICTIONS)}>
-              Select all
-            </button>
-          )}
         </div>
       )}
 
