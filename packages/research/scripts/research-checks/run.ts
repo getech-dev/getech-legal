@@ -42,6 +42,7 @@ import { run as queryRouting } from "./query-routing";
 import { run as authorityRoleModel } from "./authority-role-model";
 import { run as stateRegulationCoverage } from "./state-regulation-coverage";
 import { run as pilotGate } from "./pilot-gate";
+import { run as clConcurrency } from "./courtlistener-concurrency";
 import { run as citationGraph } from "./citation-graph";
 
 // Found relative to the repository, not the working directory: these scripts
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
   await authorityRoleModel();
   await stateRegulationCoverage();
   await pilotGate();
+  await clConcurrency();
   await citationGraph();
   await jurisdictionCoverage();
   await canadaProviders();

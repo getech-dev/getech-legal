@@ -272,6 +272,24 @@ export async function run(): Promise<void> {
   invariantTrue("a role reviewed for a neighbouring doctrine cannot fill this issue",
     authorityPlanMissingCategories(otherDoctrine).includes("controlling-authority"));
 
+  // MEASURED on dev-01: a sub-issue's question often matches no concept in the
+  // vocabulary, so its concepts are []. The gate then compared against an empty
+  // list and rejected every role forever — three of five issues satisfied only
+  // governing-text while the classifier had assigned 16+ evidenced roles.
+  group("an issue with no doctrine concepts is not gated into emptiness");
+  const noConcepts = buildAuthorityPlanIssue({
+    issueId: "i-noconcepts",
+    question: "What categories of compensatory damages may be recoverable here?",
+    jurisdiction: "us-state",
+    forum: "Texas state courts",
+    concepts: [],
+    providerDegraded: false,
+    reviewedAt: "2026-08-19",
+    sources: [opinion({ id: "nc1" })],
+  });
+  invariantTrue("roles still count when the issue resolved no concepts",
+    !authorityPlanMissingCategories(noConcepts).includes("controlling-authority"));
+
   group("runtime review never overwrites a source-level reviewed seed");
   const seeded: LegalSource = {
     ...opinion({ id: "seeded" }),

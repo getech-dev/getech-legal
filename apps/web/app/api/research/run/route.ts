@@ -443,7 +443,7 @@ export async function POST(req: Request): Promise<Response> {
       retrieval.issueCoverage ?? [],
       sweeps,
       answeredIssueIds,
-      plan?.forum,
+      scope.forum,
     );
     const memoEntailmentDropped = memoPropositions
       .map((proposition, index) => ({

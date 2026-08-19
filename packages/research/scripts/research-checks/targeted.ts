@@ -418,20 +418,23 @@ export async function run(): Promise<void> {
   invariant("the durable receipt persists computed remaining seconds", receiptWrite.values[6], 720);
   invariantTrue("the durable receipt write contains no sensitive response data", !/secret body|authorization|cookie|unrelated|must-not-persist/i.test(JSON.stringify(receiptWrite)));
   const courtListenerProviderSource = readFileSync(new URL("../../src/providers/courtlistener.ts", import.meta.url), "utf8");
-  const guardedEgress = /async function courtListenerFetch[\s\S]*?\n}\n\nfunction headers/.exec(courtListenerProviderSource)?.[0] ?? "";
+  // Every CourtListener request now funnels through reserveAndFetch, which holds
+  // the single raw fetch; courtListenerFetch calls it for the initial request
+  // and the post-429 retry. One guarded fetch, reached from one guarded helper.
+  const guardedEgress = /async function reserveAndFetch[\s\S]*?\n}\n\nfunction headers/.exec(courtListenerProviderSource)?.[0] ?? "";
   invariant(
-    "every CourtListener raw fetch is confined to the guarded egress (initial request and one retry)",
+    "the CourtListener provider has exactly one raw fetch call",
     [...courtListenerProviderSource.matchAll(/\bfetch\s*\(/g)].length,
-    2,
+    1,
   );
   invariant(
-    "the guarded CourtListener egress owns both raw fetch calls",
+    "that raw fetch is inside the guarded reserve-and-fetch egress",
     [...guardedEgress.matchAll(/\bfetch\s*\(/g)].length,
-    2,
+    1,
   );
   invariantTrue(
     "the sole CourtListener egress hydrates required durable cooldown metadata before reserving",
-    /courtListenerRateLimitMetadata\(RATE_WINDOWS, \{ required: Boolean\(process\.env\.DATABASE_URL\) \}\)[\s\S]*?await waitForProviderCooldown\(signal\);[\s\S]*?await limiter\.reserve\(signal\);[\s\S]*?await fetch\(/.test(courtListenerProviderSource),
+    /courtListenerRateLimitMetadata\(RATE_WINDOWS, \{ required: Boolean\(process\.env\.DATABASE_URL\) \}\)[\s\S]*?await waitForProviderCooldown\(signal\);[\s\S]*?await limiter\.reserve\(signal\);[\s\S]*?fetch\(url,/.test(courtListenerProviderSource),
   );
   const attachmentSource = readFileSync(new URL("../../../../apps/web/lib/research/attachments.ts", import.meta.url), "utf8");
   const attachmentValidationSource = readFileSync(new URL("../../../../apps/web/lib/research/attachment-validation.ts", import.meta.url), "utf8");

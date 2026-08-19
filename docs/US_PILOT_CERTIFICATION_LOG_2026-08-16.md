@@ -785,3 +785,45 @@ To stop it: `pkill -f phase9-canary` on the VPS.
 
 The verdict stays HOLD regardless of any score — legal-expert calibration is a
 mandatory, unmet dependency, and the pilot gate now fails that row explicitly.
+
+## 18. First paid phase-9 canary — pipeline works, one real blocker (2026-08-19)
+
+The env-refusal fix landed (the harness now runs on credentials injected via the
+container, not only a `.env.local` file). dev-01 then ran the paid pipeline end
+to end, five separate runs. Every run behaved correctly and every one was a VOID
+for the same reason.
+
+**What works.** Alignment decomposed dev-01 into five issues; the AI authority
+classifier ran (~46 quote-verified source classifications per run); verification
+and citation ran; the pre-synthesis gate refused rather than fabricate; the
+packet carried 5/5 critical invariants and zero invented authority. Cost per
+scenario is modest and dominated by the small classifier calls.
+
+**The blocker: CourtListener connection timeouts under per-issue concurrency.**
+Every run, the CourtListener search sweep came back `partial` with 2 of 5
+phrasings failing "timeout exceeded when trying to connect". Different issues
+each run (i3/i4, then i2/i5, then i3/i4) — a moving, intermittent connection
+failure, not a fixed gap. Because a partial sweep sets `providerDegraded`, the
+sub-issues that needed the timed-out case law were vetoed as `provider-failed`
+(correctly — "could not look" is never "no law"), so the whole memo was withheld.
+
+This is not quota (CL daily sat well under budget), not the gate logic, and not
+a one-off. A bounded transient-retry was added to the CourtListener fetch and
+verified to catch these errors (they surface as TypeError/TimeoutError), yet the
+timeouts persisted across retries — so it is sustained connection congestion, not
+a blip a quick retry absorbs. Per-issue retrieval makes ~5x the CourtListener
+calls of the whole-question measurement, and issuing the phrasings with
+concurrency appears to exceed what the connection path reliably establishes.
+
+**Consequence for phase 9.** As-is, most scenarios will VOID on a CourtListener
+timeout before producing a scorable memo, and each VOID still costs ~46 classifier
+calls. Running all 17 now would spend on scenarios that cannot complete.
+
+**The real fix is connection tuning, not more paid runs:** cap CourtListener
+search concurrency (serialize or limit to 2–3 in flight), and/or a custom undici
+dispatcher with a tuned connect timeout and connection pool. That is mostly
+non-paid to write and needs its own short validation cycle before the panel runs.
+
+Paid phase-9 execution is therefore paused here, deliberately, on the canary's
+evidence. The pipeline is sound; the retrieval path needs hardening first.
+Deterministic suite 809/809. Verdict remains HOLD.

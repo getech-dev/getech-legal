@@ -180,10 +180,105 @@ async function waitForProviderCooldown(signal?: AbortSignal): Promise<void> {
   await waitWithAbort(wait, signal);
 }
 
+/**
+ * Cap on CONCURRENT CourtListener connections, distinct from the rate limiter.
+ *
+ * MEASURED ROOT CAUSE. Per-issue retrieval fires all of an issue's phrasings at
+ * once (`Promise.allSettled(map)`), and a five-issue matter opens a burst of
+ * cold connections to CourtListener. Node's undici-based fetch has a connect
+ * timeout separate from our request timeout, and under the burst two of every
+ * five connections failed to establish in time — "timeout exceeded when trying
+ * to connect" — marking the sweep partial and vetoing the whole memo. The rate
+ * limiter paces by request COUNT per window; it does nothing about how many
+ * connections open at the same instant. This semaphore does: at most N in
+ * flight, so connections open a few at a time and warm the pool instead of
+ * stampeding it. A bounded retry alone could not fix this because every retry
+ * re-entered the same congestion.
+ */
+const MAX_CONCURRENT = Math.max(1, positiveInteger("COURTLISTENER_MAX_CONCURRENT", 2));
+let inFlight = 0;
+const waiters: Array<() => void> = [];
+
+async function acquireSlot(signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  if (inFlight < MAX_CONCURRENT) {
+    inFlight += 1;
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const release = (): void => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    };
+    const onAbort = (): void => {
+      const index = waiters.indexOf(release);
+      if (index >= 0) waiters.splice(index, 1);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    waiters.push(release);
+  });
+  inFlight += 1;
+}
+
+function releaseSlot(): void {
+  inFlight -= 1;
+  const next = waiters.shift();
+  if (next) next();
+}
+
+/** Run one CourtListener request under the concurrency cap. */
+async function withConcurrencyLimit<T>(signal: AbortSignal | undefined, run: () => Promise<T>): Promise<T> {
+  await acquireSlot(signal);
+  try {
+    return await run();
+  } finally {
+    releaseSlot();
+  }
+}
+
+/** Connection/read timeouts and transient network errors, distinguished from a caller-initiated abort. */
+function isTransientNetworkError(error: unknown, callerSignal?: AbortSignal): boolean {
+  if (callerSignal?.aborted) return false; // the caller cancelled — do not retry
+  if (!(error instanceof Error)) return false;
+  // fetch throws an AbortError when OUR per-request timeout fires, and a
+  // TypeError ("fetch failed") on connection reset / DNS / refused. Both mean
+  // the request never landed a response, so a bounded retry is safe and is not
+  // provider abuse — unlike a 429, which has its own cooldown path below.
+  return error.name === "AbortError" || error.name === "TimeoutError" || error instanceof TypeError;
+}
+
+/**
+ * One reserve-and-fetch, retried on a transient timeout/network error.
+ *
+ * Measured cause: per-issue retrieval makes several CourtListener calls per
+ * sub-issue, and an intermittent connect timeout on any one of them marked the
+ * sweep failed → the whole memo vetoed as provider-failed. A connect timeout is
+ * exactly the transient the caller should absorb; a bounded retry turns a blip
+ * into a slight delay instead of a withheld answer.
+ */
+async function reserveAndFetch(url: string, init: RequestInit, signal: AbortSignal | undefined, attempts = 3): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await waitForProviderCooldown(signal);
+    await limiter.reserve(signal);
+    try {
+      // The concurrency cap wraps only the connection itself, so the rate-limit
+      // wait above never counts against an in-flight slot.
+      return await withConcurrencyLimit(signal, () => fetch(url, { ...init, signal: requestSignal(signal) }));
+    } catch (error) {
+      lastError = error;
+      if (!isTransientNetworkError(error, signal) || attempt === attempts - 1) throw error;
+      // Backoff scaled so a congested burst genuinely clears before retrying,
+      // rather than re-entering the same contention within a few hundred ms.
+      await waitWithAbort(1_000 * (attempt + 1), signal);
+    }
+  }
+  throw lastError;
+}
+
 async function courtListenerFetch(url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
-  await waitForProviderCooldown(signal);
-  await limiter.reserve(signal);
-  let response = await fetch(url, { ...init, signal: requestSignal(signal) });
+  let response = await reserveAndFetch(url, init, signal);
   if (response.status !== 429) return response;
 
   let observation = observeCourtListenerRateLimit(response);
@@ -191,9 +286,7 @@ async function courtListenerFetch(url: string, init: RequestInit = {}, signal?: 
   const wait = retryAfterMs(response);
   blockedUntil = Math.max(blockedUntil, Date.now() + wait);
   if (wait > MAX_QUEUE_WAIT_MS) throw rateLimitError(observation);
-  await waitForProviderCooldown(signal);
-  await limiter.reserve(signal);
-  response = await fetch(url, { ...init, signal: requestSignal(signal) });
+  response = await reserveAndFetch(url, init, signal);
   if (response.status === 429) {
     observation = observeCourtListenerRateLimit(response);
     await recordCourtListenerRateLimitObservation(observation).catch(() => undefined);

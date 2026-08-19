@@ -637,16 +637,31 @@ async function commandRun(): Promise<void> {
   console.error(
     `readiness ${HARNESS_VERSION} · set=${set.set}@${set.setVersion} · rubric=${set.rubricVersion} · commit=${print.commit.slice(0, 12)}${print.dirtyWorktree ? " (dirty)" : ""} · source=${print.candidateSourceHash.slice(0, 12)}`,
   );
+  // The guard is about CREDENTIALS being present, not about a dotenv FILE having
+  // loaded. `load-env` states the principle plainly — "a deployment injecting
+  // secrets directly still wins" — so a run whose secrets arrive through the
+  // container environment (docker --env-file) is properly configured even with
+  // no .env.local on disk. The refusal must fire on genuinely absent
+  // credentials, or an isolated certification host can never run at all.
+  const providerCredentialPresent =
+    print.provider === "scripted" ||
+    print.provider === "codex-oauth-test" ||
+    (print.provider === "anthropic" ? Boolean(process.env.ANTHROPIC_API_KEY) : Boolean(process.env.OPENAI_API_KEY));
+  const credentialsPresent = Boolean(process.env.DATABASE_URL) && providerCredentialPresent;
+  const envReady = loadedEnv.loaded || credentialsPresent;
   console.error(
     loadedEnv.loaded
       ? `env: loaded ${loadedEnv.path}`
-      : `env: .env.local NOT loaded (${loadedEnv.detail})`,
+      : credentialsPresent
+        ? "env: no .env.local; using credentials injected into the environment"
+        : `env: .env.local NOT loaded (${loadedEnv.detail}) and required credentials are absent`,
   );
-  if (!loadedEnv.loaded && process.env.READINESS_ALLOW_UNCONFIGURED !== "1") {
+  if (!envReady && process.env.READINESS_ALLOW_UNCONFIGURED !== "1") {
     throw new Error(
-      "Refusing to run a scored matrix without the environment file: provider credentials would be " +
-        "missing, every repository would report a failure, and those failures would be saved into " +
-        "artifacts as though they were evidence about the law. Fix the environment, or set " +
+      "Refusing to run a scored matrix without credentials: DATABASE_URL and the active provider's " +
+        "API key are both required, whether from .env.local or injected into the environment. Missing " +
+        "them, every repository would report a failure and those failures would be saved into artifacts " +
+        "as though they were evidence about the law. Provide the credentials, or set " +
         "READINESS_ALLOW_UNCONFIGURED=1 if an unconfigured run is genuinely what you want.",
     );
   }

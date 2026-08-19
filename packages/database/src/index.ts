@@ -9,9 +9,18 @@ export function database(): Pool {
 
   const config: PoolConfig = {
     connectionString,
-    max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
+    // MEASURED: a pool of 5 exhausted under per-issue retrieval. A single
+    // research matter decomposes into ~5 issues, each of which coordinates the
+    // CourtListener rate budget in a held DB transaction AND queries the state
+    // corpus, so 5 issues easily need more than 5 concurrent connections at
+    // once. When the pool ran dry, `database().connect()` timed out at 10s with
+    // "timeout exceeded when trying to connect" — which surfaced as a
+    // CourtListener sweep failure (the limiter reserves through the DB) and
+    // vetoed the whole memo as provider-failed. Postgres allows 100 connections
+    // by default, so 20 is comfortably safe and leaves ample headroom.
+    max: Number(process.env.DATABASE_POOL_SIZE ?? 20),
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 15_000,
     // A timed-out HTTP/retrieval task must not leave its PostgreSQL statement
     // scanning the multi-gigabyte statute corpus after the caller has moved on.
     // Server-side cancellation is required: a JavaScript Promise timeout alone

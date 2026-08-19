@@ -28,6 +28,24 @@ function hasReview(source: LegalSource): boolean {
 function appliesToIssue(source: LegalSource, scope: AuthorityReviewScope): boolean {
   const reviewed = source.authorityRoleReview;
   if (!reviewed) return false;
+  // The concept gate compares two doctrine assertions, so it can only decide
+  // anything when BOTH sides carry one.
+  //
+  // MEASURED on dev-01: a matter decomposes into sub-issues, and a sub-issue's
+  // own question often matches no concept in the vocabulary — "what damages are
+  // recoverable for a hip fracture" names no doctrine the trigger list knows. Its
+  // concepts are then `[]`, every role is stamped `applicableConcepts: []`, and
+  // `[].some(...)` is false forever: three of five issues satisfied nothing but
+  // governing-text despite the classifier assigning 16-17 well-evidenced roles
+  // each. Failing closed on an empty list is not caution — the list carries no
+  // information to be cautious about.
+  //
+  // Scoping still binds wherever it can speak: an issue WITH concepts still
+  // rejects a role reviewed for a different doctrine. And the guards that do the
+  // real work are untouched either way — sources reach an issue only through
+  // upstream responsiveness filtering, controlling status still requires the
+  // deciding court to bind this forum, and system separation still applies.
+  if (scope.concepts.length === 0 || reviewed.applicableConcepts.length === 0) return true;
   if (!reviewed.applicableConcepts.some((concept) => scope.concepts.includes(concept))) return false;
   return true;
 }

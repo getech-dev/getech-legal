@@ -1928,11 +1928,21 @@ export async function gatherEvidence(
   );
   // Only providers that actually attempted work can degrade the gate. A
   // permanently unconnected optional provider must not poison every matter.
-  const providerDegraded = citationGraph.receipt.stopReason === "provider-failed" ||
-    citationGraph.receipt.stopReason === "aborted" ||
-    courtListenerTextUnavailable || settled.some((result) =>
-      ["error", "partial"].includes(result.sweep.status),
-    );
+  //
+  // The citation graph is DELIBERATELY excluded. It is a supplementary
+  // precision fallback whose only product is later-applications, and it makes
+  // its own CourtListener calls that can throw for reasons unrelated to the main
+  // retrieval. Measured on dev-01: the primary sweeps all succeeded and served
+  // controlling authority, burden and remedy, yet a single thrown graph call set
+  // `stopReason: "provider-failed"` and, through this flag, marked EVERY category
+  // of EVERY issue provider-failed — vetoing a memo the successful retrieval
+  // could support. A graph failure now degrades only what the graph feeds: if it
+  // could not fetch later treatment, the later-applications category is simply
+  // unfilled, reported honestly by its own status rather than by poisoning the
+  // whole run.
+  const providerDegraded = courtListenerTextUnavailable || settled.some((result) =>
+    ["error", "partial"].includes(result.sweep.status),
+  );
   const issueCoverage: IssueCoverage[] = await Promise.all(issues.map(async (issue) => {
     const issued = queryUnits.filter((unit) => issueIdsOf(unit).includes(issue.id));
     const hitIds = new Set<string>();
