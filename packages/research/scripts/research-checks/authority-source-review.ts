@@ -94,6 +94,22 @@ export async function run(): Promise<void> {
   invariant("a non-immigration agency tribunal still binds nobody",
     courtBindingScope(opinion({ court: "National Labor Relations Board" })),
     null);
+  // NEW YORK INVERTS THE NAMING and was modelled exactly backwards. Measured:
+  // "New York Supreme Court, Westchester County" — a TRIAL court — was reported
+  // as "the state's highest court, binding throughout new york", while the New
+  // York Court of Appeals was demoted to intermediate.
+  invariantTrue("New York's Court of Appeals is its court of last resort",
+    (courtBindingScope(opinion({ court: "New York Court of Appeals" }))?.detail ?? "").includes("last resort"));
+  invariant("a New York trial court named 'Supreme Court' binds nobody",
+    courtBindingScope(opinion({ court: "New York Supreme Court, Westchester County" })),
+    null);
+  invariantTrue("the Appellate Division is bound to its own department",
+    (courtBindingScope(opinion({ court: "Appellate Division of the Supreme Court of the State of New York, First Department" }))?.detail ?? "")
+      .includes("department"));
+  // The New York carve-out must not disturb ordinary states.
+  invariantTrue("Supreme Court of Texas is still highest",
+    (courtBindingScope(opinion({ court: "Supreme Court of Texas" }))?.detail ?? "").includes("highest court"));
+
   // Measured on the certification host: a state's highest CRIMINAL court does
   // not contain the contiguous string "court of appeal", so it fell through the
   // tier test and could take no controlling role for any suppression matter.
@@ -184,8 +200,13 @@ export async function run(): Promise<void> {
     false);
 
   group("state appellate hierarchy is reported with its real limits");
+  // New York now has its own branch, which states the departmental limit
+  // directly rather than through the generic intra-state-split wording.
   invariantTrue("an intermediate court's departmental limits are stated",
     (courtBindingScope(opinion({ court: "Appellate Division of the Supreme Court of New York, Second Department" }))?.detail ?? "")
+      .includes("department"));
+  invariantTrue("a non-New York intermediate court keeps the generic split caveat",
+    (courtBindingScope(opinion({ court: "Court of Appeals of Georgia" }))?.detail ?? "")
       .includes("intra-state splits"));
   invariantTrue("a state's highest court is not hedged the same way",
     (courtBindingScope(opinion({ court: "Supreme Court of Texas" }))?.detail ?? "").includes("highest court"));
@@ -289,6 +310,48 @@ export async function run(): Promise<void> {
   });
   invariantTrue("roles still count when the issue resolved no concepts",
     !authorityPlanMissingCategories(noConcepts).includes("controlling-authority"));
+
+  group("a CourtListener-declared tier outranks reading rank off the court name");
+  // The declared tier is the fix for New York's naming inversion, and it has to
+  // beat the name readers rather than merely agree with them.
+  invariantTrue("court id `ny` is the state's highest court",
+    (courtBindingScope(opinion({ court: "New York Court of Appeals", providerCourtId: "ny" }))?.detail ?? "")
+      .includes("highest court"));
+  invariantTrue("court id `nyappdiv` is intermediate",
+    (courtBindingScope(opinion({ court: "Appellate Division of the Supreme Court of the State of New York", providerCourtId: "nyappdiv" }))?.detail ?? "")
+      .includes("intermediate appellate court"));
+  // The Appellate Term is the case the hand-written New York branch got wrong:
+  // it matches neither "appellate division" nor "court of appeals", so the name
+  // reader dropped an intermediate appellate court to binding nobody.
+  invariantTrue("the Appellate Term is intermediate, not a trial court",
+    (courtBindingScope(opinion({ court: "Appellate Terms of the Supreme Court of New York", providerCourtId: "nyappterm" }))?.detail ?? "")
+      .includes("intermediate appellate court"));
+  invariantTrue("a declared tier says which court declared it",
+    (courtBindingScope(opinion({ court: "New York Court of Appeals", providerCourtId: "ny" }))?.detail ?? "")
+      .includes("declared by CourtListener"));
+
+  // CourtListener files these under the same `SA` code as the real intermediate
+  // courts. Admitting that code wholesale would republish the New York bug in
+  // Delaware and Connecticut, so each one must still bind nobody.
+  invariant("Delaware's Court of Chancery binds nobody despite its `SA` code",
+    courtBindingScope(opinion({ court: "Court of Chancery of Delaware", providerCourtId: "delch" })),
+    null);
+  invariant("Connecticut's Superior Court binds nobody despite its `SA` code",
+    courtBindingScope(opinion({ court: "Connecticut Superior Court", providerCourtId: "connsuperct" })),
+    null);
+  // Same word, opposite answer, which is why the fragment cannot decide it.
+  invariantTrue("Pennsylvania's Superior Court is still intermediate appellate",
+    (courtBindingScope(opinion({ court: "Superior Court of Pennsylvania" }))?.detail ?? "")
+      .includes("intermediate appellate court"));
+
+  // Absence of an id is the normal case on the citation-lookup path, which
+  // returns no court identifier at all. It must not read as "binds nobody".
+  invariantTrue("a source with no court id still falls back to the name readers",
+    (courtBindingScope(opinion({ court: "New York Court of Appeals" }))?.detail ?? "")
+      .includes("last resort"));
+  invariantTrue("an unknown court id also falls back rather than vetoing",
+    (courtBindingScope(opinion({ court: "Supreme Court of Texas", providerCourtId: "not-a-real-court" }))?.detail ?? "")
+      .includes("highest court"));
 
   group("runtime review never overwrites a source-level reviewed seed");
   const seeded: LegalSource = {

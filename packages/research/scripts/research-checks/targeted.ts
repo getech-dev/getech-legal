@@ -30,7 +30,7 @@ import { allowedStatusesForStateCitation, stateCitationNormCandidates } from "..
 import { keepEvidence, takeEvidence, resetEvidenceCache } from "../../src/evidence-cache";
 import { validateAlignmentPlan } from "../../src/alignment/validate";
 import type { NamedAuthority } from "../../src/alignment/types";
-import { expandQuery } from "../../src/expand";
+import { expandQuery, searchQueries } from "../../src/expand";
 import { canonicalStateCitation, stateCodesOf } from "../../src/providers/open-us-law";
 import { isSubstantive } from "../../src/evidence";
 import { applyPropositionVerification, assessPropositionCoverage } from "../../src/proposition-coverage";
@@ -417,6 +417,19 @@ export async function run(): Promise<void> {
   const receiptWrite = courtListenerRateLimitMetadataWrite(observed429);
   invariant("the durable receipt persists computed remaining seconds", receiptWrite.values[6], 720);
   invariantTrue("the durable receipt write contains no sensitive response data", !/secret body|authorization|cookie|unrelated|must-not-persist/i.test(JSON.stringify(receiptWrite)));
+  // CourtListener limits per minute, per hour AND per day, and its 429 never
+  // says which window tripped — only a Retry-After, 38 seconds for one and 3704
+  // for another. Concurrent requests can record both, so without this guard the
+  // shortest receipt wins by arriving last and the next container hydrates a
+  // cooldown that has no relation to the window actually blocking it.
+  invariantTrue(
+    "a live durable cooldown is never replaced by one that expires sooner",
+    /where provider_rate_limit_metadata\.reset_at is null\s*or provider_rate_limit_metadata\.reset_at <= now\(\)\s*or \(excluded\.reset_at is not null and excluded\.reset_at > provider_rate_limit_metadata\.reset_at\)/.test(receiptWrite.text),
+  );
+  invariantTrue(
+    "a receipt with no reset at all cannot displace a live cooldown",
+    /excluded\.reset_at is not null and/.test(receiptWrite.text),
+  );
   const courtListenerProviderSource = readFileSync(new URL("../../src/providers/courtlistener.ts", import.meta.url), "utf8");
   // Every CourtListener request now funnels through reserveAndFetch, which holds
   // the single raw fetch; courtListenerFetch calls it for the initial request
@@ -1118,6 +1131,42 @@ export async function run(): Promise<void> {
   invariant("a spent budget still leaves the floor", querySlotsForBudget(24, 3), MIN_QUERIES_PER_SWEEP);
   invariant("…and so does an overspent one", querySlotsForBudget(99, 3), MIN_QUERIES_PER_SWEEP);
   invariant("direct fetches cannot starve any confirmed issue", querySlotsForRun(8, 3, 6), 6);
+  // The budget narrowing a sweep is one way to reach a false `empty`. Query
+  // PHRASING is the other, and it bites exactly when the budget guarantee above
+  // succeeds: `searchQueries` returns the raw question first and the distilled
+  // legal vocabulary after it, so once a matter has as many issues as slots,
+  // round 0 spends every slot on unedited prose and a keyword index finds
+  // nothing. Measured on dev-07 — five natural-language questions to
+  // CourtListener, `found: 0`, recorded `empty`; the same matter with the
+  // distilled phrasing present found 8.
+  invariant(
+    "the raw question is what an unmatched issue falls back to",
+    searchQueries({ original: "raw question", phrases: ["\"distilled phrase\""], rankingTerms: [], terms: [], concepts: [] }, 3)[0],
+    "raw question",
+  );
+  invariant(
+    "…and the distilled phrasing sorts after it, so round 0 never reaches it",
+    searchQueries({ original: "raw question", phrases: ["\"distilled phrase\""], rankingTerms: [], terms: [], concepts: [] }, 3)[1],
+    "\"distilled phrase\"",
+  );
+  const engineSource = readFileSync(new URL("../../src/engine.ts", import.meta.url), "utf8");
+  invariantTrue(
+    "the matter's distilled phrasing is issued always, not only when a slot is spare",
+    /const contextQuery = contextQueries\[1\] \?\? contextQueries\[0\];[\s\S]{0,1800}?if \(contextQuery && !allocatedUnits\.some\(\(unit\) => unit\.query === contextQuery\)\) \{/.test(engineSource),
+  );
+  invariantTrue(
+    "no spare-slot gate stands between the allocation and that phrasing",
+    !/const allocatedUnits = \[\.\.\.guaranteed\];\s*if \(allocatedUnits\.length < querySlots\)/.test(engineSource),
+  );
+  // Ten scenarios starved by the August rate-limit overruns were skipped as
+  // "current artifact reused" for six days, because the reuse gate asked only
+  // whether a packet was CURRENT and never whether the run behind it could
+  // reach the repositories at all.
+  const readinessSource = readFileSync(new URL("./readiness.ts", import.meta.url), "utf8");
+  invariantTrue(
+    "a saved packet with a failed sweep is never reused as a finding",
+    /sweep\?\.status === "error"[\s\S]{0,400}?starvedSweeps\.length === 0 &&\s*existing\.setVersion === set\.setVersion/.test(readinessSource),
+  );
   const allocated = allocateIssueQueries(
     [
       { id: "one", question: "First issue" },

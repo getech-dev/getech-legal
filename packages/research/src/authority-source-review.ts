@@ -28,6 +28,7 @@
 // `basis: "reviewed-source"` so a reader, a reviewer, and the gate can all tell
 // the two apart. Where a seed and a screen disagree, the seed wins.
 
+import { declaredCourtTier } from "./court-tiers";
 import { isSubstantive } from "./evidence";
 import { engagedBy, systemOf } from "./legal-system";
 import type { LegalSystem } from "./legal-system";
@@ -244,18 +245,62 @@ export function courtBindingScope(source: LegalSource): CourtAuthority | null {
   // appellate courts are both admitted: an intermediate published decision is
   // controlling on the trial court a pilot matter is actually pending in.
   const state = STATES.find((name) => court.includes(name));
+
+  // CourtListener declares each court's tier, and its search API returns the
+  // court id on every hit, so where we have that id we use the declaration
+  // instead of reading rank off the court's name. The name readers below stay as
+  // the fallback, because the citation-lookup path returns no court id at all
+  // (verified: its clusters carry neither `court` nor `court_id`).
+  //
+  // This is what fixes New York generically rather than by special case: `ny` is
+  // declared a court of last resort and `nyappdiv`/`nyappterm` intermediate, so
+  // the naming inversion never has to be reasoned about. It also repairs the
+  // Appellate Term, which the hand-written New York branch below drops to `null`
+  // — treating an intermediate appellate court as binding nobody.
+  const tier = declaredCourtTier(source.providerCourtId);
+  if (state && tier) {
+    if (tier === "trial") return null;
+    return {
+      bindingScope: [state],
+      detail: tier === "highest"
+        ? `${declared}: the state's highest court, binding throughout ${state}. Tier declared by CourtListener for court id ${source.providerCourtId}.`
+        : `${declared}: a state intermediate appellate court. Binding on trial courts in its own state, subject to district or departmental limits and intra-state splits that a lawyer must confirm for this forum. Tier declared by CourtListener for court id ${source.providerCourtId}.`,
+    };
+  }
+
+  // NEW YORK INVERTS THE USUAL NAMING, so it is settled before the general
+  // rules. Its trial court is the "Supreme Court"; its court of last resort is
+  // the "Court of Appeals"; the "Appellate Division of the Supreme Court" sits
+  // between them and binds by DEPARTMENT. Measured against the live model:
+  // "New York Supreme Court, Westchester County" — a trial court — was reported
+  // as "the state's highest court, binding throughout new york", and the "New
+  // York Court of Appeals" was demoted to intermediate. Exactly backwards, and
+  // the first of those is the failure this programme exists to prevent: a trial
+  // decision presented as binding authority.
+  if (state === "new york") {
+    if (/appellate division/.test(court)) {
+      return {
+        bindingScope: [state],
+        detail: `${declared}: a New York Appellate Division department. Binding on trial courts within its own department only; another department's holding is persuasive, and a lawyer must confirm the department for this forum.`,
+      };
+    }
+    if (/court of appeals/.test(court)) {
+      return { bindingScope: [state], detail: `${declared}: New York's court of last resort, binding throughout New York.` };
+    }
+    // A bare "Supreme Court" in New York is the TRIAL court. Trial courts bind
+    // nobody, so it takes no controlling role at all.
+    return null;
+  }
+
   // "court of criminal appeals" is listed explicitly: it does not contain the
   // contiguous string "court of appeal", so Texas's and Oklahoma's highest
   // criminal courts were falling through and taking no controlling role at all.
   if (state && /supreme court|court of appeal|court of criminal appeals|appellate|superior court of pennsylvania|commonwealth court|district court of appeal/.test(court)) {
-    // Intermediate courts are tested FIRST. New York's intermediate court is
-    // the "Appellate Division of the Supreme Court", so a bare "supreme court"
-    // test promotes it to the state's court of last resort — which is exactly
-    // backwards, and would assert statewide binding force for a decision that
-    // binds one department.
+    // Intermediate courts are tested FIRST, because several states name an
+    // intermediate court in words that contain a higher court's name.
     const intermediate = /appellate division|court of appeals? of [a-z ]+|district court of appeal|superior court of pennsylvania|commonwealth court/.test(court)
-      && !/court of appeals of new york|court of criminal appeals/.test(court);
-    const highest = !intermediate && /supreme court|court of criminal appeals|court of appeals of new york/.test(court);
+      && !/court of criminal appeals/.test(court);
+    const highest = !intermediate && /supreme court|court of criminal appeals/.test(court);
     return {
       bindingScope: [state],
       // The intermediate case is stated as the qualified thing it is. State

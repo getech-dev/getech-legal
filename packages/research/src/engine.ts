@@ -1571,7 +1571,7 @@ export async function gatherEvidence(
   // when the alignment issues divide the remedies without repeating that phrase.
   const guaranteed = allocateIssueQueries(issues, Math.min(querySlots, issues.length), jurisdictions);
   const allocatedUnits = [...guaranteed];
-  if (allocatedUnits.length < querySlots) {
+  {
     const contextQueries = searchQueries(matterExpanded, 3);
     // The expansion's own second phrasing. Two literal strings used to sit here,
     // one per benchmark concept — which made both benchmarks pass and taught the
@@ -1580,7 +1580,30 @@ export async function gatherEvidence(
     // expand.ts where every matter can reach it, not in a branch that recognises
     // the two questions we happen to test.
     const contextQuery = contextQueries[1] ?? contextQueries[0];
-    if (contextQuery) allocatedUnits.push({ issueId: "issue-context", question, query: contextQuery });
+    // This phrasing is now issued ALWAYS, not only when a slot happens to be
+    // spare. `searchQueries` returns the raw question at index 0 and distilled
+    // legal vocabulary after it, and `allocateIssueQueries` spends round 0 on
+    // index 0 for every issue — so once the issue count reaches the slot count,
+    // every phrasing a case-law repository receives is an unedited natural-
+    // language question, and the distilled one is dropped for want of a slot.
+    //
+    // MEASURED on dev-07, a New York UCC installment matter that decomposed into
+    // five issues with five slots: CourtListener was sent five questions of the
+    // form "Under the governing New York commercial-sales law and the parties'
+    // contract, when may a buyer reject an allegedly nonconforming installment,
+    // and what opportunities, if any, does the seller have to cure...?" — prose,
+    // to a boolean keyword index. It found 0 and the sweep was recorded `empty`,
+    // the one status reserved for "the repository answered, and there is no such
+    // law here". The same matter with the distilled phrasing present had found 8.
+    //
+    // A false "no authority exists" is the worst answer this engine can give, so
+    // the guarantee runs the other way: a repository is always asked at least one
+    // question phrased in the vocabulary it indexes, and `empty` is only reachable
+    // once it has been. The cost is at most one call per sweep, and the receipt
+    // already reports an overrun honestly.
+    if (contextQuery && !allocatedUnits.some((unit) => unit.query === contextQuery)) {
+      allocatedUnits.push({ issueId: "issue-context", question, query: contextQuery });
+    }
   }
   const expandedAllocation = allocateIssueQueries(issues, querySlots, jurisdictions);
   for (const unit of expandedAllocation) {

@@ -53,7 +53,30 @@ export async function recordCourtListenerRateLimitObservation(observation: Court
   await database().query(write.text, write.values);
 }
 
-/** The only database write shape for a CourtListener 429 receipt. */
+/**
+ * The only database write shape for a CourtListener 429 receipt.
+ *
+ * WHY THE CONFLICT CLAUSE IS GUARDED. CourtListener rate-limits on three
+ * windows at once — per minute, per hour and per day — and a 429 does not say
+ * which one tripped. All we get is a `Retry-After`, so the receipts differ by
+ * orders of magnitude: a per-minute trip reads 38 seconds, a daily trip 3704.
+ *
+ * Requests run concurrently, so both can land within moments of each other. An
+ * unconditional overwrite let the SHORTEST receipt win purely by arriving last:
+ * a 38-second per-minute cooldown would replace a live 3704-second daily one.
+ * The in-process clock survives that (it merges with `Math.max`), but this row
+ * is the only memory that crosses processes, and each scenario runs in its own
+ * `docker run --rm` container. The next container would hydrate 38 seconds,
+ * resume almost immediately, and walk straight back into the daily wall —
+ * defeating the guarantee `waitForProviderCooldown` exists to provide, that a
+ * fresh process cannot bypass a cooldown another process already observed.
+ *
+ * So a stored cooldown that is still in the future is only replaced by one that
+ * reaches FURTHER out. A receipt carrying no reset at all ("reset not supplied
+ * by CourtListener") never displaces a live one, because an unknown cooldown is
+ * not evidence that the known one has ended. The row is replaced whole or not at
+ * all, so `observed_at`, `headers` and `reset_at` always describe one real 429.
+ */
 export function courtListenerRateLimitMetadataWrite(observation: CourtListenerRateLimitObservation): {
   text: string;
   values: [string, string, number, string, string | null, number | null, number | null, string];
@@ -63,7 +86,10 @@ export function courtListenerRateLimitMetadataWrite(observation: CourtListenerRa
      values ($1, $2::timestamptz, $3, $4::jsonb, $5::timestamptz, $6, $7, $8)
      on conflict (provider) do update set observed_at=excluded.observed_at, status=excluded.status,
        headers=excluded.headers, reset_at=excluded.reset_at, wait_seconds=excluded.wait_seconds,
-       remaining_seconds=excluded.remaining_seconds, detail=excluded.detail`,
+       remaining_seconds=excluded.remaining_seconds, detail=excluded.detail
+     where provider_rate_limit_metadata.reset_at is null
+        or provider_rate_limit_metadata.reset_at <= now()
+        or (excluded.reset_at is not null and excluded.reset_at > provider_rate_limit_metadata.reset_at)`,
     values: ["courtlistener", observation.observedAtUtc, observation.status, JSON.stringify(observation.headers), observation.resetAtUtc, observation.waitSeconds, observation.remainingSeconds, observation.detail],
   };
 }

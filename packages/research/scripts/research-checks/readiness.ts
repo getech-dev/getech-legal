@@ -681,7 +681,29 @@ async function commandRun(): Promise<void> {
     const packetPath = path.join(packetDir(set.set), `${scenario.id}.json`);
     if (reuse && existsSync(packetPath)) {
       const existing = JSON.parse(readFileSync(packetPath, "utf8"));
+      // A packet is only worth reusing if the run behind it could actually see
+      // the repositories. `error` is a call that FAILED — a rate-limit refusal,
+      // a timeout — so the packet records what the run could not look at, not
+      // what the law says. Reusing one certifies a starved run as a finding.
+      //
+      // MEASURED: ten scenarios were starved by the 14 and 16 August rate-limit
+      // overruns ("CourtListener asked us to wait about 4 hours before
+      // retrying"). Because the fingerprint still matched, every panel run for
+      // the next six days skipped all ten as "current artifact reused" and
+      // reported them complete. The damage was invisible precisely because the
+      // reuse gate asked whether the packet was CURRENT and never whether it
+      // was USABLE.
+      //
+      // `partial`, `not_connected` and `not_licensed` are deliberately NOT
+      // included. The last two are steady configuration states that a re-run
+      // cannot change, and `partial` is documented as real-but-incomplete
+      // rather than nothing; sweeping them in here would re-run most of the
+      // panel on every pass for no gain in truthfulness.
+      const starvedSweeps: string[] = ((existing.retrieval?.sweeps ?? []) as Array<{ provider?: string; status?: string }>)
+        .filter((sweep) => sweep?.status === "error")
+        .map((sweep) => String(sweep.provider));
       if (
+        starvedSweeps.length === 0 &&
         existing.setVersion === set.setVersion &&
         existing.rubricVersion === set.rubricVersion &&
         existing.fingerprint?.commit === print.commit &&
@@ -692,6 +714,9 @@ async function commandRun(): Promise<void> {
         console.error(`SKIP ${scenario.id}: current artifact reused`);
         completed += 1;
         continue;
+      }
+      if (starvedSweeps.length > 0) {
+        console.error(`RERUN ${scenario.id}: saved packet has failed sweeps (${starvedSweeps.join(", ")})`);
       }
     }
     if (multi && scenario.bucket === "us" && lastUsStart > 0) {
