@@ -181,8 +181,9 @@
   align-items: center;
   gap: 10px;
   margin: 0 14px;
-  padding-top: 11px;
+  padding: 9px 4px 0;
   border-top: 1px solid var(--navy-line);
+  opacity: 0.72;
 }
 .rs-avatar {
   display: grid;
@@ -360,6 +361,7 @@
   margin: auto;
   width: min(880px, calc(100% - 64px));
   padding: 32px 0 6vh;
+  transform: translateY(44px);
   animation: lw-rise-in 0.5s var(--ease) backwards;
 }
 .rs-greet {
@@ -1867,6 +1869,7 @@ button.rs-sweepline:hover {
     width: 100%;
     margin: auto 0;
     padding: 24px 14px 10vh;
+    transform: translateY(16px);
   }
   .rs-access-card {
     padding: 24px 18px;

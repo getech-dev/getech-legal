@@ -147,12 +147,6 @@ function problemFromClient(e: unknown): ResearchProblem {
   }
 }
 
-const SUGGESTIONS = [
-  'When can a trustee in bankruptcy disclaim a commercial lease?',
-  'What makes a waiver of Miranda rights valid?',
-  'What must a franchisor disclose before selling a franchise?',
-]
-
 // Module-level so the component stays pure under the react-hooks/purity lint.
 function newRecordMeta(): { id: string; at: number } {
   const at = Date.now()
@@ -282,7 +276,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [providers, setProviders] = useState<ProviderStatus[]>([])
   const [capacity, setCapacity] = useState<ResearchCapacity | null>(null)
   const [capacityError, setCapacityError] = useState(false)
-  const [focused, setFocused] = useState(false)
   const [sweepOpen, setSweepOpen] = useState(false)
   const [deskOpen, setDeskOpen] = useState(false)
   const [activeSource, setActiveSource] = useState<string | null>(null)
@@ -734,7 +727,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   // The number a question can actually reach. `connected` counted repositories
   // that are reachable but withheld — Canada's three on coverage, Find Case Law
   // on licence — which advertised coverage the engine does not have.
-  const searchable = providers.filter((p) => p.availability === 'searchable').length
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && ready) {
@@ -1007,8 +999,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           onChange={(e) => setQuestion(e.target.value)}
           onScroll={(e) => updateQuestionScroll(e.currentTarget)}
           onKeyDown={onKeyDown}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           placeholder="Ask a question of the law"
           maxLength={2000}
           rows={2}
@@ -1216,20 +1206,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           </div>
         )}
 
-        {providers.length > 0 && (
-          <button
-            className="rs-repos"
-            title={providers.map((p) => `${p.label}: ${p.detail}`).join('\n')}
-          >
-            <span className="rs-repo-dots">
-              {providers.map((p) => (
-                <i key={p.provider} className={`av-${p.availability}`} />
-              ))}
-            </span>
-            {searchable} of {providers.length} repositories searchable
-          </button>
-        )}
-
         {user && (
           <div className="rs-me">
             <span className="rs-avatar">{user.initials}</span>
@@ -1345,23 +1321,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                 </div>
               </section>
             )}
-
-            <div className={`rs-sugs ${focused || question ? 'is-hidden' : ''}`} aria-hidden={focused || !!question}>
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  className="rs-sug"
-                  // Loads the box so it can be edited or added to — never fires the run.
-                  onClick={() => {
-                    setQuestion(s)
-                    askRef.current?.focus()
-                  }}
-                  tabIndex={focused ? -1 : 0}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
 
             {/* No retry here: the canvas is empty, so asking again just means
                 typing again — a button would be a second way to do nothing. */}
