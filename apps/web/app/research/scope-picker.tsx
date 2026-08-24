@@ -17,7 +17,10 @@ type ScopePickerProps = {
  */
 export function ScopePicker({}: ScopePickerProps) {
   return (
-    <div className="rs-scope">
+    <div
+      className="rs-scope"
+      style={{ borderColor: 'var(--card-line)', cursor: 'default', transition: 'none' }}
+    >
       <Globe size={13} strokeWidth={1.7} aria-hidden="true" />
       <b>United States only</b>
     </div>
