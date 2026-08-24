@@ -10,11 +10,16 @@ import {
 import {
   ALL_JURISDICTIONS,
   SELECTABLE_JURISDICTIONS,
+  withImpliedJurisdictions,
   type Jurisdiction,
 } from "../types";
-import { SYSTEMS_BY_JURISDICTION, type LegalSystem } from "../legal-system";
+import {
+  defaultGoverningSystems,
+  SYSTEMS_BY_JURISDICTION,
+  type LegalSystem,
+} from "../legal-system";
 
-const AUTHORITY_KINDS: NamedAuthority["kind"][] = ["us-code", "cfr", "uk-legislation", "other"];
+const AUTHORITY_KINDS: NamedAuthority["kind"][] = ["us-code", "us-state", "us-case", "cfr", "uk-legislation", "other"];
 const MAX_AUTHORITIES = 8;
 
 /**
@@ -32,19 +37,26 @@ const MAX_AUTHORITIES = 8;
  * open costs precision; failing closed invents an absence of law.
  */
 function governingSystems(value: unknown, jurisdictions: Jurisdiction[]): LegalSystem[] {
+  // What the plan MAY name is the full bucket — a UK matter that genuinely turns
+  // on retained EU case law is entitled to say so, and naming `eu` is what opens
+  // EUR-Lex for it.
   const allowed = new Set(jurisdictions.flatMap((j) => SYSTEMS_BY_JURISDICTION[j]));
   const named = strings(value, 12, 20).filter((item): item is LegalSystem =>
     allowed.has(item as LegalSystem),
   );
-  return named.length > 0 ? [...new Set(named)] : [...allowed];
+  // What is engaged when it names NOTHING is narrower for an implied bucket:
+  // `echr` yes, `eu` no. Shared with the engine's no-plan path so the two cannot
+  // drift — see `defaultGoverningSystems`.
+  return named.length > 0 ? [...new Set(named)] : defaultGoverningSystems(jurisdictions);
 }
 
 /**
- * Authorities the lawyer named, kept only where they are actually resolvable.
+ * Authorities the lawyer named, retained even where they are not resolvable.
  *
  * A citation with no provision cannot be fetched, and carrying it would put a
  * row in the retrieval report that never resolves — the reader would read
- * "targeted" and get nothing. Dropped rather than displayed.
+ * "targeted" and get nothing. The targeted lane now displays that miss safely
+ * without guessing or issuing a request for an incomplete identity.
  */
 function namedAuthorities(value: unknown): NamedAuthority[] {
   if (!Array.isArray(value)) return [];
@@ -56,7 +68,7 @@ function namedAuthorities(value: unknown): NamedAuthority[] {
     const kind = AUTHORITY_KINDS.includes(item.kind as NamedAuthority["kind"])
       ? (item.kind as NamedAuthority["kind"])
       : "other";
-    if (!citation || kind === "other") continue;
+    if (!citation) continue;
     const field = (name: string): string | undefined => {
       const v = item[name];
       return typeof v === "string" && v.trim() ? v.trim().slice(0, 120) : undefined;
@@ -67,18 +79,19 @@ function namedAuthorities(value: unknown): NamedAuthority[] {
       title: field("title"),
       provision: field("provision"),
       instrument: field("instrument"),
+      caseName: field("caseName"),
     };
-    // Only the two kinds the targeted lane can actually fetch. `cfr` is a valid
-    // thing for a lawyer to name and eCFR has no citation resolver we have
-    // verified, so it is left to the ordinary sweep rather than carried here and
-    // reported as a miss on every run.
-    const resolvable =
-      kind === "uk-legislation"
-        ? Boolean(authority.instrument && authority.provision)
-        : kind === "us-code"
-          ? Boolean(authority.title && authority.provision)
-          : false;
-    if (resolvable) out.push(authority);
+    {
+      // The citation is the authority's stable identity. Alignment may retain
+      // a corporate suffix that a scenario's structured caseName omits (or
+      // vice versa); keying US cases by caption would then spend two provider
+      // calls on the same reporter citation. Exact-case resolution still uses
+      // caseName after this merge, so deduplication does not loosen matching.
+      const key = `${kind}:${citation.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}`;
+      if (!out.some((item) => `${item.kind}:${item.citation.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim()}` === key)) {
+        out.push(authority);
+      }
+    }
   }
   return out;
 }
@@ -184,11 +197,16 @@ export function validateAlignmentPlan(value: unknown): AlignmentPlan {
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== "alignment-v2") {
     throw new Error("This research plan uses an outdated alignment schema.");
   }
-  const jurisdictions = strings(raw.jurisdictions, ALL_JURISDICTIONS.length)
-    .filter((item): item is Jurisdiction =>
-      ALL_JURISDICTIONS.includes(item as Jurisdiction),
-    )
-    .filter((item) => SELECTABLE_JURISDICTIONS.includes(item));
+  // Selectable first, so the plan cannot widen the run to a jurisdiction the
+  // user did not choose; then implied, so a UK plan may name Convention issues
+  // and have `echr` survive as a governing system below.
+  const jurisdictions = withImpliedJurisdictions(
+    strings(raw.jurisdictions, ALL_JURISDICTIONS.length)
+      .filter((item): item is Jurisdiction =>
+        ALL_JURISDICTIONS.includes(item as Jurisdiction),
+      )
+      .filter((item) => SELECTABLE_JURISDICTIONS.includes(item)),
+  );
   const outputMode = ANALYSIS_MODES.includes(
     raw.outputMode as (typeof ANALYSIS_MODES)[number],
   )

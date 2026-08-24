@@ -273,6 +273,11 @@ export async function fetchUsCodeSection(
     citation: citationFromGranule(granuleId) ?? `${title} U.S.C. § ${section}`,
     url: `https://www.govinfo.gov/app/details/${packageId}/${granuleId}`,
     excerpt: text,
+    // This is the exact granule the lawyer named, not a search snippet. The
+    // common condensation stage may still rank and bound it, but must retain
+    // enough later subsections for remedies and exceptions.
+    textCompleteness: "full",
+    retrievalMode: "targeted",
   };
 }
 

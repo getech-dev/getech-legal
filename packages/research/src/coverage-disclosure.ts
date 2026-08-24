@@ -1,0 +1,148 @@
+import type { Finding, IssueCoverage, Memo, MemoProposition, Sweep } from "./types";
+import { isDegraded } from "./types";
+import { officialSourceGapDisclosures } from "./official-sources";
+import { stateRegulationGap } from "./state-regulation-coverage";
+
+/**
+ * Verification can delete an unsupported memo sentence while retaining a
+ * separately drafted, supported finding on the same point. Backfill only the
+ * verified findings not materially represented in the surviving memo, grouped
+ * by issue, so the export and audit findings remain substantively aligned.
+ */
+export function appendMissingVerifiedFindings(
+  memo: Memo | undefined | null,
+  findings: readonly Finding[],
+): Memo | undefined {
+  if (!memo) return undefined;
+  const surviving = memo.paragraphs.flat();
+  // Backfill only high-impact categories whose disappearance changes the
+  // practical answer. A missing governing rule is just as consequential as a
+  // missing remedy or adverse authority, but several rules for one issue can
+  // be expressed together under different model labels. Restore at most the
+  // first verified governing rule per issue; keep the existing complete
+  // remedy/adverse backfill behaviour. Coverage gaps are handled separately by
+  // appendCoverageDisclosures.
+  const backfillable = new Set(["governing-rule", "exception-defense", "remedy", "adverse-authority"]);
+  const boundedKinds = new Set(["governing-rule", "exception-defense"]);
+  const restoredBounded = new Set<string>();
+  const missing = findings.filter((finding) =>
+    {
+      if (finding.propositionKind === undefined || !backfillable.has(finding.propositionKind)) return false;
+      if (surviving.some((proposition) =>
+        proposition.issueId === finding.issueId &&
+        proposition.propositionKind === finding.propositionKind,
+      )) return false;
+      if (!boundedKinds.has(finding.propositionKind)) return true;
+      const key = `${finding.issueId ?? "unallocated"}:${finding.propositionKind}`;
+      if (restoredBounded.has(key)) return false;
+      restoredBounded.add(key);
+      return true;
+    },
+  );
+  if (missing.length === 0) return memo;
+
+  const byIssue = new Map<string, MemoProposition[]>();
+  for (const finding of missing) {
+    const key = finding.issueId ?? "unallocated";
+    const group = byIssue.get(key) ?? [];
+    group.push({
+      text: finding.text,
+      sourceIds: [...finding.sourceIds],
+      issueId: finding.issueId,
+      propositionKind: finding.propositionKind,
+    });
+    byIssue.set(key, group);
+  }
+  return { ...memo, paragraphs: [...memo.paragraphs, ...byIssue.values()] };
+}
+
+/**
+ * Add a deterministic, non-substantive limitations paragraph to a verified memo.
+ *
+ * These statements report what this run did and did not retrieve. They are not
+ * legal propositions, carry no authority ids, and are appended only after the
+ * model's legal propositions have passed closed-universe and entailment checks.
+ * This prevents partial coverage from silently deleting an issue from the
+ * lawyer-facing memo while preserving the rule that uncited law is never stated.
+ */
+export function appendCoverageDisclosures(
+  memo: Memo | undefined | null,
+  coverage: readonly IssueCoverage[],
+  sweeps: readonly Sweep[],
+  answeredIssueIds?: ReadonlySet<string>,
+  forum?: string,
+): Memo | undefined {
+  const limitations: MemoProposition[] = coverage
+    .filter((issue) => issue.status !== "covered" || (answeredIssueIds && !answeredIssueIds.has(issue.issueId)))
+    .map((issue) => ({
+      text:
+        issue.status === "covered"
+          ? `Unresolved research issue in this run (${issue.issueId}): ${issue.question} Retrieval was marked covered, but no independently verified proposition survived for this issue. No conclusion is offered on the unresolved point.`
+          : issue.status === "thin"
+          ? `Unresolved research issue in this run (${issue.issueId}): ${issue.question} The retrieved authority was only partial, so the supported analysis above does not resolve the issue in full.`
+          : `Unresolved research issue in this run (${issue.issueId}): ${issue.question} Retrieval status: ${issue.status}. No conclusion is offered on the unresolved point.`,
+      sourceIds: [],
+      issueId: issue.issueId,
+      propositionKind: "uncertainty",
+    }));
+
+  // A declared official-source gap is disclosed only where the run already has
+  // an unresolved issue to explain. Printing the full routing map on a complete
+  // answer would be noise, and noise in the limitations section is how a real
+  // limitation stops being read.
+  if (limitations.length > 0) {
+    for (const line of officialSourceGapDisclosures()) {
+      limitations.push({ text: `Source-routing limitation in this run: ${line}`, sourceIds: [], propositionKind: "uncertainty" });
+    }
+  }
+
+  // A state administrative-law matter whose regulations were never ingested must
+  // be told so specifically — the statutes are present, the implementing rules
+  // are not, and silence would read as "no such rule". Emitted once per matter.
+  {
+    const question = coverage.map((issue) => issue.question).join(" ");
+    const gap = stateRegulationGap(forum, question);
+    if (gap) {
+      limitations.push({ text: `State regulation coverage limitation in this run: ${gap.disclosure}`, sourceIds: [], propositionKind: "uncertainty" });
+    }
+  }
+
+  // A category the run proceeded without must be named in the memo. This is the
+  // whole basis on which adverse-authority and procedure-remedy were allowed to
+  // stop vetoing: the answer is permitted to have a hole, but never a hidden one.
+  const GAP_WORDING: Partial<Record<string, string>> = {
+    "adverse-authority": "no contrary or adverse authority was found for this issue. Treat the analysis as one-sided until a lawyer has searched specifically for authority cutting the other way.",
+    "procedure-remedy": "no procedural or remedial authority was found for this issue. The available relief, the applicable deadlines and the steps required to obtain it are unverified here.",
+  };
+  for (const issue of coverage) {
+    for (const gap of issue.authorityPlan?.disclosedGaps ?? []) {
+      limitations.push({
+        text: `Authority gap in this run (${issue.issueId}): ${GAP_WORDING[gap] ?? `no ${gap} was found for this issue.`} The repositories answered and returned none; this is not a finding that none exists.`,
+        sourceIds: [],
+        issueId: issue.issueId,
+        propositionKind: "uncertainty",
+      });
+    }
+  }
+
+  const degraded = sweeps.filter(isDegraded);
+  if (degraded.length > 0) {
+    limitations.push({
+      text:
+        `Repository limitation in this run: ${degraded
+          .map((sweep) => `${sweep.label} (${sweep.status})`)
+          .join(", ")}. Treat the affected research as incomplete; do not infer that missing authority does not exist.`,
+      sourceIds: [],
+      propositionKind: "uncertainty",
+    });
+  }
+
+  if (limitations.length === 0) return memo ?? undefined;
+  // A provider failure can leave no verified legal proposition at all. That
+  // must still render a lawyer-facing research-status note: otherwise the UI
+  // has no place to show the repository failure or the mandatory final caveat.
+  // The shell deliberately contains no substantive proposition and no source
+  // ids, so it cannot convert missing evidence into asserted law.
+  const base = memo ?? { title: "Research status and unresolved issues", paragraphs: [] };
+  return { ...base, paragraphs: [...base.paragraphs, limitations] };
+}

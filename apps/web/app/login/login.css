@@ -11,5 +11,7 @@
 .pilot-card button { min-height: 47px; margin-top: 18px; border: 0; border-radius: 3px; color: #fff; background: #1f3b2d; font-weight: 700; cursor: pointer; }
 .pilot-card button:hover { background: #294d3b; }
 .pilot-error { margin: 8px 0 0; color: #9c2f24; font-size: 13px; }
+.pilot-success { margin: 0 0 18px; padding: 11px 12px; border-radius: 3px; color: #1f5a43; background: #e4eee8; font-size: 13px; }
+.pilot-card a { color: #1f5a43; font-weight: 700; }
 .pilot-note { margin: 28px 0 0; color: #777c76; font-size: 11px; line-height: 1.5; }
 @media (max-width: 520px) { .pilot-card { padding: 30px 24px; } }

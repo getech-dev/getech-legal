@@ -26,6 +26,27 @@ const BASE = "https://api.vaquill.ai/api/v1";
 const TIMEOUT_MS = 25_000;
 
 /**
+ * Set to true ONLY when a paid Vaquill subscription is actually in force.
+ *
+ * False since 6 August 2026: the free credits are exhausted and the renewal is
+ * $10,000/year, which Ife declined. The key in the environment is still a valid
+ * key — it simply has no credits behind it — and that is precisely why this
+ * constant exists rather than a check for `VAQUILL_API_KEY`. Presence of a key
+ * was the old test for "connected", so the desk went on reporting
+ * "Authenticated — state statutes, regulations and constitutions" while every
+ * call failed. A lawyer reading that would believe the engine had searched 45
+ * states of regulations before telling them there was nothing.
+ *
+ * Overstating coverage is the failure this codebase exists to prevent, so the
+ * provider now reports the truth and costs nothing: no request is issued, and
+ * the sweep records `not_connected` rather than an error, because the
+ * repository is not broken — it is unpaid.
+ *
+ * Flipping this back to true is the whole of turning the provider on again.
+ */
+export const VAQUILL_SUBSCRIPTION_ACTIVE = false;
+
+/**
  * State material only. `STATE` is the statutory code, `REGULATION` the state
  * administrative regulations, and the other two are exactly what they say.
  * The federal corpora Vaquill also offers are deliberately absent: see header.
@@ -131,7 +152,10 @@ export async function searchUsStateLaw(
   limit = 6,
 ): Promise<LegalSource[]> {
   const key = process.env.VAQUILL_API_KEY;
-  if (!key) throw new Error("not_connected");
+  // Fail before the request, not after. An unfunded account answers with an
+  // error that looks like an outage, and a sweep that records "error" invites
+  // someone to retry a repository that will never answer again.
+  if (!VAQUILL_SUBSCRIPTION_ACTIVE || !key) throw new Error("not_connected");
 
   const state = stateCodeOf(forum);
   const res = await fetch(`${BASE}/statutes/search`, {
@@ -210,6 +234,12 @@ export async function resolveStateCitation(cite: string): Promise<boolean | null
 }
 
 export function vaquillConnected(): { connected: boolean; detail: string } {
+  if (!VAQUILL_SUBSCRIPTION_ACTIVE) {
+    return {
+      connected: false,
+      detail: "Subscription not funded — free credits exhausted 6 Aug 2026; state statutes and constitutions now served locally by Open US Law, state REGULATIONS are not covered by any repository",
+    };
+  }
   return process.env.VAQUILL_API_KEY
     ? { connected: true, detail: "Authenticated — state statutes, regulations and constitutions" }
     : { connected: false, detail: "Add VAQUILL_API_KEY (commercial, app.vaquill.ai)" };

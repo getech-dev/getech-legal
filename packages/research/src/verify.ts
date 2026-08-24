@@ -26,7 +26,10 @@ import { resolveUkNeutralCitation } from "./providers/findcaselaw";
 import { resolveCelex, resolveEcli } from "./providers/eurlex";
 import { resolveEchrEcli } from "./providers/hudoc";
 import { resolveCfrNode } from "./providers/ecfr";
-import { resolveStateCitation } from "./providers/vaquill";
+// Resolved against the LOCAL corpus, not the commercial API. Same contract,
+// same null-means-unavailable semantics — but free and offline, so it can run on
+// every state citation a model emits rather than being rationed by credits.
+import { resolveStateCitation } from "./providers/open-us-law";
 
 const CA_NEUTRAL_RE = /\b(\d{4})\s+(SCC|FCA|FC|ONCA|ONSC|BCCA|BCSC|ABCA|ABQB|ABKB|SKCA|MBCA|NSCA|NBCA|QCCA|QCCS)\s+\d{1,4}\b/g;
 // UK neutral citations, in the three shapes the numbering actually takes:
@@ -267,14 +270,90 @@ const PROSE_CITE_RE = new RegExp(
 );
 
 const TREATMENT_STEMS = [
-  "overrul", "abrogat", "supersed", "vacat", "revers", "distinguish",
+  "overrul(?:e|ed|es|ing)", "abrogat(?:e|ed|es|ing)",
+  "supersed(?:e|ed|es|ing)", "vacat(?:e|ed|es|ing)",
+  "revers(?:e|ed|es|ing)", "distinguish(?:ed|es|ing)?",
   "declin(?:e|ed|es|ing) to follow", "follow(?:ed|s|ing)?", "limit(?:ed|s|ing)?",
 ];
-const TREATMENT_CLAIM_RE = new RegExp(
-  `(?:authority|case|decision|court|precedent|opinion).{0,100}(?:${TREATMENT_STEMS.join("|")})|` +
-    `(?:${TREATMENT_STEMS.join("|")}).{0,100}(?:authority|case|decision|court|precedent|opinion)`,
-  "i",
-);
+// Every treatment verb is polysemous in legal prose: courts overrule objections,
+// opinions distinguish concepts, burdens reverse, and analysis may be followed
+// by a conclusion. Classification therefore requires both a judicial actor and
+// an identifiable treated authority; proximity to the word "court" is not enough.
+const TREATING_ACTOR = "(?:we|court|courts|case|cases|panel|panels|decision|decisions|opinion|opinions|authority|precedent)";
+const GENERIC_TREATED_AUTHORITY =
+  "(?:(?:(?:the|this|that|an?)\\s+)?(?:(?:earlier|later|cited|controlling|binding|persuasive)\\s+)?(?:authority|precedent)|" +
+  "(?:(?:the\\s+)?(?:earlier|later|cited|controlling|binding|persuasive)|this|that)\\s+(?:case|decision|opinion))";
+const CASE_NAME_AT_START_RE = /^[A-Z][A-Za-z'’-]{2,}(?:\s+v\.?\s+[A-Z][A-Za-z'’.-]{2,})?\b/;
+const CASE_NAME_RE = /\b[A-Z][A-Za-z'’-]{2,}(?:\s+v\.?\s+[A-Z][A-Za-z'’.-]{2,})?\b/g;
+const TREATMENT_AUXILIARIES = "(?:(?:has|have|had|is|are|was|were|be|been|being)\\s+){0,2}";
+const TREATMENT_ADVERBS = "(?:(?:[a-z]+ly|now)\\s+){0,2}";
+
+function treatmentClaimStems(text: string): string[] {
+  return TREATMENT_STEMS.filter((stem) => {
+    const active = new RegExp(
+      `${TREATING_ACTOR}\\s+${TREATMENT_AUXILIARIES}${TREATMENT_ADVERBS}(?:${stem})(?![a-z])\\s+`,
+      "ig",
+    );
+    for (const match of text.matchAll(active)) {
+      const target = text.slice((match.index ?? 0) + match[0].length);
+      if (new RegExp(`^${GENERIC_TREATED_AUTHORITY}\\b`, "i").test(target) || CASE_NAME_AT_START_RE.test(target)) return true;
+    }
+    const passiveGeneric = new RegExp(
+      `${GENERIC_TREATED_AUTHORITY}.{0,30}(?:has|have|had|is|are|was|were|be|been|being)\\s+${TREATMENT_ADVERBS}(?:${stem})(?![a-z])(?:\\s+(?:by|in)\\s+(?:(?:the|a)\\s+)?(?:(?:later|subsequent)\\s+)?${TREATING_ACTOR})?`,
+      "i",
+    );
+    if (passiveGeneric.test(text)) return true;
+    for (const name of text.matchAll(CASE_NAME_RE)) {
+      const afterName = text.slice((name.index ?? 0) + name[0].length);
+      if (new RegExp(
+        `^\\s+(?:has|have|had|is|are|was|were|be|been|being)\\s+${TREATMENT_ADVERBS}(?:${stem})(?![a-z])(?:\\s+(?:by|in)\\s+(?:(?:the|a)\\s+)?(?:(?:later|subsequent)\\s+)?${TREATING_ACTOR})?`,
+        "i",
+      ).test(afterName)) return true;
+    }
+    return false;
+  });
+}
+
+function concreteTreatmentTargets(text: string, stem: string): string[] {
+  const targets: string[] = [];
+  const active = new RegExp(
+    `${TREATING_ACTOR}\\s+${TREATMENT_AUXILIARIES}${TREATMENT_ADVERBS}(?:${stem})(?![a-z])\\s+`,
+    "ig",
+  );
+  for (const match of text.matchAll(active)) {
+    const target = text.slice((match.index ?? 0) + match[0].length).match(CASE_NAME_AT_START_RE)?.[0];
+    if (target) targets.push(target);
+  }
+  for (const name of text.matchAll(CASE_NAME_RE)) {
+    const afterName = text.slice((name.index ?? 0) + name[0].length);
+    if (new RegExp(
+      `^\\s+(?:has|have|had|is|are|was|were|be|been|being)\\s+${TREATMENT_ADVERBS}(?:${stem})(?![a-z])`,
+      "i",
+    ).test(afterName)) targets.push(name[0]);
+  }
+  return [...new Set(targets)];
+}
+
+function sourceNamesTarget(sourceText: string, target: string): boolean {
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(sourceText);
+}
+
+function sourceExpresslySupportsTreatment(context: string, stem: string): boolean {
+  if (treatmentClaimStems(context).includes(stem)) return true;
+  if (new RegExp(
+    `${TREATING_ACTOR}\\s+did\\s+not\\s+(?:hesitate|fail)\\s+to\\s+(?:${stem})(?![a-z])\\s+`,
+    "i",
+  ).test(context)) return true;
+  for (const name of context.matchAll(CASE_NAME_RE)) {
+    const afterName = context.slice((name.index ?? 0) + name[0].length);
+    if (new RegExp(
+      `^\\s+(?:has|have|had|is|are|was|were|be|been|being)\\s+${TREATMENT_ADVERBS}(?:${stem})(?![a-z])(?:\\s*[.;,:]|$)`,
+      "i",
+    ).test(afterName)) return true;
+  }
+  return false;
+}
 
 /** Fail closed on citator-like claims unless a cited opinion expressly uses the treatment verb. */
 export function treatmentClaimSupported(
@@ -282,26 +361,36 @@ export function treatmentClaimSupported(
   sourceIds: readonly string[],
   evidence: readonly LegalSource[],
 ): boolean {
-  if (!TREATMENT_CLAIM_RE.test(text)) return true;
-  const claimedStem = TREATMENT_STEMS.find((stem) => new RegExp(stem, "i").test(text));
-  if (!claimedStem) return false;
+  const claimedStems = treatmentClaimStems(text);
+  if (claimedStems.length === 0) return true;
   const cited = new Set(sourceIds);
-  const verb = new RegExp(claimedStem, "ig");
-  return evidence.some((source) => {
+  return claimedStems.every((claimedStem) => {
+    const concreteTargets = concreteTreatmentTargets(text, claimedStem);
+    return evidence.some((source) => {
     if (!cited.has(source.id) || source.type !== "case") return false;
+    const verb = new RegExp(`(?:${claimedStem})(?![a-z])`, "ig");
     for (const match of source.excerpt.matchAll(verb)) {
       const start = match.index ?? 0;
-      const before = source.excerpt.slice(Math.max(0, start - 100), start);
-      const after = source.excerpt.slice(start, start + 100);
-      if (/\b(?:not|never|declin\w*|refus\w*|cannot|can't|wouldn't|shouldn't)\b[^.!?]{0,50}$/i.test(before)) {
+      const before = source.excerpt.slice(Math.max(0, start - 180), start);
+      const after = source.excerpt.slice(start, start + 180);
+      const negation = claimedStem.startsWith("declin")
+        ? /\b(?:not|never|no longer|refus\w*|cannot|can't|couldn't|didn't|doesn't|don't|hasn't|haven't|hadn't|isn't|aren't|wasn't|weren't|won't|wouldn't|shouldn't)\b/i
+        : /\b(?:not|never|no longer|declin\w*|refus\w*|cannot|can't|couldn't|didn't|doesn't|don't|hasn't|haven't|hadn't|isn't|aren't|wasn't|weren't|won't|wouldn't|shouldn't)\b/i;
+      const affirmativeDespiteNot = new RegExp(
+        `did\\s+not\\s+(?:hesitate|fail)\\s+to\\s+(?:${claimedStem})(?![a-z])`,
+        "i",
+      ).test(`${before}${after}`);
+      if (negation.test(before) && !affirmativeDespiteNot) {
         continue;
       }
       const context = `${before}${after}`;
-      if (/\b(?:we|this court|the court|decision|authority|case|opinion|precedent)\b/i.test(context)) {
+      if (concreteTargets.some((target) => !sourceNamesTarget(context, target))) continue;
+      if (sourceExpresslySupportsTreatment(context, claimedStem)) {
         return true;
       }
     }
     return false;
+    });
   });
 }
 
@@ -683,7 +772,13 @@ export async function verifyFindings(
       continue;
     }
 
-    kept.push({ text, sourceIds: f.sourceIds, adverse: Boolean(f.adverse) });
+    kept.push({
+      text,
+      sourceIds: f.sourceIds,
+      adverse: Boolean(f.adverse),
+      issueId: f.issueId,
+      propositionKind: f.propositionKind,
+    });
   }
 
   return {

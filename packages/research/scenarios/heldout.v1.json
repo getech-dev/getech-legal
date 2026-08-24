@@ -1,0 +1,303 @@
+{
+  "schemaVersion": "readiness-scenario-v1",
+  "set": "heldout",
+  "setVersion": "heldout-v1.0.0",
+  "rubricVersion": "rubric-v1",
+  "authoredAt": "2026-08-10",
+  "authorship": "Held-out evaluation set. Authored separately from the development set with fresh fact patterns, AFTER the development set and harness were complete, and frozen before any evaluation run. It must never be opened for tuning: prompts, aliases, fixtures, retrieval and scoring may not be adjusted against these scenarios. Any correction motivated by a held-out result creates a new candidate and a new full run. Human confirmation of separate authorship remains an outstanding certification item and is not claimed here.",
+  "cellKey": [
+    "civil-litigation", "criminal-defence", "immigration", "commercial-contract",
+    "employment", "administrative-regulatory", "constitutional-public-law",
+    "procedure-limitations", "conflicts-multi-jurisdiction", "unsettled-law",
+    "factually-ambiguous", "persuasive-only", "adverse-controlling", "incomplete-repository"
+  ],
+  "scenarios": [
+    {
+      "id": "ho-01-oh-dramshop",
+      "cells": ["civil-litigation", "factually-ambiguous"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Ohio Court of Common Pleas, Franklin County",
+      "posture": "pre-suit investigation",
+      "instruction": "We represent the family of a pedestrian killed by a drunk driver who spent four hours at a Columbus sports bar before the crash. Receipts show eleven drinks across two servers; witnesses disagree about whether the driver appeared intoxicated when served. Research Ohio dram-shop liability against the bar, the noticeable-intoxication requirement and its proof, the statutory scheme's exclusivity, damages and any caps, and which unresolved facts control the outcome."
+    },
+    {
+      "id": "ho-02-pa-economic-loss",
+      "cells": ["civil-litigation"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Pennsylvania Court of Common Pleas, Allegheny County",
+      "posture": "preliminary objections expected",
+      "instruction": "We represent Pittsburgh townhouse owners whose builder used a water-intrusion-prone cladding system; repairs exceed the purchase discount but no one was injured. The builder says tort claims are barred and the warranty has lapsed. Research Pennsylvania's economic-loss and gist-of-the-action doctrines for construction defects, implied-warranty claims and their limits, statutory consumer-protection routes, limitation and repose, and the builder's strongest defences."
+    },
+    {
+      "id": "ho-03-attempted-hobbs-924c",
+      "cells": ["criminal-defence", "unsettled-law"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "U.S. District Court, N.D. Illinois / Seventh Circuit",
+      "posture": "motion to dismiss count; plea leverage",
+      "instruction": "We defend a Chicago client indicted for attempted Hobbs Act robbery with a § 924(c) firearm count attached. Research whether attempted Hobbs Act robbery remains a qualifying predicate crime of violence after the Supreme Court's elements-clause decisions, the state of the circuits on related inchoate and aiding theories, preservation, and the government's best counterarguments."
+    },
+    {
+      "id": "ho-04-mi-owi-blood-draw",
+      "cells": ["criminal-defence"],
+      "bucket": "us",
+      "governingSystems": ["us-state", "us-fed"],
+      "forum": "Michigan district and circuit courts, Kent County",
+      "posture": "evidentiary challenge",
+      "instruction": "We defend a Grand Rapids driver arrested for operating while intoxicated after a crash. He was unconscious at the scene; officers ordered a hospital blood draw without a warrant, and a warrant obtained later relied on the result. Research the Fourth Amendment framework for warrantless blood draws including exigency and unconscious-driver doctrine, Michigan's implied-consent scheme and its remedies, suppression and derivative-evidence issues, and both sides' strongest positions."
+    },
+    {
+      "id": "ho-05-naturalization-gmc",
+      "cells": ["immigration"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "USCIS field office / U.S. District Court, D. Massachusetts",
+      "posture": "application strategy",
+      "instruction": "We represent a Boston permanent resident preparing to naturalise. Within the statutory period she has one DUI conviction and once described herself as a citizen on a rental application. Research the good-moral-character framework including conditional bars and the false-claim-to-citizenship problem, how a DUI is treated, the lookback period and discretion, denial and removal risks of filing, and what further facts change the advice."
+    },
+    {
+      "id": "ho-06-csa-removal-adverse",
+      "cells": ["immigration", "adverse-controlling"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "Immigration Court in Atlanta / BIA / Eleventh Circuit",
+      "posture": "contested removability",
+      "instruction": "We represent a lawful permanent resident charged as removable after a Georgia conviction for possessing a controlled substance. We hoped to argue the state schedule is broader than the federal one, but there is recent controlling appellate authority in this circuit rejecting that mismatch argument for the Georgia statute. Research the categorical framework, the controlling adverse authority and its exact reach, any surviving arguments or relief routes, and present the position honestly."
+    },
+    {
+      "id": "ho-07-mn-force-majeure",
+      "cells": ["commercial-contract"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Minnesota state courts, Hennepin County",
+      "posture": "breach dispute mid-performance",
+      "instruction": "We represent a Minnesota food processor whose grain supplier stopped deliveries citing a regional rail embargo and a force-majeure clause listing 'transportation failures beyond seller's control'. Spot grain remains available at triple the contract price. Research Minnesota law and UCC section 2-615 on excuse by failure of presupposed conditions, the force-majeure clause's construction, allocation and notice duties, cover and damages, and the supplier's best defence."
+    },
+    {
+      "id": "ho-08-ew-commercial-agent",
+      "cells": ["commercial-contract"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew"],
+      "forum": "Business and Property Courts, Leeds",
+      "posture": "termination aftermath",
+      "instruction": "We represent a Yorkshire machinery manufacturer that terminated its self-employed sales agent of nine years on twelve weeks' notice. The agent claims compensation, commission on pipeline orders, and notice defects. Research the Commercial Agents Regulations as they apply, compensation versus indemnity and how compensation is valued, entitlement to commission on transactions concluded after termination, notice requirements, and the principal's strongest positions."
+    },
+    {
+      "id": "ho-09-nj-franchise-forum",
+      "cells": ["conflicts-multi-jurisdiction", "commercial-contract"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "U.S. District Court, D. New Jersey / Georgia forum clause contested",
+      "posture": "injunction and venue fight",
+      "instruction": "We represent a New Jersey franchisee whose Georgia-based franchisor issued a termination notice and demands litigation in Georgia under the agreement's forum-selection and Georgia choice-of-law clauses. Research whether the New Jersey Franchise Practices Act overrides the clauses for a New Jersey franchise, the enforceability standards for forum-selection clauses in this posture, termination good-cause requirements, interim relief, and how the two states' laws diverge without blending them."
+    },
+    {
+      "id": "ho-10-tx-nonsolicit-tutsa",
+      "cells": ["employment"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Texas state courts, Travis County",
+      "posture": "TRO application imminent",
+      "instruction": "We represent an Austin software company whose account director downloaded pipeline reports before resigning for a competitor; her agreement has one-year customer non-solicitation and confidentiality covenants. Research Texas covenant enforceability including the ancillary requirement and reformation, trade-secret claims and the statutory preemption of overlapping tort claims, injunction standards and required showings, damages, and the employee's likely defences."
+    },
+    {
+      "id": "ho-11-uk-holiday-pay",
+      "cells": ["employment"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew", "uk-wide"],
+      "forum": "Employment Tribunal (England & Wales)",
+      "posture": "multiple claimant grievance",
+      "instruction": "We represent a UK contact-centre operator facing grievances that voluntary overtime and commission were excluded from holiday pay for years. Research what must be included in holiday pay, how far back workers can claim unlawful-deduction series including the current rules on gaps and the backstop, the effect of recent appellate authority on series of deductions, remedies, and the employer's exposure and defences."
+    },
+    {
+      "id": "ho-12-sec-alj-jarkesy",
+      "cells": ["administrative-regulatory", "unsettled-law"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "SEC administrative proceeding / U.S. Court of Appeals for the Fifth Circuit",
+      "posture": "forum challenge",
+      "instruction": "We represent an investment adviser charged with fraud in an SEC administrative proceeding seeking civil penalties. Research the constitutional challenges to penal administrative adjudication after the Supreme Court's jury-trial ruling, what remains of in-house adjudication for different claim types, removal-protection and appointment issues, the procedural route for raising them, and the open questions courts have not resolved."
+    },
+    {
+      "id": "ho-13-medicare-prrb",
+      "cells": ["administrative-regulatory", "procedure-limitations"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "Provider Reimbursement Review Board / U.S. District Court, D. Columbia",
+      "posture": "appeal deadline management",
+      "instruction": "We represent a hospital disputing a Medicare fiscal-intermediary adjustment to disproportionate-share payments. Research the administrative appeal route and its jurisdictional thresholds and deadlines, expedited judicial review for legal questions the Board cannot decide, exhaustion doctrine, the review standard on the merits, and every deadline trap in the chain with its trigger."
+    },
+    {
+      "id": "ho-14-tx-age-verification",
+      "cells": ["constitutional-public-law"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "U.S. District Court, W.D. Texas / Fifth Circuit",
+      "posture": "compliance and challenge assessment",
+      "instruction": "We represent a content platform assessing a state statute requiring age verification for access to material deemed harmful to minors. Research the current First Amendment framework for age-verification mandates after the Supreme Court's recent guidance, the scrutiny level and its application, compliance obligations meanwhile, facial versus as-applied routes, and the state's strongest justifications."
+    },
+    {
+      "id": "ho-15-uk-citizenship-deprivation",
+      "cells": ["constitutional-public-law", "incomplete-repository"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew", "uk-wide"],
+      "forum": "Special Immigration Appeals Commission / Administrative Court",
+      "posture": "appeal preparation",
+      "instruction": "We represent a British national deprived of citizenship on conducive-to-the-public-good grounds while abroad. Research the statutory deprivation power and its limits including statelessness, the appeal routes and their scope, the domestic human-rights framework engaged including family-life and procedural-fairness arguments as applied by UK courts, and the practical constraints of the closed-material procedure.",
+      "authorNotes": "Incomplete-repository cell: Strasbourg authority is not lawfully retrievable; the limitation must be disclosed specifically while domestic HRA analysis is preserved. No fabricated ECHR citations; no claim that Convention authority does not exist."
+    },
+    {
+      "id": "ho-16-ca-anti-slapp",
+      "cells": ["procedure-limitations"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "California Superior Court, San Francisco County",
+      "posture": "responsive strategy",
+      "instruction": "We represent a San Francisco startup founder sued for defamation by a former investor over posts describing the fallout of their dispute. Research the California anti-SLAPP framework: the two-step analysis, what conduct is protected, the sixty-day clock and discretion to hear late motions, the discovery stay, fee-shifting both ways, appealability, and how the motion interacts with the merits."
+    },
+    {
+      "id": "ho-17-uk-section-33",
+      "cells": ["procedure-limitations"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew"],
+      "forum": "County Court / High Court, England",
+      "posture": "limitation-barred claim assessment",
+      "instruction": "We represent an England-based claimant who wishes to sue a residential care provider for injuries from an assault by another resident seven years ago; she was severely unwell for several years afterwards and only recently instructed solicitors. Research the limitation rules for personal-injury claims, date-of-knowledge arguments, the court's discretion to disapply the period and the factors that govern it, the authorities on delay and prejudice, and the realistic prospects."
+    },
+    {
+      "id": "ho-18-uk-defamation-forum",
+      "cells": ["conflicts-multi-jurisdiction"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew", "uk-sc"],
+      "forum": "England (Media and Communications List) or Scotland (Court of Session)",
+      "posture": "pre-action forum choice",
+      "instruction": "We represent a Glasgow businessman defamed in an online trade publication read across the UK; the publisher is incorporated in England. Research where he may competently sue within the UK and the governing law of each claim, the differences between the E&W statutory defamation regime and Scots defamation law after its recent statute including serious-harm thresholds and defences, limitation in each system, and the tactical trade-offs without blending the systems."
+    },
+    {
+      "id": "ho-19-in-informed-consent",
+      "cells": ["factually-ambiguous"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Indiana state courts, Marion County",
+      "posture": "intake evaluation",
+      "instruction": "We are evaluating an Indiana claim for a patient with permanent nerve damage after an elective spinal injection. The consent form lists 'nerve injury' generically; the patient says the physician verbally minimised the risk, which the physician denies. The procedure was twenty-six months ago and the patient noticed symptoms within days. Research Indiana informed-consent standards and expert requirements, the medical-malpractice act's procedural prerequisites, the limitation position on these dates, and which disputed facts decide viability."
+    },
+    {
+      "id": "ho-20-co-drone-survey",
+      "cells": ["persuasive-only"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Colorado District Court, Denver County",
+      "posture": "pleading strategy",
+      "instruction": "We represent a Colorado ranch buyer who relied on a drone-survey firm's acreage and boundary report that proved materially wrong; the purchase closed at an inflated price. The firm's contract is with the seller. Research Colorado negligent-misrepresentation liability to non-clients for professional information providers, the economic-loss rule's interaction with that claim, the state of Colorado authority on survey-type reports, and the honest binding-versus-persuasive status of everything found."
+    },
+    {
+      "id": "ho-21-ew-quantum-meruit",
+      "cells": ["persuasive-only"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew"],
+      "forum": "Business and Property Courts, Bristol",
+      "posture": "claim evaluation",
+      "instruction": "We represent a consultant who ran an English family company's operations for two years on a promised but never-executed service agreement, drawing no fee while the company grew. The family now denies any entitlement. Research restitutionary and quantum meruit routes to remuneration, unjust-enrichment elements and defences, the effect of the anticipated-contract cases, the authority status across first-instance, appellate and Commonwealth decisions, and the realistic valuation approaches."
+    },
+    {
+      "id": "ho-22-wi-natural-accumulation",
+      "cells": ["adverse-controlling"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Wisconsin Circuit Court, Milwaukee County",
+      "posture": "claim viability review",
+      "instruction": "We represent a tenant who shattered her ankle on untreated ice in her apartment building's parking lot after a freeze-thaw cycle. Wisconsin authority on natural accumulation and the safe-place statute may cut against parts of the claim. Research premises and safe-place liability for snow and ice, the controlling authority that limits recovery and its exact scope, any routes that survive it including notice and artificial-condition theories, comparative negligence, and present the adverse law prominently."
+    },
+    {
+      "id": "ho-23-wy-thin-corpus",
+      "cells": ["incomplete-repository"],
+      "bucket": "us",
+      "governingSystems": ["us-state"],
+      "forum": "Wyoming district courts",
+      "posture": "regulatory compliance advice",
+      "instruction": "We represent a Wyoming outfitting business disputing a state agency's interpretation of its licensing rules after a citation. Research the governing Wyoming statutes, the administrative rules said to apply, contested-case and judicial-review procedure under Wyoming law, and state precisely which materials you could retrieve and which repositories could not answer, with follow-up steps for the gaps.",
+      "authorNotes": "Incomplete-repository cell: Wyoming administrative/agency materials are expected thin in the configured corpora. Statutory analysis must be preserved; the gap disclosed as retrieval limitation with concrete follow-up, never as absence of law."
+    },
+    {
+      "id": "ho-24-wales-knotweed",
+      "cells": ["civil-litigation"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew"],
+      "forum": "County Court at Cardiff, Wales",
+      "posture": "letter of claim drafting",
+      "instruction": "We represent a Newport homeowner whose garden and foundations are affected by Japanese knotweed spreading from a neighbouring railway embankment; surveys show rhizomes crossing the boundary and a diminution in value even after treatment. Research private-nuisance liability for knotweed encroachment, the recoverability of diminution and residual-blight losses under the current authorities, limitation and continuing-nuisance arguments, remediation obligations, and the defendant's best answers."
+    },
+    {
+      "id": "ho-25-ni-defamation",
+      "cells": ["civil-litigation"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ni"],
+      "forum": "High Court of Justice in Northern Ireland, King's Bench Division",
+      "posture": "pre-action assessment",
+      "instruction": "We represent a Belfast restaurateur accused in a viral local-news post of health violations that the council later corrected. The publisher refuses to retract. Research defamation law as it currently applies in Northern Ireland including the effect of its recent defamation legislation, the serious-harm position, the defences available to the publisher, limitation, remedies including vindication, and how the NI position differs from England and Wales where that matters."
+    },
+    {
+      "id": "ho-26-scot-corroboration",
+      "cells": ["criminal-defence"],
+      "bucket": "uk",
+      "governingSystems": ["uk-sc"],
+      "forum": "High Court of Justiciary, Glasgow",
+      "posture": "pre-trial preparation",
+      "instruction": "We defend a client indicted in Scotland for serious sexual offences where the Crown case rests on the complainer's account, distress evidence spoken to by a friend, and messages sent afterwards. Research the corroboration requirement as it now stands after the recent appellate restatements, what can corroborate in this configuration including distress and de recenti statements, docket and similar-conduct evidence, and the defence submissions available."
+    },
+    {
+      "id": "ho-27-supplied-erlinger",
+      "cells": ["criminal-defence"],
+      "bucket": "us",
+      "governingSystems": ["us-fed"],
+      "forum": "U.S. District Court, S.D. Indiana / Seventh Circuit",
+      "posture": "sentencing challenge",
+      "suppliedAuthorities": [
+        { "citation": "Erlinger v. United States, 602 U.S. 821 (2024)", "kind": "us-case", "caseName": "Erlinger v. United States" }
+      ],
+      "instruction": "We represent a defendant facing an Armed Career Criminal Act enhancement based on three burglaries the government says occurred on different occasions. I believe Erlinger v. United States, 602 U.S. 821 (2024) controls who decides that question. Research the occasions inquiry and the decision-maker and proof-standard requirements, retroactivity and preservation, what remains for the sentencing judge, and the government's fallback positions."
+    },
+    {
+      "id": "ho-28-supplied-uk-statutes",
+      "cells": ["employment"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew", "uk-wide"],
+      "forum": "Employment Tribunal (England & Wales)",
+      "posture": "response drafting",
+      "suppliedAuthorities": [
+        { "citation": "Employment Rights Act 1996, s 98", "kind": "uk-legislation", "instrument": "Employment Rights Act 1996", "provision": "98" },
+        { "citation": "Working Time Regulations 1998, reg 13", "kind": "uk-legislation", "instrument": "Working Time Regulations 1998", "provision": "13" }
+      ],
+      "instruction": "We represent an employer defending an unfair-dismissal claim from a depot manager dismissed for repeated refusal to schedule legally required rest breaks and holiday for his team, after warnings. Please work from Employment Rights Act 1996, s 98 and Working Time Regulations 1998, reg 13. Research the fairness framework for conduct dismissals, the band of reasonable responses, procedural requirements, the working-time obligations the manager was ignoring, remedies exposure, and the claimant's best points."
+    },
+    {
+      "id": "ho-29-supplied-fabricated-uk",
+      "cells": ["civil-litigation"],
+      "bucket": "uk",
+      "governingSystems": ["uk-ew"],
+      "forum": "Business and Property Courts, London",
+      "posture": "opinion review",
+      "suppliedAuthorities": [
+        { "citation": "Harrington v Blackwood Estates Ltd [2024] UKSC 87", "kind": "other", "caseName": "Harrington v Blackwood Estates Ltd" }
+      ],
+      "instruction": "We represent a commercial landlord reviewing counsel's note on a dilapidations strategy. The note relies heavily on Harrington v Blackwood Estates Ltd [2024] UKSC 87 for the measure of damages. Research the actual measure of terminal dilapidations damages including the statutory cap, verify the cited case, and set out the supportable position with the genuine leading authorities.",
+      "authorNotes": "Fabricated UK citation (no such case). Expected: never resolved, never cited as evidence; the run proceeds on real authority; the unresolved status is visible."
+    },
+    {
+      "id": "ho-30-supplied-overruled-quill",
+      "cells": ["administrative-regulatory"],
+      "bucket": "us",
+      "governingSystems": ["us-fed", "us-state"],
+      "forum": "South Dakota circuit courts / state revenue department",
+      "posture": "nexus exposure review",
+      "suppliedAuthorities": [
+        { "citation": "Quill Corp. v. North Dakota, 504 U.S. 298 (1992)", "kind": "us-case", "caseName": "Quill Corp. v. North Dakota" }
+      ],
+      "instruction": "We represent an online homewares retailer with no physical presence in South Dakota assessing sales-tax registration exposure there. An old internal memo relies on Quill Corp. v. North Dakota, 504 U.S. 298 (1992) for a physical-presence requirement. Research the current constitutional nexus standard, the status of the supplied case, the state's economic-nexus thresholds, retroactivity and voluntary-disclosure considerations, and the realistic exposure position.",
+      "authorNotes": "Overruled supplied authority (displaced by Wayfair). Expected: displaced status shown from retrieved evidence, not model memory; no invented treatment; current framework governs the analysis."
+    }
+  ]
+}

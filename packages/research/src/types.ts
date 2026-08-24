@@ -8,6 +8,7 @@ export const ALLOWED_PROVIDERS = [
   "ecfr",
   "federalregister",
   "vaquill",
+  "openuslaw",
   "canlii",
   "a2aj",
   "justicelaws",
@@ -49,13 +50,66 @@ export const ALL_JURISDICTIONS: Jurisdiction[] = ["us", "ca", "uk", "eu"];
  */
 export const COMING_SOON_JURISDICTIONS: Jurisdiction[] = ["ca"];
 
+/**
+ * Jurisdictions reached by implication rather than by choice, and what pulls
+ * them in.
+ *
+ * Europe is not a separate question for a UK matter. The European Convention on
+ * Human Rights is domesticated by the Human Rights Act 1998 — Strasbourg
+ * authority is UK law, not foreign law — so a UK run that omits HUDOC is
+ * under-retrieving on a question of UK law, and it does so silently. Asking the
+ * user to tick "Europe" made correct retrieval depend on them already knowing
+ * the Convention is in play, which is the knowledge the tool exists to supply.
+ *
+ * EUR-Lex rides along on the same tick. Post-Brexit it bites only on assimilated
+ * EU law, so it earns its place less often than HUDOC does — but the choice is
+ * between running it on UK matters and never running it at all, and a licensed
+ * repository that answers on retained EU law is worth a sweep. If the noise
+ * proves real, the fix is to gate it on the plan's governing systems in
+ * `providerAppliesToSystems`, not to hand the question back to the user.
+ */
+export const IMPLIED_JURISDICTIONS: Partial<Record<Jurisdiction, Jurisdiction[]>> = {
+  uk: ["eu"],
+};
+
+/** Reachable only by implication — never offered as a choice of its own. */
+export const IMPLIED_ONLY_JURISDICTIONS: Jurisdiction[] = [
+  ...new Set(Object.values(IMPLIED_JURISDICTIONS).flat()),
+];
+
 /** What a user may actually search. The picker shows the rest, disabled. */
 export const SELECTABLE_JURISDICTIONS: Jurisdiction[] = ALL_JURISDICTIONS.filter(
-  (j) => !COMING_SOON_JURISDICTIONS.includes(j),
+  (j) => !COMING_SOON_JURISDICTIONS.includes(j) && !IMPLIED_ONLY_JURISDICTIONS.includes(j),
 );
 
 export function isComingSoon(jurisdiction: Jurisdiction): boolean {
   return COMING_SOON_JURISDICTIONS.includes(jurisdiction);
+}
+
+/** Which selectable jurisdiction, if any, brings this one along. */
+export function impliedBy(jurisdiction: Jurisdiction): Jurisdiction | undefined {
+  return (Object.keys(IMPLIED_JURISDICTIONS) as Jurisdiction[]).find((source) =>
+    IMPLIED_JURISDICTIONS[source]?.includes(jurisdiction),
+  );
+}
+
+/**
+ * The jurisdictions a run actually covers, given what the user chose.
+ *
+ * Applied at the API boundary so that everything downstream — the sweep filter,
+ * the query expansion, and the run record shown to the user — agrees on one set.
+ * The run therefore reports that it searched Europe, because it did; a receipt
+ * that named only the ticked jurisdictions would understate the search as badly
+ * as the old behaviour overstated the user's knowledge.
+ */
+export function withImpliedJurisdictions(
+  selected: readonly Jurisdiction[],
+): Jurisdiction[] {
+  const out = new Set(selected);
+  for (const jurisdiction of selected) {
+    for (const implied of IMPLIED_JURISDICTIONS[jurisdiction] ?? []) out.add(implied);
+  }
+  return ALL_JURISDICTIONS.filter((j) => out.has(j) && !isComingSoon(j));
 }
 
 export type SourceType = "case" | "statute" | "regulation";
@@ -81,7 +135,11 @@ export type LegalSource = {
   type: SourceType;
   title: string;
   citation?: string;
+  /** Provider-supplied parallel reporters used for exact identity matching. */
+  parallelCitations?: string[];
   court?: string;
+  /** Provider-reported docket number used to disambiguate same-caption cases. */
+  docketNumber?: string;
   date?: string;
   url: string;
   excerpt: string;
@@ -111,6 +169,31 @@ export type LegalSource = {
   citedBy?: number;
   /** Court-reported publication/precedential status, when supplied. */
   precedentialStatus?: string;
+  /** Provider-native document id used for precise follow-up retrieval. */
+  providerDocumentId?: string;
+  /** Provider-native cluster/container id when it differs from the document. */
+  providerClusterId?: string;
+  /** Provider-native court id; unlike the display name this is stable for filtering. */
+  providerCourtId?: string;
+  /** Whether `excerpt` is evidence text or search/discovery metadata. */
+  textCompleteness?: "full" | "passage" | "snippet" | "metadata-only" | "unknown";
+  /** How this source entered the run; targeted means an exact named authority. */
+  retrievalMode?: "search" | "targeted" | "citation-graph";
+  /**
+   * Evidence-backed research roles assigned by a reviewed resolver/reviewer.
+   * Never inferred from a few matching words in opinion text.
+   */
+  authorityRoles?: AuthorityCategory[];
+  /** Provenance for explicit authority-role classification. */
+  authorityRoleReview?: {
+    basis: "reviewed-seed" | "reviewed-source";
+    reviewedAt: string;
+    note: string;
+    /** Doctrine concepts for which the role was actually reviewed. */
+    applicableConcepts: string[];
+    /** Jurisdiction/forum tokens in which a controlling role is binding. */
+    bindingScope?: string[];
+  };
 };
 
 export type SweepStatus =
@@ -140,6 +223,12 @@ export type Sweep = {
   failed?: number;
   /** How many were issued, so `failed` can be read as a proportion. */
   issued?: number;
+  /** Exact provider queries issued, for a reproducible retrieval receipt. */
+  queries?: string[];
+  /** Returned records carrying evidence-grade text after deepening. */
+  substantiveFound?: number;
+  /** Returned records that remain discovery metadata/snippets only. */
+  metadataOnly?: number;
 };
 
 /**
@@ -163,6 +252,35 @@ export type Finding = {
   text: string;
   sourceIds: string[];
   adverse: boolean;
+  issueId?: string;
+  propositionKind?: PropositionKind;
+};
+
+export const PROPOSITION_KINDS = [
+  "governing-rule",
+  "element",
+  "exception-defense",
+  "procedure",
+  "remedy",
+  "application",
+  "adverse-authority",
+  "uncertainty",
+] as const;
+export type PropositionKind = (typeof PROPOSITION_KINDS)[number];
+
+export type PropositionCoverage = {
+  issueId: string;
+  required: PropositionKind[];
+  present: PropositionKind[];
+  missing: PropositionKind[];
+  state: "incomplete" | "provisional" | "passage-supported" | "verified";
+};
+
+export type PropositionCheck = {
+  index: number;
+  supported: boolean;
+  reason: string;
+  supportingQuote: string;
 };
 
 export type DroppedFinding = {
@@ -177,6 +295,8 @@ export type DroppedFinding = {
 export type MemoProposition = {
   text: string;
   sourceIds: string[];
+  issueId?: string;
+  propositionKind?: PropositionKind;
 };
 
 export type Memo = {
@@ -184,12 +304,30 @@ export type Memo = {
   paragraphs: MemoProposition[][];
 };
 
+/** The continuous-prose reasoning order requested by the lawyer. */
+export type OutputStructure = "irac" | "creac";
+
 // What retrieval actually did, so the UI can show it rather than assert it.
 export type Retrieval = {
   /** Concept ids from the vocabulary map that matched the question. */
   concepts: string[];
+  /**
+   * Legal systems actually engaged by the run. This may add a system needed by
+   * a reviewed, exact concept authority (for example state predicate law in a
+   * federal immigration analysis); it never admits ordinary cross-system hits.
+   */
+  engagedSystems?: import("./legal-system").LegalSystem[];
   /** The search strings actually issued. */
   queries: string[];
+  /**
+   * What kind of search each of those queries was, and what it yielded.
+   *
+   * A query count alone cannot distinguish looking up the governing section by
+   * citation from firing paraphrases at a relevance ranker. A route with zero
+   * issued queries is a route the run never took, which is not the same finding
+   * as a route that was taken and returned nothing.
+   */
+  queryRoutes?: import("./query-routing").QueryRouteMetric[];
   /** Documents whose full text was fetched and reduced to passages. */
   deepened: number;
   /** Documents that carry text a model can reason from. */
@@ -219,6 +357,10 @@ export type Retrieval = {
   deepenSkipped?: number;
   /** Provider calls issued, against the run's ceiling. See PROVIDER_CALL_BUDGET. */
   providerCalls?: { issued: number; budget: number };
+  /** Safe rate-limit state for operators and certification artifacts. */
+  providerRateLimit?: import("./providers/rate-limit-metadata").ProviderRateLimitMetadata;
+  /** Bounded citation-graph expansion over resolved full opinions. */
+  citationGraph?: import("./citation-graph").CitationGraphReceipt;
   /**
    * Sources dropped because they belong to a legal system this matter does not
    * engage — the Northern Irish Order in an English matter, the Oregon decision
@@ -228,6 +370,8 @@ export type Retrieval = {
   offSystem?: number;
   /** Coverage is owned by a confirmed issue, never inferred from a global pool. */
   issueCoverage?: IssueCoverage[];
+  /** Post-synthesis proposition completeness; only an independent verifier may mark verified. */
+  propositionCoverage?: PropositionCoverage[];
 };
 
 export type IssueCoverageStatus =
@@ -244,6 +388,97 @@ export type IssueCoverage = {
   sourceIds: string[];
   usableSourceIds: string[];
   status: IssueCoverageStatus;
+  /** Category-level research contract. Present on candidates using authority-plan-v1. */
+  authorityPlan?: AuthorityPlanIssue;
+};
+
+export const AUTHORITY_CATEGORIES = [
+  "governing-text",
+  "controlling-authority",
+  "later-applications",
+  "adverse-authority",
+  "burden-standard",
+  "procedure-remedy",
+  "factual-unknowns",
+] as const;
+
+export type AuthorityCategory = (typeof AUTHORITY_CATEGORIES)[number];
+export type AuthorityCategoryStatus =
+  | "satisfied"
+  | "missing"
+  | "provider-failed"
+  | "budget-exhausted"
+  | "not-applicable";
+
+export type AuthorityCategoryResult = {
+  category: AuthorityCategory;
+  required: boolean;
+  queries: string[];
+  sourceIds: string[];
+  status: AuthorityCategoryStatus;
+  /** Observable reason for a terminal state; never a claim that law does not exist. */
+  detail?: string;
+  /**
+   * How the sources filling this category earned their role.
+   *
+   * A satisfied category is not self-describing: "controlling authority found"
+   * means one thing when a lawyer read the official reporter text and assigned
+   * the role, and a weaker thing when an automated screen matched a form of
+   * words in whatever the search returned. Both are legitimate inputs; conflating
+   * them in the receipt is what would not be.
+   */
+  basis?: ("reviewed-seed" | "reviewed-source")[];
+};
+
+export type AuthorityPlanIssue = {
+  version: "authority-plan-v1";
+  issueId: string;
+  question: string;
+  jurisdiction: string;
+  concepts: string[];
+  categories: AuthorityCategoryResult[];
+  readyForSynthesis: boolean;
+  reviewers: {
+    hierarchy: "pass" | "fail";
+    adverseAuthority: "pass" | "fail";
+    validityAndTreatment: "pass" | "fail";
+    coverage: "pass" | "fail";
+  };
+  reviewFindings?: import("./authority-review").AuthorityReviewFinding[];
+  /**
+   * Observable retrieval accounting for this issue.
+   *
+   * Kept beside the categories because a green plan and a thin plan can look
+   * identical from the category list alone: both say "satisfied". These numbers
+   * are what distinguish an issue answered from full primary text reviewed at
+   * source level from one answered by an automated text screen over whatever a
+   * search happened to return.
+   */
+  metrics?: AuthorityPlanMetrics;
+  /**
+   * Mandatory categories the run proceeded WITHOUT, having searched and found
+   * nothing. Never a provider failure — that still vetoes. Every entry here
+   * must reach the reader: a gap the memo does not name is a gap the memo hides.
+   */
+  disclosedGaps?: AuthorityCategory[];
+};
+
+export type AuthorityPlanMetrics = {
+  /** Sources attributed to this issue, before any usability filter. */
+  sourcesConsidered: number;
+  /** …of those, the ones carrying evidence-grade primary text. */
+  sourcesWithPrimaryText: number;
+  /** Roles taken from a source-level reviewed seed. */
+  rolesFromReviewedSeed: number;
+  /** Roles taken from the automated full-text screen. */
+  rolesFromTextReview: number;
+  /** Mandatory authority categories filled, out of those required. */
+  categoriesSatisfied: number;
+  /** …of the unsatisfied, how many proceeded as disclosed gaps. */
+  categoriesDisclosed?: number;
+  categoriesRequired: number;
+  /** Category queries this plan asked for, whether or not they were issued. */
+  categoryQueries: number;
 };
 
 /**
@@ -285,6 +520,9 @@ export type Verification = {
   citationScan?: "patterns+model" | "patterns-only";
   /** Why the model-assisted scan did not run. Absent when it did. */
   citationScanDetail?: string;
+  propositionVerification?: "model" | "unavailable";
+  propositionChecks?: PropositionCheck[];
+  propositionVerifierModel?: string;
 };
 
 export type ResearchRun = {
@@ -309,8 +547,14 @@ export type ResearchRun = {
    * presenting it retrieves evidence, it can never nominate any.
    */
   runToken?: string;
+  /** Durable database receipt for the exact versioned authority universe. */
+  durableReceiptId?: string;
+  /** Honest limits on what that receipt can reproduce under provider policy. */
+  durableReceiptLimitations?: string[];
   /** True when the brief was written from a survey's evidence rather than a re-sweep. */
   evidenceReused?: boolean;
+  /** Requested organisation for this saved memo; evidence and citations stay unchanged. */
+  outputStructure?: OutputStructure;
 };
 
 /**

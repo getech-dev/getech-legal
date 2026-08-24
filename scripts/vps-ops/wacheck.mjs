@@ -1,0 +1,11 @@
+import pg from 'pg';
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,application_name:'wa-rcw-check'});
+const a=await pool.query("select stable_id,byte_length,source_url from authority_raw_objects where source_id='us-wa-rcw-archive' order by stable_id");
+console.log('archive editions:',a.rowCount);
+console.log('first 3:'); a.rows.slice(0,3).forEach(r=>console.log('  ',r.stable_id,r.byte_length,r.source_url));
+console.log('last 5:'); a.rows.slice(-5).forEach(r=>console.log('  ',r.stable_id,r.byte_length,r.source_url));
+const w=await pool.query("select stable_id,byte_length,content_type,source_url from authority_raw_objects where source_id='us-wa-wac-current' order by stable_id limit 3");
+console.log('wac-current sample:'); w.rows.forEach(r=>console.log('  ',r.stable_id,r.byte_length,r.content_type));
+const s=await pool.query("select id,corpus_type,official_url,history_note from authority_sources where id in ('us-wa-rcw','us-wa-rcw-archive','us-wa-wac-current')");
+s.rows.forEach(r=>console.log('SRC',r.id,'|',r.corpus_type,'|',r.official_url,'|',r.history_note));
+await pool.end();

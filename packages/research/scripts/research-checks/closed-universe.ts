@@ -209,6 +209,77 @@ export async function run(): Promise<void> {
     1,
   );
   invariant(
+    "a limitation-of-liability subject description is not mistaken for precedent treatment",
+    verifyMemo(
+      {
+        title: "t",
+        paragraphs: [[{
+          text: "The decision concerns a maritime limitation-of-liability proceeding, not employment leave.",
+          sourceIds: [usCase.id],
+        }]],
+      },
+      EVIDENCE.map((source) => source.id === usCase.id
+        ? { ...source, excerpt: "The vessel owner brought a limitation-of-liability proceeding concerning a deckhand's maritime injury." }
+        : source),
+    ).memo?.paragraphs[0]?.length ?? 0,
+    1,
+  );
+  for (const text of [
+    "The following decisions establish the governing rule.",
+    "It follows that the court must apply the statutory test.",
+    "Relief is available in a limited number of cases.",
+    "The court follows a de novo standard of review.",
+    "The decision follows from the statute's plain text.",
+    "The decision limits damages to actual loss.",
+    "The case was limited to breach-of-contract claims.",
+    "The statement of facts is followed by the court's analysis.",
+    "Oral argument was followed by the court's questioning.",
+    "The opinion distinguishes ordinary negligence from gross negligence.",
+    "The distinguishing feature of the decision is the venue analysis.",
+    "The court must distinguish the two standards.",
+    "The court overruled the objection.",
+    "The burden is reversed by the decision.",
+    "The reverse mortgage issue is before the court.",
+    "The court followed the opinion of counsel.",
+    "The court followed the decision-making framework in the guidelines.",
+    "The statute superseded the earlier common-law rule.",
+  ]) {
+    invariant(
+      `ordinary legal prose is not mistaken for precedent treatment: ${text}`,
+      verifyMemo(
+        { title: "t", paragraphs: [[{ text, sourceIds: [usCase.id] }]] },
+        EVIDENCE,
+      ).memo?.paragraphs[0]?.length ?? 0,
+      1,
+    );
+  }
+  invariant(
+    "a passive limitation-of-precedent claim is still detected",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The earlier decision was limited by the later court.", sourceIds: [usCase.id] }]] },
+      EVIDENCE,
+    ).dropped.length,
+    1,
+  );
+  for (const text of [
+    "This precedent has been narrowly limited in later cases.",
+    "The authority was subsequently followed by later courts.",
+    "Courts have consistently followed this precedent.",
+    "The court followed Smith.",
+    "The panel distinguished Brown.",
+    "The court overruled Smith in its 2019 term without citing authority.",
+    "The panel distinguished Brown v. Board because the facts differed.",
+  ]) {
+    invariant(
+      `realistic ambiguous-verb treatment remains detected: ${text}`,
+      verifyMemo(
+        { title: "t", paragraphs: [[{ text, sourceIds: [usCase.id] }]] },
+        EVIDENCE,
+      ).dropped.length,
+      1,
+    );
+  }
+  invariant(
     "a negated treatment verb cannot support the opposite claim",
     verifyMemo(
       { title: "t", paragraphs: [[{ text: "The later court overruled the earlier authority.", sourceIds: [usCase.id] }]] },
@@ -216,6 +287,72 @@ export async function run(): Promise<void> {
     ).dropped.length,
     1,
   );
+  invariant(
+    "a padded refusal to overrule cannot support an overruling claim",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The court overruled Smith.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id
+        ? { ...source, excerpt: "We decline, for the reasons that follow and consistent with settled principles of stare decisis, to overrule Smith." }
+        : source),
+    ).dropped.length,
+    1,
+  );
+  invariant(
+    "an unrelated earlier treatment word cannot hijack the claimed treatment verb",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "Although we declined to overrule it, the panel distinguished the controlling authority.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id
+        ? { ...source, excerpt: "We overrule Smith because its rule is incompatible with the statute." }
+        : source),
+    ).dropped.length,
+    1,
+  );
+  invariant(
+    "actorless passive source treatment can support the corresponding claim",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The court overruled Smith.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id ? { ...source, excerpt: "Smith is overruled." } : source),
+    ).memo?.paragraphs[0]?.length ?? 0,
+    1,
+  );
+  invariant(
+    "pronoun-only source treatment cannot guess the concrete treated authority",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The court overruled Smith.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id ? { ...source, excerpt: "Smith supplied the governing rule. We now overrule it." } : source),
+    ).dropped.length,
+    1,
+  );
+  invariant(
+    "treatment of a different named case cannot support the claimed case treatment",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The court overruled Smith.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id ? { ...source, excerpt: "We overrule Doe." } : source),
+    ).dropped.length,
+    1,
+  );
+  invariant(
+    "not hesitate to overrule is affirmative rather than a negated treatment",
+    verifyMemo(
+      { title: "t", paragraphs: [[{ text: "The court overruled Smith.", sourceIds: [usCase.id] }]] },
+      EVIDENCE.map((source) => source.id === usCase.id ? { ...source, excerpt: "Smith is unsound. We did not hesitate to overrule Smith." } : source),
+    ).memo?.paragraphs[0]?.length ?? 0,
+    1,
+  );
+  for (const { claim, excerpt } of [
+    { claim: "The court overruled Smith.", excerpt: "Smith hasn't been overruled." },
+    { claim: "The court overruled Smith.", excerpt: "The court didn't overrule Smith." },
+    { claim: "The court followed Smith.", excerpt: "We no longer follow Smith." },
+  ]) {
+    invariant(
+      `contracted or no-longer negation cannot support treatment: ${excerpt}`,
+      verifyMemo(
+        { title: "t", paragraphs: [[{ text: claim, sourceIds: [usCase.id] }]] },
+        EVIDENCE.map((source) => source.id === usCase.id ? { ...source, excerpt } : source),
+      ).dropped.length,
+      1,
+    );
+  }
 
   heading("The gate never fails open when the extractor is unavailable");
   group("fail-safe");

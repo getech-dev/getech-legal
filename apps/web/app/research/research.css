@@ -181,8 +181,9 @@
   align-items: center;
   gap: 10px;
   margin: 0 14px;
-  padding-top: 11px;
+  padding: 9px 4px 0;
   border-top: 1px solid var(--navy-line);
+  opacity: 0.72;
 }
 .rs-avatar {
   display: grid;
@@ -358,8 +359,9 @@
 /* Empty state: greeting and box are ONE unit, centred, floating above middle. */
 .rs-centre {
   margin: auto;
-  width: min(680px, calc(100% - 64px));
-  padding-bottom: 8vh;
+  width: min(880px, calc(100% - 64px));
+  padding: 32px 0 6vh;
+  transform: translateY(44px);
   animation: lw-rise-in 0.5s var(--ease) backwards;
 }
 .rs-greet {
@@ -392,11 +394,12 @@
   scrollbar-color: var(--card-line) transparent;
 }
 .rs-measure {
-  width: min(760px, 100%);
+  width: min(900px, 100%);
   margin: 0 auto;
 }
 .rs-dock {
-  padding: 8px 32px 22px;
+  padding: 10px 32px 18px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 18px);
 }
 .rs-card {
   margin-top: 16px;
@@ -427,13 +430,13 @@
 .rs-composer {
   /* The scope panel is positioned against the composer, not the page. */
   position: relative;
-  padding: 18px 20px 12px;
-  border: 1px solid rgba(19, 26, 43, 0.05);
-  border-radius: 18px;
+  padding: 20px 22px 13px;
+  border: 1px solid rgba(19, 26, 43, 0.08);
+  border-radius: 20px;
   background: var(--card);
   box-shadow:
     0 1px 2px rgba(19, 26, 43, 0.04),
-    0 18px 44px rgba(19, 26, 43, 0.07);
+    0 14px 36px rgba(19, 26, 43, 0.06);
   transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 /* Focus lifts the whole box a little — it does not draw a halo. */
@@ -449,15 +452,49 @@
 .rs-composer textarea {
   display: block;
   width: 100%;
-  min-height: 58px;
+  min-height: 72px;
+  max-height: min(38vh, 360px);
   resize: none;
   border: 0;
   background: none;
   color: var(--ink);
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.5;
   outline: none;
+  padding-right: 14px;
+  scrollbar-width: none;
+}
+.rs-composer textarea::-webkit-scrollbar {
+  display: none;
+}
+.rs-question-wrap {
+  position: relative;
+}
+.rs-question-thumb {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 5px;
+  border-radius: 999px;
+  background: rgba(83, 88, 98, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s var(--ease), background 0.16s var(--ease);
+}
+.rs-question-wrap:hover .rs-question-thumb,
+.rs-question-thumb.is-visible {
+  opacity: 1;
+}
+.rs-question-wrap:hover .rs-question-thumb.is-visible {
+  background: rgba(83, 88, 98, 0.4);
+}
+.rs-centre .rs-composer textarea {
+  min-height: 132px;
+}
+.rs-dock .rs-composer textarea {
+  min-height: 64px;
+  max-height: min(28vh, 220px);
 }
 .rs-file-input {
   position: absolute;
@@ -524,11 +561,106 @@
   margin-top: 8px;
 }
 .rs-composer-privacy {
-  margin: 0;
-  padding: 0 13px 10px;
+  margin: 8px 0 0;
+  padding: 0 4px;
   color: var(--rs-muted);
   font-size: 0.69rem;
   line-height: 1.35;
+}
+.rs-capacity {
+  margin: 14px 6px 0;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--card-line);
+  color: var(--ink-3);
+}
+.rs-capacity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rs-capacity-head strong {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.rs-capacity-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  color: var(--ink-4);
+}
+.rs-capacity-head button:hover,
+.rs-capacity-head button:focus-visible {
+  background: #f3f0e6;
+  color: var(--ink-2);
+}
+.rs-capacity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+.rs-capacity-grid > div {
+  min-width: 0;
+  padding: 3px 16px 4px;
+  border-left: 1px solid var(--card-line-soft);
+}
+.rs-capacity-grid > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.rs-capacity-grid span,
+.rs-capacity-grid b,
+.rs-capacity-grid small {
+  display: block;
+}
+.rs-capacity-grid span {
+  margin-bottom: 3px;
+  font-size: 9.5px;
+  color: var(--ink-4);
+}
+.rs-capacity-grid b {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+}
+.rs-capacity-grid small {
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--ink-4);
+}
+.rs-capacity-provider.is-ready {
+  border-left-color: rgba(73, 128, 91, 0.28);
+}
+.rs-capacity-provider.is-ready b {
+  color: #376c49;
+}
+.rs-capacity-provider.is-wait {
+  margin-block: -4px;
+  padding-block: 7px;
+  border-left-color: rgba(166, 111, 59, 0.42);
+  border-radius: 0 8px 8px 0;
+  background: rgba(250, 244, 230, 0.72);
+}
+.rs-capacity-provider.is-wait b {
+  color: #8a552c;
+}
+.rs-capacity > p {
+  margin: 9px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--ink-4);
+}
+.rs-capacity > p.is-error {
+  color: #9b3e32;
 }
 /* Media / voice cluster. Same weight as claude.ai's — quiet until hovered. */
 .rs-tool {
@@ -582,6 +714,9 @@
 }
 .rs-scope b {
   font-weight: 550;
+}
+.rs-scope-short {
+  display: none;
 }
 .rs-scope-car {
   color: var(--ink-4);
@@ -698,6 +833,18 @@
   border-radius: 999px;
   padding: 1px 6px;
 }
+/* Carried by another jurisdiction rather than chosen. Inert like `.soon`, but
+   it ticks and unticks with its carrier, so it keeps full-strength text — it is
+   a live part of the search, not a roadmap entry. */
+.rs-scope-opt.implied,
+.rs-scope-opt.implied:hover {
+  background: transparent;
+  cursor: default;
+}
+.rs-scope-opt.implied .rs-scope-box {
+  opacity: 0.55;
+}
+
 .rs-scope-all {
   display: block;
   width: 100%;
@@ -711,6 +858,28 @@
 }
 .rs-scope-all:hover {
   background: #f7f5ee;
+}
+
+/* A preference, not a legal conclusion: controls the prose order of the next
+   memo and stays alongside the jurisdiction scope. */
+.rs-structure select {
+  height: 30px;
+  padding: 0 27px 0 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.rs-structure select:hover:not(:disabled),
+.rs-structure select:focus-visible {
+  border-color: var(--brass);
+  outline: none;
+}
+.rs-structure select:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 /* No margin-left:auto here — .rs-tool-right already pushes the whole right
    cluster over, and a second auto margin would split send off from the icons. */
@@ -1123,6 +1292,14 @@ button.rs-sweepline:hover {
   letter-spacing: -0.015em;
   line-height: 1.35;
 }
+.rs-memo-structure {
+  margin: 9px 0 -2px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
 .rs-memo-meta {
   margin-top: 7px;
   font-family: var(--mono);
@@ -1132,6 +1309,7 @@ button.rs-sweepline:hover {
   color: var(--ink-4);
 }
 .rs-memo-body {
+  max-width: 72ch;
   margin-top: 17px;
 }
 .rs-memo-body p {
@@ -1349,6 +1527,14 @@ button.rs-sweepline:hover {
 }
 .rs-attrib a:hover {
   text-decoration-color: currentColor;
+}
+/* The mandatory closing caveat. Prescribed wording, so NOT uppercased, and it
+   is the last thing in the results column — quiet but fully readable. */
+.rs-caveat {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-3);
 }
 
 /* ------------------------------------------------- the desk: light, closed
@@ -1683,6 +1869,7 @@ button.rs-sweepline:hover {
     width: 100%;
     margin: auto 0;
     padding: 24px 14px 10vh;
+    transform: translateY(16px);
   }
   .rs-access-card {
     padding: 24px 18px;
@@ -1717,8 +1904,31 @@ button.rs-sweepline:hover {
     min-height: 72px;
     font-size: 16px;
   }
+  .rs-centre .rs-composer textarea {
+    min-height: 100px;
+  }
   .rs-composer-row {
-    gap: 7px;
+    gap: 5px;
+  }
+  .rs-capacity-grid {
+    grid-template-columns: 1fr;
+  }
+  .rs-capacity-grid > div,
+  .rs-capacity-grid > div:first-child {
+    padding: 9px 0;
+    border-top: 1px solid var(--card-line-soft);
+    border-left: 0;
+  }
+  .rs-capacity-grid > div:first-child {
+    border-top: 0;
+  }
+  .rs-capacity-provider.is-wait {
+    margin: 0;
+    padding: 9px 10px;
+    border-radius: 8px;
+  }
+  .rs-capacity {
+    margin-inline: -5px;
   }
   .rs-tool[aria-disabled="true"] {
     display: none;
@@ -1727,14 +1937,36 @@ button.rs-sweepline:hover {
     display: none;
   }
   .rs-scope {
-    max-width: 160px;
+    max-width: 112px;
     min-height: 36px;
-    padding-inline: 10px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .rs-scope-long {
+    display: none;
+  }
+  .rs-scope-short {
+    display: block;
   }
   .rs-scope b {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .rs-structure select {
+    width: 108px;
+    height: 36px;
+    padding-left: 9px;
+    font-size: 11.5px;
+  }
+  .rs-tool {
+    width: 28px;
+    height: 36px;
+  }
+  .rs-send {
+    width: 30px;
+    height: 36px;
+    margin-left: 0;
   }
   .rs-scope-menu {
     right: 0;

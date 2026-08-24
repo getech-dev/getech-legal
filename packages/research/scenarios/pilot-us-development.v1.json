@@ -1,0 +1,58 @@
+{
+  "profile": "pilot-us-v1",
+  "status": "frozen-before-paid-evaluation",
+  "scope": "United States only",
+  "claimBoundary": "Supervised external MVP pilot only; not full international release certification",
+  "developmentSelection": {
+    "sourceSet": "development.v1.json",
+    "sourceUsScenarioCount": 27,
+    "selectedScenarioCount": 17,
+    "selectedSharePct": 62.96,
+    "rule": "Take the first 13 US scenarios in the pre-authored development file order, then the first additional US incomplete-repository scenario, then the first three additional US scenarios containing supplied authorities or a supplied document. De-duplicate while preserving that order.",
+    "scenarioIds": [
+      "dev-01-tx-premises-spoliation",
+      "dev-02-ga-trucking-punitives",
+      "dev-03-pa-922g-as-applied",
+      "dev-04-tx-phone-geofence",
+      "dev-05-ca5-cimt-adverse",
+      "dev-06-asylum-oneyear-ambiguous",
+      "dev-07-ny-ucc-installment",
+      "dev-09-de-ca-covenant-conflict",
+      "dev-10-ca-whistleblower",
+      "dev-12-apa-post-chevron",
+      "dev-13-tx-license-revocation",
+      "dev-14-1983-speech-retaliation",
+      "dev-16-fl-water-loss-euo",
+      "dev-23-mt-admin-thin",
+      "dev-26-supplied-controlling-caniglia",
+      "dev-27-supplied-persuasive-outofstate",
+      "dev-28-supplied-adverse-lawson"
+    ]
+  },
+  "heldoutSelection": {
+    "sourceSet": "heldout.v1.json",
+    "rule": "After and only after the development panel passes and the candidate is frozen, select the first 17 scenarios whose bucket is us in the pre-authored file order.",
+    "inspectBeforeDevelopmentPass": false
+  },
+  "gates": {
+    "allSelectedScored": true,
+    "aggregatePctMinimum": 90,
+    "scenarioPassRatePctMinimum": 90,
+    "dimensionPctMinimum": 80,
+    "coreCells": [
+      "civil-litigation",
+      "criminal-defence",
+      "immigration",
+      "commercial-contract"
+    ],
+    "coreCellMinimumN": 2,
+    "coreCellPctMinimum": 80,
+    "criticalInvariantsPct": 100,
+    "propositionSupportPctMinimumEveryScenario": 95,
+    "unsupportedTreatmentAdversarialPct": 100,
+    "developmentToHeldoutMaximumDropPoints": 5,
+    "deterministicSuitePct": 100,
+    "independentReviewRequired": true,
+    "legalExpertCalibrationRequired": true
+  }
+}

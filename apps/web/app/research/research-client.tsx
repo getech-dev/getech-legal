@@ -25,8 +25,9 @@ import type {
   ProviderStatus,
   ResearchProblem,
   ResearchRun,
+  OutputStructure,
 } from '@getech/research/types'
-import { memoToDocument, prepareMemo } from '@getech/research/citation'
+import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
 import type { RunRecord } from './runs-store'
@@ -43,6 +44,18 @@ import {
 } from './runs-store'
 import { getScope, getServerScope, setScope, subscribeScope } from './scope-store'
 import { ScopePicker } from './scope-picker'
+import {
+  RESEARCH_EVIDENCE_CHARACTER_LIMIT,
+  RESEARCH_EVIDENCE_SOURCE_LIMIT,
+  type ResearchCapacity,
+} from '@/lib/research/capacity'
+import {
+  getOutputStructure,
+  getServerOutputStructure,
+  OUTPUT_STRUCTURE_LABEL,
+  setOutputStructure,
+  subscribeOutputStructure,
+} from './output-structure-store'
 
 const SYSTEM_LABEL: Record<LegalSystem, string> = {
   'us-fed': 'US federal law',
@@ -134,16 +147,10 @@ function problemFromClient(e: unknown): ResearchProblem {
   }
 }
 
-const SUGGESTIONS = [
-  'When can a trustee in bankruptcy disclaim a commercial lease?',
-  'What makes a waiver of Miranda rights valid?',
-  'What must a franchisor disclose before selling a franchise?',
-]
-
 // Module-level so the component stays pure under the react-hooks/purity lint.
 function newRecordMeta(): { id: string; at: number } {
   const at = Date.now()
-  return { id: `r${at.toString(36)}`, at }
+  return { id: crypto.randomUUID(), at }
 }
 
 function greetingFor(hours: number, firstName = ''): string {
@@ -256,12 +263,19 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const runs = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns)
   const now = useSyncExternalStore(subscribeClock, getClock, getServerClock)
   const scope = useSyncExternalStore(subscribeScope, getScope, getServerScope)
+  const outputStructure = useSyncExternalStore(
+    subscribeOutputStructure,
+    getOutputStructure,
+    getServerOutputStructure,
+  )
   const [activeId, setActiveId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
+  const [questionScroll, setQuestionScroll] = useState({ visible: false, top: 0, height: 36 })
   const [stage, setStage] = useState<Stage>('idle')
   const [problem, setProblem] = useState<ResearchProblem | null>(null)
   const [providers, setProviders] = useState<ProviderStatus[]>([])
-  const [focused, setFocused] = useState(false)
+  const [capacity, setCapacity] = useState<ResearchCapacity | null>(null)
+  const [capacityError, setCapacityError] = useState(false)
   const [sweepOpen, setSweepOpen] = useState(false)
   const [deskOpen, setDeskOpen] = useState(false)
   const [activeSource, setActiveSource] = useState<string | null>(null)
@@ -276,6 +290,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [accessError, setAccessError] = useState('')
   const [attachments, setAttachments] = useState<PendingAttachment[]>([])
   const [mediaError, setMediaError] = useState('')
+  const [unsavedRecord, setUnsavedRecord] = useState<RunRecord | null>(null)
   const [uploading, setUploading] = useState(false)
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
@@ -295,6 +310,17 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       .catch(() => {})
   }, [])
 
+  const loadCapacity = useCallback(async () => {
+    try {
+      const response = await fetch('/api/research/capacity', { cache: 'no-store' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setCapacity(await response.json() as ResearchCapacity)
+      setCapacityError(false)
+    } catch {
+      setCapacityError(true)
+    }
+  }, [])
+
   useEffect(() => {
     fetch('/api/research/access', { cache: 'no-store' })
       .then((r) => r.json())
@@ -307,11 +333,94 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       })
   }, [])
 
+  useEffect(() => {
+    if (access !== 'granted') return
+    const initialCapacityTimer = window.setTimeout(() => void loadCapacity(), 0)
+    const capacityTimer = window.setInterval(() => void loadCapacity(), 60_000)
+    fetch('/api/research/history', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((data: { runs?: RunRecord[] }) => {
+        const loaded = Array.isArray(data.runs) ? data.runs : []
+        const merged = new Map(loaded.map((record) => [record.id, record]))
+        for (const record of getRuns()) merged.set(record.id, record)
+        setRuns([...merged.values()].sort((a, b) => b.at - a.at))
+      })
+      .catch(() => setMediaError('Saved research could not be loaded. New work will remain visible on this page.'))
+    fetch('/api/research/preferences', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((data: { outputStructure?: OutputStructure }) => {
+        if (data.outputStructure) setOutputStructure(data.outputStructure)
+      })
+      .catch(() => setMediaError('Your saved memo preference could not be loaded.'))
+    return () => {
+      window.clearTimeout(initialCapacityTimer)
+      window.clearInterval(capacityTimer)
+    }
+  }, [access, loadCapacity])
+
   const active = runs.find((r) => r.id === activeId) ?? null
   const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
+
+  const updateQuestionScroll = useCallback((box: HTMLTextAreaElement) => {
+    const visible = box.scrollHeight > box.clientHeight + 1
+    if (!visible) {
+      setQuestionScroll((current) => current.visible ? { visible: false, top: 0, height: 36 } : current)
+      return
+    }
+    const height = Math.max(36, Math.round((box.clientHeight / box.scrollHeight) * box.clientHeight))
+    const travel = Math.max(0, box.clientHeight - height)
+    const top = Math.round((box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight)) * travel)
+    setQuestionScroll((current) =>
+      current.visible && current.top === top && current.height === height
+        ? current
+        : { visible: true, top, height },
+    )
+  }, [])
+
+  // Grow with the matter until the CSS viewport cap is reached; only then
+  // introduce an internal scrollbar. Programmatic fills (suggestions, revise,
+  // new research) follow the same path as typing.
+  useEffect(() => {
+    const box = askRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    const computed = window.getComputedStyle(box)
+    const maxHeight = Number.parseFloat(computed.maxHeight)
+    const target = Number.isFinite(maxHeight)
+      ? Math.min(box.scrollHeight, maxHeight)
+      : box.scrollHeight
+    box.style.height = `${target}px`
+    box.style.overflowY = box.scrollHeight > target + 1 ? 'auto' : 'hidden'
+    updateQuestionScroll(box)
+  }, [question, activeId, updateQuestionScroll])
   const attachmentIds = attachments.map((item) => item.id)
 
   const persist = (next: RunRecord[]) => setRuns(next)
+
+  const saveRecord = (record: RunRecord) => {
+    setUnsavedRecord(null)
+    void fetch('/api/research/history', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(record),
+    }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    }).catch(() => {
+      setUnsavedRecord(record)
+      setMediaError('This research is visible here, but is not saved to your account. Keep this page open and try again.')
+    })
+  }
+
+  const changeOutputStructure = (next: OutputStructure) => {
+    setOutputStructure(next)
+    void fetch('/api/research/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outputStructure: next }),
+    }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    }).catch(() => setMediaError('Your memo preference could not be saved to your account.'))
+  }
 
   const scrollFlow = () => {
     requestAnimationFrame(() => {
@@ -334,6 +443,13 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, stopRun])
+
+  useEffect(() => {
+    if (!unsavedRecord) return
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warnBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
+  }, [unsavedRecord])
 
   /**
    * A precondition is not an exception. When the server halts a run it still
@@ -376,16 +492,22 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     askRef.current?.focus()
   }
 
-  function clearResearchHistory() {
+  async function clearResearchHistory() {
     if (
       !window.confirm(
-        'Clear all research saved in this browser? Download anything you need first. This cannot be undone.',
+        'Clear all research saved to your account? Download anything you need first. This cannot be undone.',
       )
     ) {
       return
     }
-    setRuns([])
-    newResearch()
+    try {
+      const response = await fetch('/api/research/history', { method: 'DELETE' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setRuns([])
+      newResearch()
+    } catch {
+      setMediaError('Research history could not be cleared. Please try again.')
+    }
   }
 
   /**
@@ -439,6 +561,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       ...newRecordMeta(),
       question: theQuestion,
       alignment: confirmed ?? undefined,
+      outputStructure,
     }
     const base = [record, ...runs]
     persist(base)
@@ -449,7 +572,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds, outputStructure },
         controller.signal,
       )
       survey = result.run
@@ -472,6 +595,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     }
 
     persist([{ ...record, survey }, ...runs])
+    saveRecord({ ...record, survey })
 
     if (survey.sources.length === 0) {
       setStage('done')
@@ -487,19 +611,22 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds, outputStructure },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
       const brief = result.run
       if (result.problem) setProblem(result.problem)
-      persist([{ ...record, survey, brief: brief && !result.problem ? brief : undefined }, ...runs])
+      const completed = { ...record, survey, brief: brief && !result.problem ? brief : undefined }
+      persist([completed, ...runs])
+      saveRecord(completed)
       setStage('done')
     } catch (e) {
       if (!controller.signal.aborted) setProblem(problemFromClient(e))
       setStage('done')
     }
     abortRef.current = null
+    void loadCapacity()
     scrollFlow()
   }
 
@@ -600,7 +727,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   // The number a question can actually reach. `connected` counted repositories
   // that are reachable but withheld — Canada's three on coverage, Find Case Law
   // on licence — which advertised coverage the engine does not have.
-  const searchable = providers.filter((p) => p.availability === 'searchable').length
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && ready) {
@@ -649,7 +775,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   /** One description of the run, shared by the clipboard and the download. */
   function memoMeta(run: ResearchRun): string {
-    return `Prepared ${new Date(run.startedAt).toLocaleDateString(undefined, {
+    const structure = run.outputStructure ?? active?.outputStructure ?? 'creac'
+    return `${OUTPUT_STRUCTURE_LABEL[structure]} continuous prose — Prepared ${new Date(run.startedAt).toLocaleDateString(undefined, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -738,13 +865,17 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     })
   }
 
-  const workingTokens = Math.ceil(
-    JSON.stringify({
-      question: active?.question || pendingQuestion || question,
-      alignment,
-      run: active?.brief ?? active?.survey,
-    }).length / 4,
-  )
+  const courtListener = capacity?.courtlistener
+  const readyDate = courtListener?.readyAt ? new Date(courtListener.readyAt) : null
+  const readyIsToday = readyDate?.toDateString() === new Date().toDateString()
+  const courtListenerReadyAt = readyDate
+    ? readyDate.toLocaleString([], readyIsToday
+      ? { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
+      : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : null
+  const capacityCheckedAt = capacity?.checkedAt
+    ? new Date(capacity.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : null
   if (access !== 'granted') {
     return (
       <div className="rs-access-shell">
@@ -788,6 +919,52 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     )
   }
 
+  const capacityPanel = (
+    <section className="rs-capacity" aria-label="Research availability">
+      <div className="rs-capacity-head">
+        <strong>Research availability</strong>
+        <button type="button" onClick={() => void loadCapacity()} aria-label="Refresh research availability">
+          <RotateCw size={12} aria-hidden="true" />
+          Refresh
+        </button>
+      </div>
+      <div className="rs-capacity-grid">
+        <div>
+          <span>Evidence window</span>
+          <b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} source characters</b>
+          <small>Up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} retained authorities</small>
+        </div>
+        {capacity?.workspace && (
+          <div>
+            <span>Pilot allowance</span>
+            <b>{Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} of {capacity.workspace.dailyLimit} runs left today</b>
+          </div>
+        )}
+        {scope.includes('us') && courtListener && (
+          <div className={`rs-capacity-provider is-${courtListener.status}`}>
+            <span>CourtListener · US case law</span>
+            <b aria-live="polite">
+              {courtListener.status === 'ready'
+                ? `Ready · ${courtListener.availableForRun} requests available`
+                : `Wait${courtListenerReadyAt ? ` until ${courtListenerReadyAt}` : ''}`}
+            </b>
+            <small>
+              {courtListener.windows.map((window) => `${window.remaining}/${window.limit} left in ${window.label}`).join(' · ')}
+            </small>
+          </div>
+        )}
+      </div>
+      {scope.includes('us') && courtListener && (
+        <p>
+          CourtListener capacity is shared and safely paced across pilot users. This snapshot{capacityCheckedAt ? ` was checked ${capacityCheckedAt}` : ''}; a full run may need about {courtListener.estimatedFullRunRequests} requests and will pause if capacity is unavailable.
+        </p>
+      )}
+      {capacityError && !capacity && (
+        <p className="is-error">The capacity service could not be reached. This is not a CourtListener limit. Refresh in a minute; if it continues, try again later.</p>
+      )}
+    </section>
+  )
+
   // One composer, two homes: centred under the greeting when the canvas is
   // empty, docked at the bottom once a run is on screen. The send button is
   // also the stop button — same slot, no extra control.
@@ -815,19 +992,25 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           ))}
         </div>
       )}
-      <textarea
-        ref={askRef}
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        onKeyDown={onKeyDown}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        placeholder="Ask a question of the law"
-        maxLength={2000}
-        rows={2}
-        aria-label="Research question"
-        disabled={busy}
-      />
+      <div className="rs-question-wrap">
+        <textarea
+          ref={askRef}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onScroll={(e) => updateQuestionScroll(e.currentTarget)}
+          onKeyDown={onKeyDown}
+          placeholder="Ask a question of the law"
+          maxLength={2000}
+          rows={2}
+          aria-label="Research question"
+          disabled={busy}
+        />
+        <span
+          className={`rs-question-thumb ${questionScroll.visible ? 'is-visible' : ''}`}
+          style={{ height: questionScroll.height, transform: `translateY(${questionScroll.top}px)` }}
+          aria-hidden="true"
+        />
+      </div>
       <div className="rs-composer-row">
         <button
           className="rs-tool"
@@ -845,6 +1028,18 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           onChange={setScope}
           disabled={busy}
         />
+        <label className="rs-structure" title="Organisation of new continuous-prose research memos">
+          <span className="sr-only">Memo organisation</span>
+          <select
+            value={outputStructure}
+            onChange={(event) => changeOutputStructure(event.target.value as OutputStructure)}
+            disabled={busy}
+            aria-label="Memo organisation"
+          >
+            <option value="creac">CREAC memo</option>
+            <option value="irac">IRAC memo</option>
+          </select>
+        </label>
         <span className="rs-composer-hint">
           {busy ? 'Esc to stop' : 'Enter to ask'}
         </span>
@@ -966,7 +1161,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
         <div className="rs-ctx">
           <b>Research</b>
-          <span>Request context ≈ {workingTokens.toLocaleString()} tokens</span>
+          <span>Evidence window {RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</span>
         </div>
 
         <button className="rs-new" onClick={newResearch}>
@@ -996,26 +1191,19 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
         {runs.length > 0 && (
           <div className="rs-local-history">
-            <span>Saved only in this browser</span>
+            <span>
+              {unsavedRecord
+                ? 'Not saved to your account — keep this page open'
+                : 'Your 40 most recent researches are saved to your account for 7 days and available across your devices'}
+            </span>
+            {unsavedRecord && (
+              <button type="button" onClick={() => saveRecord(unsavedRecord)}>Retry save</button>
+            )}
             <button type="button" onClick={clearResearchHistory}>
               <Trash2 size={13} aria-hidden="true" />
               Clear history
             </button>
           </div>
-        )}
-
-        {providers.length > 0 && (
-          <button
-            className="rs-repos"
-            title={providers.map((p) => `${p.label}: ${p.detail}`).join('\n')}
-          >
-            <span className="rs-repo-dots">
-              {providers.map((p) => (
-                <i key={p.provider} className={`av-${p.availability}`} />
-              ))}
-            </span>
-            {searchable} of {providers.length} repositories searchable
-          </button>
         )}
 
         {user && (
@@ -1044,6 +1232,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             </div>
 
             {composer}
+            {capacityPanel}
 
             {alignment && (
               <section className="rs-alignment" aria-label="Confirm research understanding">
@@ -1133,23 +1322,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
               </section>
             )}
 
-            <div className={`rs-sugs ${focused || question ? 'is-hidden' : ''}`} aria-hidden={focused || !!question}>
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  className="rs-sug"
-                  // Loads the box so it can be edited or added to — never fires the run.
-                  onClick={() => {
-                    setQuestion(s)
-                    askRef.current?.focus()
-                  }}
-                  tabIndex={focused ? -1 : 0}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-
             {/* No retry here: the canvas is empty, so asking again just means
                 typing again — a button would be a second way to do nothing. */}
             {problem && <ProblemCard problem={problem} />}
@@ -1225,6 +1397,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                     {shownView === 'memo' && prepared && (
                       <div className="rs-memo">
                         <h3>{prepared.title || brief.question}</h3>
+                        <p className="rs-memo-structure">
+                          {OUTPUT_STRUCTURE_LABEL[brief.outputStructure ?? active?.outputStructure ?? 'creac']} continuous prose
+                        </p>
                         <p className="rs-memo-meta">
                           {brief.jurisdictions.map((j) => j.toUpperCase()).join(' & ')} sources ·{' '}
                           {brief.sources.length} authorities surveyed ·{' '}
@@ -1391,6 +1566,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                         )}
                       </p>
                     ))}
+
+                    {/* The mandatory caveat is the final substantive text on
+                        screen, exactly as it is in the exports. Nothing may
+                        render after it inside the results column. */}
+                    <p className="rs-caveat">{MANDATORY_CAVEAT}</p>
                   </div>
                 )}
 
@@ -1418,7 +1598,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             </div>
 
             <div className="rs-dock">
-              <div className="rs-measure">{composer}</div>
+              <div className="rs-measure">
+                {composer}
+                {capacityPanel}
+              </div>
             </div>
           </>
         )}

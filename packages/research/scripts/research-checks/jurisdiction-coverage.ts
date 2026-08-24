@@ -10,15 +10,26 @@
 // 31 July 2026, including `arb` — which is the Arizona bankruptcy court, not an
 // Arkansas one.
 
-import { systemOf, engagedBy } from "../../src/legal-system";
+import {
+  systemOf,
+  engagedBy,
+  defaultGoverningSystems,
+  type LegalSystem,
+} from "../../src/legal-system";
 import {
   forumAuthorityBoost,
+  providerAppliesToSystems,
   providerQuery,
   querySlotsForBudget,
   resolveUsForum,
   MIN_QUERIES_PER_SWEEP,
 } from "../../src/engine";
-import type { LegalSource } from "../../src/types";
+import {
+  SELECTABLE_JURISDICTIONS,
+  impliedBy,
+  withImpliedJurisdictions,
+  type LegalSource,
+} from "../../src/types";
 import { group, heading, invariant, invariantTrue, note } from "./harness";
 
 const uk = (o: Partial<LegalSource>): LegalSource =>
@@ -155,6 +166,95 @@ export async function run(): Promise<void> {
     "an England-only instrument with no declared extent is still England & Wales",
     systemOf(uk({ title: "The Building Safety (England) Regulations 2023, reg. 2", url: "https://www.legislation.gov.uk/uksi/2023/1/regulation/2" })).systems,
     ["uk-ew"],
+  );
+
+  // Europe is carried, not chosen. The Convention is UK law via the Human Rights
+  // Act 1998, so a lawyer who ticks "UK" for a UK matter must not have to also
+  // know that Strasbourg is in play — that knowledge is what the tool supplies.
+  // These pin the resolution itself; the engine below still searches exactly the
+  // set it is handed, which is why the expansion happens at the API boundary.
+  heading("Scope — Europe rides with the United Kingdom");
+  group("implied-scope");
+
+  invariant(
+    "a UK selection carries Europe",
+    withImpliedJurisdictions(["uk"]),
+    ["uk", "eu"],
+  );
+  invariant(
+    "a US selection does not",
+    withImpliedJurisdictions(["us"]),
+    ["us"],
+  );
+  invariant(
+    "Europe is never offered as a choice of its own",
+    SELECTABLE_JURISDICTIONS.includes("eu"),
+    false,
+  );
+  invariant(
+    "…and the picker can still say what brings it in",
+    impliedBy("eu"),
+    "uk",
+  );
+  const UK_DEFAULT: LegalSystem[] = ["uk-wide", "uk-ew", "uk-sc", "uk-ni", "echr"];
+
+  invariantTrue(
+    "a Strasbourg judgment is engaged law on a UK run, not foreign noise",
+    engagedBy({ systems: ["echr"], basis: "inferred", signal: "provider" }, UK_DEFAULT),
+    "a UK run would search HUDOC and then discard what it found",
+  );
+  invariant(
+    "Strasbourg is searched on every UK matter",
+    providerAppliesToSystems("hudoc", UK_DEFAULT),
+    true,
+  );
+  // The UK left the Union. EU-derived legislation that still binds is published
+  // as UK law on legislation.gov.uk, which this engine already searches under
+  // licence, so EUR-Lex earns its sweep only when a plan says EU law governs.
+  invariant(
+    "EUR-Lex is not searched on an ordinary UK matter",
+    providerAppliesToSystems("eurlex", UK_DEFAULT),
+    false,
+  );
+  invariant(
+    "…but a plan naming EU law opens it",
+    providerAppliesToSystems("eurlex", ["uk-ew", "eu"]),
+    true,
+  );
+  // The no-plan path. `providerAppliesToSystems` fails open on an empty list, so
+  // a UK run that never produced a plan used to reach EUR-Lex. Failing open is
+  // right as a way of not filtering law away and wrong as a way of adding
+  // another system's law; `defaultGoverningSystems` is what closes that gap.
+  invariant(
+    "an unplanned UK run engages the UK systems and Strasbourg",
+    defaultGoverningSystems(withImpliedJurisdictions(["uk"])),
+    UK_DEFAULT,
+  );
+  invariant(
+    "…so an unplanned UK run still does not reach EUR-Lex",
+    providerAppliesToSystems(
+      "eurlex",
+      defaultGoverningSystems(withImpliedJurisdictions(["uk"])),
+    ),
+    false,
+  );
+  invariant(
+    "…and an unplanned US run is unaffected",
+    defaultGoverningSystems(withImpliedJurisdictions(["us"])),
+    ["us-fed", "us-state"],
+  );
+  // The narrowing must bite only on a bucket that came along. A question whose
+  // subject IS European law has to reach EUR-Lex, or the `eu` scope answers
+  // nothing — which is how this was caught: four EU recall checks went red.
+  invariant(
+    "a scope that is European law in its own right still engages the EU",
+    defaultGoverningSystems(["eu"]),
+    ["eu", "echr"],
+  );
+  invariant(
+    "…so EUR-Lex is searched for it",
+    providerAppliesToSystems("eurlex", defaultGoverningSystems(["eu"])),
+    true,
   );
 
   heading("Jurisdiction coverage — New York, Texas, Arizona");

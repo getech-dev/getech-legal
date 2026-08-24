@@ -1,0 +1,195 @@
+# ERRORS.md — approaches that failed, and what worked instead
+
+## A cwd-relative env file under an npm workspace (2026-08-10)
+
+**Didn't work.** `loadEnvFile(".env.local")` in the research check scripts, with
+the ENOENT deliberately swallowed so CI could inject secrets directly. Every one
+of these scripts is invoked as `npm run check --workspace @getech/research`,
+which sets the working directory to `packages/research` — where there is no
+`.env.local`. The file was therefore NEVER loaded on any developer machine, and
+the catch made it silent.
+
+**How it surfaced.** A provider report reading
+`openuslaw [error] DATABASE_URL is required` next to a `DATABASE_URL` that is
+plainly set, 119 characters long, in the root `.env.local`. Confirmed by running
+the same loader from the workspace directory: ENOENT, `DATABASE_URL` absent,
+while `OPENAI_API_KEY` was present from the ambient shell — a partially
+configured environment, which is worse than an empty one because some things
+work.
+
+**What this invalidated.** Live provider observations were measuring an
+unconfigured environment. Some of the standing "42/50 observed" failures are
+therefore configuration, not upstream outage, and the earlier readings cannot be
+cited as evidence about provider health.
+
+**What worked.** `src/load-env.ts` resolves the file relative to the MODULE,
+walking up to the repository root (the package.json declaring workspaces), and
+returns whether it loaded. `run.ts` prints a warning when it did not; the
+readiness harness REFUSES to run a scored matrix without it, because missing
+credentials would make every repository report a failure and those failures
+would be written into artifacts as though they were findings about the law.
+
+**Note for next time.** The previous fix here has a comment saying it fixed
+exactly this problem — `tsx --env-file-if-exists` silently leaving checks
+without credentials. It did, for `npx tsx path/to/script.ts` from the root. It
+did not survive being invoked through a workspace. **Never resolve a config file
+against the working directory in a monorepo**, and never swallow a
+config-not-found error: a credential that fails to LOAD must be louder than one
+that is merely absent, because the first is a lie about what was tested.
+
+
+## Reserving a budget AFTER measuring against it (2026-08-10)
+
+**Didn't work.** `untrustedReferenceBlock` was written to fix exactly one bug —
+the uploaded-document fence overflowing its 50,000-char budget and losing its
+closing delimiter — and the first version overflowed the budget itself. It
+computed `perDocument`, cut each document to it, and then appended
+`"\n> [document truncated for length]"` (34 chars) to every truncated one. Four
+documents therefore ran ~136 chars over the ceiling the function exists to
+enforce. The single-unbroken-line case overran too: with no newline to cut on,
+the fallback kept the full `perDocument` slice and still appended the note.
+
+**What worked.** Reserve the note's length out of the per-document budget
+BEFORE slicing: `room = max(0, perDocument - TRUNCATION_NOTE.length)`. The
+constant is now named and commented at its definition so the reservation is
+visible where the length is.
+
+**Why it was caught.** The invariants were written before the fix was trusted,
+including the exact overflow shape (4 documents at the 15,000-char extraction
+ceiling) and the degenerate one (a single 80,000-char line with no newline).
+Both went red on the first run. Had the checks only asserted "the block closes"
+— the bug being fixed — the new overflow would have shipped green.
+
+**Note for next time.** When a function's whole job is enforcing a limit,
+assert the limit itself, not only the symptom that motivated the work. And any
+string appended after a budget calculation has to be subtracted from that
+budget first: measure, reserve, then cut.
+
+
+## Embedding 2M sections before verifying 20 of them (2026-08-07)
+
+**Didn't work.** A 2,046,009-section embedding run completed with **zero errors,
+100% coverage, zero stalls and a clean status file — and every vector was
+wrong.** Cost ~$20 and 7 hours, all scrap.
+
+The bug was a one-line JavaScript hazard introduced hours earlier while fixing
+something else:
+
+```js
+function inputFor(row, maxChars = MAX_CHARS) { ... }
+const inputs = todo.map(inputFor);   // Array.map passes (element, INDEX, array)
+```
+
+`Array.prototype.map` passes the index as the second argument, which bound to
+`maxChars`. Every row was truncated to **its own position in the batch**: index 0
+got `text.slice(0, 0)` — an empty body, embedded on its heading alone — index 1
+got one character, index 63 got sixty-three. When `inputFor` took a single
+parameter this was harmless; adding the second parameter for a shrink-on-retry
+fix silently weaponised the existing call site.
+
+**Why nothing caught it.** A truncated input still returns a perfectly valid,
+unit-normalised embedding. There is no error, no exception, no failed batch, no
+missing row. Coverage was genuinely 100%. Every signal the pipeline reported was
+green, because every signal measured *existence*, not *correctness*.
+
+**What worked.** Comparing a stored vector against a freshly computed embedding
+of its own text. Identical input to a deterministic model must give cosine
+≈ 1.0; the stored vectors scored 0.52–0.96. The giveaway was that similarity
+ROSE with batch position — index 0 worst, index 63 nearly right — which points
+straight at per-row truncation by index.
+
+Fixed with `todo.map((row) => inputFor(row))` and a comment at the call site
+saying not to "simplify" it back. Added `scripts/verify-embeddings.mjs`, which
+samples stored vectors, re-embeds their text and fails on any cosine below a
+threshold — plus it reports whether mismatches cluster in low batch positions,
+which is the fingerprint of exactly this bug.
+
+**Note for next time — this is the real lesson.** Test on a few hundred rows and
+VERIFY THE OUTPUT before committing a corpus-scale run. Not "does it complete"
+— that was never in doubt — but "is what it stored actually correct". A
+five-row check comparing stored against fresh would have caught this in under a
+minute and saved seven hours and $20. Coverage is not correctness, and a green
+run that measures only its own throughput proves nothing about its output.
+
+Also added `EMBED_ACT_ID_PREFIX` to the embedder so a small scoped run is
+possible at all — previously the only granularity was "the entire snapshot",
+which quietly discouraged exactly the check that was needed.
+
+## Millisecond retry backoff against a WAF (2026-08-05)
+**Didn't work.** `ingest-delaware-authority.mjs` retried 5x with 700ms*i backoff
+(max ~3.5s) and `build-delaware-provenance-manifests.py` used 2s*(n+1) (max 12s).
+Both died on HTTP 403 from regulations.delaware.gov and legis.delaware.gov. The
+retry budget was spent entirely inside a block that was still in force — the
+Delaware regulation ingest crashed at 858/1,143.
+
+**What worked.** Treat 403/429 as a distinct case with a 30s+ backoff
+(`THROTTLE_MS`, growing 15s per attempt) rather than folding it into generic
+error backoff. The manifest builder had this right all along (`delay = 20 if
+status == 403`); the ingesters didn't.
+
+**Note for next time.** Calibrate the rate before scaling a crawl, and calibrate
+at realistic volume. 40 requests at 1.0s showed zero throttling; the earlier
+failure was 2 workers at 0.4s (~2.5 req/s). One worker at 1.0s sustains ~0.8/s
+end-to-end including throttle pauses. Also: a short calibration can under-report
+a cumulative budget, so watch the throttle rate as the run proceeds.
+
+## Scraping an Angular SPA for links (2026-08-05)
+**Didn't work.** Both regulations.delaware.gov/register and
+statutes.capitol.texas.gov return one fixed HTML shell for every path — 65,540
+bytes and 250,874 bytes respectively — including obviously-invalid paths
+(`/register/July2026`). Link-scraping finds nothing, and a completeness
+threshold computed over the scraped set can still pass on a stale fallback
+source, hiding the failure.
+
+**What worked.** Load the page in a browser and read its own network calls, then
+replay those endpoints from the VPS. That surfaced
+`/api/register/monthlyRegister` and `/api/register/{path}/{pdfFileId}`.
+
+**Note for next time.** Identical `Content-Length` across unrelated paths is the
+tell. Check that FIRST on any new site, and always verify a "download" endpoint
+returns the bytes you expect — Delaware's `/preview` serves a **PNG page image**,
+not the PDF, and would have silently poisoned the corpus.
+
+## 2026-08-06 — Cornell LII crawler (NYCRR / CCR)
+
+**MSYS mangles bare `/path` arguments**
+What didn't work: passing a bare absolute path like `/regulations/new-york` as a CLI arg under Git Bash — MSYS rewrites it to `C:/Program Files/Git/regulations/new-york`.
+What worked: pass full URLs, or set `MSYS_NO_PATHCONV=1`.
+Note for next time: any script taking URL-path arguments on Windows/Git Bash needs full URLs.
+
+**Importing a module with top-level execution silently started a crawl**
+What didn't work: `import`ing the walker module for a helper function executed its top-level code and began crawling.
+What worked: guard entry points with `if (import.meta.url === pathToFileURL(process.argv[1]).href)`.
+Note for next time: every long-running fetcher must be import-safe; a stray import can start unattended network activity.
+
+**A trap test that only asserts `fake != real` is insufficient**
+What didn't work: Cornell returns HTTP 200 and the corpus ROOT LISTING for fabricated ids — byte-identical across different fakes, so a difference check passes while the corpus fills with root-page copies.
+What worked: a semantic gate — the page's own title must name the identifier the URL claims, compared on alphanumerics only.
+Note for next time: "different from a known-good page" is not proof of authenticity. Assert self-identification.
+
+## 2026-08-06 — Multi-agent crawl coordination (Cornell LII)
+
+**Two crawlers sharing a rate limit: "be deferential" causes starvation, not sharing**
+What didn't work: giving the peer a priority margin in a shared token bucket. The peer won ~5 of every 6 slots; the deferential agent waited 63s for a single request.
+What worked: reserve a slot during the window when the peer is *provably ineligible* — peer becomes eligible at `last+10000`, so reserve at `last+9200` and write a forward-dated `last+10400`. The peer re-reads the clock after each sleep, sees the forward date, and defers. Closes the race rather than narrowing it. Measured: 11 requests / 120s combined against a 12-request budget, split 5/6.
+Note for next time: fairness in a shared limiter needs an explicit reservation protocol. Politeness margins produce starvation.
+
+**Single-instance guard defeated by a relative command line**
+What didn't work: a kill filter matching on the staging path. The supervisor's own command line was relative (`tools/supervise.mjs`) so it never matched, and the pidfile had been deleted — two supervisors ran against one state file.
+What worked: match on the script name, not the data path, and never delete the pidfile as part of cleanup.
+Note for next time: verify a guard by actually attempting a second launch, not by reading the code.
+
+**A walker that filters children by "descendant of parent path"**
+What didn't work: California CCR sections are siblings of the title (`/regulations/california/1-CCR-250` alongside `/title-1`), so a descendant filter would have dropped 100% of sections while reporting a clean run.
+What worked: confirm the leaf URL shape against a real document before building the walker; assert a non-zero child count per container.
+
+## 2026-08-06 — Crash-loop supervisor and self-certifying status
+
+**A supervisor restarting into a deterministic failure**
+What didn't work: one 1967 AG opinion 404ing under its partition's filename convention threw and aborted all 18,837 items; the supervisor restarted seven times into the identical wall, hammering a rate-limited state server.
+What worked: record per-item failures and skip them; fail the run only if the failure rate exceeds a threshold (2% default, 5% for that crawl). Supervisors restart only on non-deterministic exits.
+Note for next time: `failed` runs showing `downloaded=0` with `unchanged>0` is the fingerprint of a crash loop, not a flaky network. Progress moves `downloaded`.
+
+**Credentials on the command line vs inherited from the container**
+What didn't work: passing `-e SOURCE_API_KEY=<value>` to `docker run` — readable via `ps` to every user on the host.
+What worked: inherit secrets from the container's own environment; where a value must be injected, use a 0600 `--env-file` removed immediately after the run. Pass only non-secret config (source id, rates, thresholds) as arguments.

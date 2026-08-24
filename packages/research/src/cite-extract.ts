@@ -1,3 +1,5 @@
+import { activeProvider, apiCredential, callModel, modelFor } from "./model";
+
 // Citation extraction, done by a model instead of by pattern matching.
 //
 // WHY THIS EXISTS. The verifier used to find citations with hand-tuned regular
@@ -76,8 +78,7 @@ export type ExtractionResult = {
   detail?: string;
 };
 
-const MODEL = process.env.OPENAI_CITATION_MODEL || "gpt-5.6-luna";
-const ENDPOINT = "https://api.openai.com/v1/responses";
+const MODEL = modelFor("citation");
 /** Extraction is a small, bounded job — a large budget only buys latency. */
 const MAX_TOKENS = 4_000;
 /** Verification must not hang on this. Past the budget the pattern floor stands. */
@@ -161,6 +162,8 @@ Rules that matter more than they look:
 
 4. Do not invent. If the passage cites nothing, return an empty array. Never add an authority the passage does not mention, and never complete a partial citation from your own knowledge.
 
+5. Distinguish a formal citation from a doctrinal label. A bare reference such as "the Fourth Amendment", "the First Amendment", "Article 8 rights", "common law", or "the Human Rights Act framework" is ordinary legal prose, not a citation string. Return it only when the passage supplies a formal identifier that can be checked against an authority record (for example "U.S. Const. amend. IV", "Human Rights Act 1998", or "ECHR art. 8"). Case names, reporter citations, neutral citations, and formally named enactments remain citations under the rules above.
+
 Families: us-reporter (US case reporter cites like 269 B.R. 12), us-code (titles of the US Code), us-state (a US state's statutes, codes or regulations), cfr (FEDERAL regulations only), uk-neutral (UK neutral citations), uk-act (named UK Acts), ecli, celex, eu-instrument (Regulation/Directive/Decision by number), ca-neutral (Canadian neutral citations), other.`;
 
 function isFamily(value: unknown): value is CitationFamily {
@@ -181,46 +184,30 @@ export async function extractCitations(
   const usable = passages.filter((p) => p.text.trim().length > 0);
   if (usable.length === 0) return { byId: empty, ran: false, detail: "nothing to scan" };
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    return { byId: empty, ran: false, detail: "no model credential configured" };
+  try {
+    apiCredential(activeProvider());
+  } catch (error) {
+    return {
+      byId: empty,
+      ran: false,
+      detail: error instanceof Error ? error.message : "no model credential configured",
+    };
   }
 
   const input = usable.map((p) => `id: ${p.id}\ntext: ${p.text}`).join("\n---\n");
 
   try {
-    const response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        store: false,
-        max_output_tokens: MAX_TOKENS,
-        instructions: SYSTEM,
-        input: `Extract the citations from each passage.\n\n${input}`,
-        text: {
-          format: {
-            type: "json_schema",
-            name: "legal_citation_extraction",
-            strict: true,
-            schema: SCHEMA,
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    const reply = await callModel({
+      purpose: "citation",
+      instructions: SYSTEM,
+      input: `Extract the citations from each passage.\n\n${input}`,
+      maxOutputTokens: MAX_TOKENS,
+      effort: "low",
+      jsonSchema: { name: "legal_citation_extraction", schema: SCHEMA },
+      timeoutMs: TIMEOUT_MS,
     });
-    const payload = (await response.json()) as {
-      status?: string;
-      incomplete_details?: { reason?: string };
-      error?: { message?: string };
-      output?: Array<{
-        content?: Array<{ type?: string; text?: string; refusal?: string }>;
-      }>;
-    };
-    if (!response.ok) throw new Error(payload.error?.message || `OpenAI HTTP ${response.status}`);
+    const payload = reply.payload;
+    if (!reply.ok) throw new Error(payload.error?.message || `citation extraction HTTP ${reply.httpStatus}`);
     const blocks = payload.output?.flatMap((item) => item.content ?? []) ?? [];
     if (blocks.some((block) => block.type === "refusal" || block.refusal)) {
       return { byId: empty, ran: false, detail: "the extraction model declined the request" };

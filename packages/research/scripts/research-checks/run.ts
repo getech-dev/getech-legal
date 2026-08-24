@@ -10,9 +10,10 @@
 // CommonJS, so tsx compiles a bare `.ts` to CJS and top-level await is a hard
 // transform error there.
 
-import { loadEnvFile } from "node:process";
+import { loadRepoEnv } from "../../src/load-env";
 
 import { heading, report } from "./harness";
+import { run as caveat } from "./caveat";
 import { run as closedUniverse } from "./closed-universe";
 import { run as licensing } from "./licensing";
 import { run as resolvers } from "./resolvers";
@@ -30,20 +31,36 @@ import { run as canadaProviders } from "./canada-providers";
 import { run as canadaLive } from "./canada-live";
 import { run as courtlistenerRate } from "./courtlistener-rate";
 import { run as stateLawIngestion } from "./state-law-ingestion";
+import { run as adviceReadiness } from "./advice-readiness";
+import { run as readinessArithmetic } from "./readiness-arithmetic";
+import { run as untrustedDocuments } from "./untrusted-documents";
+import { run as modelProvider } from "./model-provider";
+import { run as memoDepth } from "./memo-depth";
+import { run as authorityPlan } from "./authority-plan";
+import { run as authoritySourceReview } from "./authority-source-review";
+import { run as queryRouting } from "./query-routing";
+import { run as authorityRoleModel } from "./authority-role-model";
+import { run as stateRegulationCoverage } from "./state-regulation-coverage";
+import { run as pilotGate } from "./pilot-gate";
+import { run as clConcurrency } from "./courtlistener-concurrency";
+import { run as citationGraph } from "./citation-graph";
 
-// `tsx --env-file-if-exists` is not a tsx option and was silently leaving live
-// provider checks without credentials. Node owns env-file loading; keep it
-// explicit here and tolerate CI environments that inject secrets directly.
-try {
-  loadEnvFile(".env.local");
-} catch (error) {
-  const code = error instanceof Error && "code" in error ? String(error.code) : "";
-  if (code !== "ENOENT") throw error;
+// Found relative to the repository, not the working directory: these scripts
+// run through an npm workspace, so cwd is `packages/research` and a
+// cwd-relative lookup silently found nothing. See src/load-env.ts. The outcome
+// is printed because live provider results measured without credentials look
+// like provider failures, and that misreading has already happened once.
+const env = loadRepoEnv();
+if (!env.loaded) {
+  console.error(
+    `env: .env.local NOT loaded (${env.detail}) — live checks run on the ambient environment only.`,
+  );
 }
 
 async function main(): Promise<void> {
   heading("Research engine checks");
   await licensing();
+  await caveat();
   await closedUniverse();
   await citationFormat();
   await evidenceReuse();
@@ -51,6 +68,19 @@ async function main(): Promise<void> {
   await requestBody();
   await legalSystem();
   await targeted();
+  await adviceReadiness();
+  await readinessArithmetic();
+  await untrustedDocuments();
+  await modelProvider();
+  await memoDepth();
+  await authorityPlan();
+  await authoritySourceReview();
+  await queryRouting();
+  await authorityRoleModel();
+  await stateRegulationCoverage();
+  await pilotGate();
+  await clConcurrency();
+  await citationGraph();
   await jurisdictionCoverage();
   await canadaProviders();
   await canadaLive();

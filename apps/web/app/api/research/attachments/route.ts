@@ -1,10 +1,15 @@
 import { requireApiSession } from '@/lib/auth/session'
 import { sameOrigin } from '@/lib/auth/origin'
-import { deleteAttachment, MAX_ATTACHMENTS, saveAttachment } from '@/lib/research/attachments'
+import { AttachmentInputError, deleteAttachment, MAX_ATTACHMENTS, saveAttachment } from '@/lib/research/attachments'
 import { recordPilotEvent } from '@/lib/pilot/usage'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
+
+function publicUploadFailure(error: unknown): { message: string; status: number } {
+  if (error instanceof AttachmentInputError) return { message: error.message, status: error.status }
+  return { message: 'The document could not be uploaded.', status: 500 }
+}
 
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return Response.json({ error: 'Invalid request origin.' }, { status: 403 })
@@ -22,8 +27,8 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ attachments }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     await Promise.allSettled(attachments.map((item) => deleteAttachment(session, item.id)))
-    const message = error instanceof Error ? error.message : 'The document could not be uploaded.'
+    const failure = publicUploadFailure(error)
     await recordPilotEvent(session, 'research.attachment', 'failed')
-    return Response.json({ error: message }, { status: message.includes('configured') ? 503 : 422 })
+    return Response.json({ error: failure.message }, { status: failure.status })
   }
 }

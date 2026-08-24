@@ -30,6 +30,12 @@ const DOC_TIMEOUT_MS = 15_000;
 const DOCS_PER_SEARCH = 2;
 const DOC_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_DOC_CHARS = 4_000_000;
+// A citation-targeted provision is already the lawyer's selected authority, so
+// cutting it to the generic search-passage budget can remove a later remedy or
+// limitation subsection. TUPE reg. 15's filing rule begins after character
+// 5,600, for example. Eight thousand keeps a complete ordinary provision while
+// remaining bounded inside the synthesis evidence ceiling.
+const TARGETED_PROVISION_CHARS = 8_000;
 
 // Words that appear in half the corpus and would drag every ranking towards
 // the same handful of general statutes.
@@ -247,7 +253,7 @@ async function extractProvisions(
  * that reason, and shown to the reader only — never given to the model.
  */
 function versionValidity(block: string): SourceNote | undefined {
-  const open = /<P1group[^>]*>/.exec(block)?.[0] ?? "";
+  const open = /<(?:P1group|Schedule)[^>]*>/.exec(block)?.[0] ?? "";
   const start = /RestrictStartDate="([^"]+)"/.exec(open)?.[1];
   const end = /RestrictEndDate="([^"]+)"/.exec(open)?.[1];
   if (start && end) return { label: "In force", value: `${start} to ${end}` };
@@ -392,6 +398,32 @@ export async function fetchUkProvision(
     docUri = "https://www.legislation.gov.uk/id/nisi/1989/2405";
     mainType = "NorthernIrelandOrderInCouncil";
     year = "1989";
+  } else if (wanted === "transfer of undertakings (protection of employment) regulations 2006") {
+    // Official identifier verified against legislation.gov.uk. The title feed
+    // calls this instrument "The Transfer ... Regulations 2006"; retaining
+    // exact-title matching everywhere else avoids selecting an amending SI,
+    // while this pin prevents the leading article from making TUPE unresolvable.
+    docUri = "https://www.legislation.gov.uk/id/uksi/2006/246";
+    docTitle = "Transfer of Undertakings (Protection of Employment) Regulations 2006";
+    mainType = "UnitedKingdomStatutoryInstrument";
+    year = "2006";
+  } else if (wanted === "renting homes (wales) act 2016") {
+    // Official Welsh Act identifier verified against legislation.gov.uk. The
+    // generic /all title feed does not reliably return Acts of Senedd Cymru,
+    // so the core Welsh housing regime needs the same exact verified pin used
+    // for NI Orders and TUPE above.
+    docUri = "https://www.legislation.gov.uk/id/anaw/2016/1";
+    docTitle = "Renting Homes (Wales) Act 2016";
+    mainType = "WelshNationalAssemblyAct";
+    year = "2016";
+  } else if (wanted === "regulation (ec) no 593/2008 (rome i)") {
+    // Official retained-EU-law identifier. The title feed is not a reliable
+    // citation resolver for EU instruments, but legislation.gov.uk publishes
+    // the UK version and individual article endpoints under this exact id.
+    docUri = "https://www.legislation.gov.uk/id/eur/2008/593";
+    docTitle = "Regulation (EC) No 593/2008 (Rome I)";
+    mainType = "EuropeanUnionRegulation";
+    year = "2008";
   } else {
     const feed = await fetch(
       `${FEED_URL}?title=${encodeURIComponent(instrument)}`,
@@ -412,14 +444,55 @@ export async function fetchUkProvision(
   if (!docUri) return null;
 
   const base = https(docUri).replace("/id/", "/").replace(/\/+$/, "");
-  for (const word of ["section", "article", "regulation", "rule"]) {
-    const res = await fetch(`${base}/${word}/${encodeURIComponent(provision)}/data.xml`, {
+  const hraScheduleArticle = wanted === "human rights act 1998"
+    ? /^sch(?:edule)?\.?\s*1\s*,?\s*art(?:icle)?\.?\s*(10|11)$/i.exec(provision.trim())
+    : null;
+  if (hraScheduleArticle) {
+    // Schedule 1 publishes each Convention article as a chapter rather than a
+    // section/article endpoint. These two official chapter identifiers were
+    // verified against the Act's CLML and keep the targeted source confined to
+    // the exact domestic text engaged by expression and assembly research.
+    const article = hraScheduleArticle[1];
+    const chapter = article === "10" ? "9" : "10";
+    const res = await fetch(`${base}/schedule/1/part/I/chapter/${chapter}/data.xml`, {
+      signal: signal ?? AbortSignal.timeout(DOC_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const xml = await res.text();
+    const match = /<Chapter\b[^>]*>[\s\S]*?<\/Chapter>/.exec(xml);
+    const uri = match ? /<Chapter\b[^>]*DocumentURI="([^"]+)"/.exec(match[0])?.[1] : undefined;
+    if (!match || !uri) return null;
+    const body = stripTags(match[0]);
+    if (body.length < 60) return null;
+    return {
+      id: `uk-${slugOf(uri)}`,
+      provider: "legislation",
+      jurisdiction: "uk",
+      type: sourceType(mainType),
+      title: `${docTitle}, Sch. 1, art. ${article}`,
+      citation: `${docTitle}, Sch. 1, art. ${article}`,
+      date: year,
+      url: https(uri),
+      excerpt: body.slice(0, TARGETED_PROVISION_CHARS),
+    };
+  }
+  const schedule = /^sch(?:edule)?\.?\s*(.+)$/i.exec(provision.trim());
+  const provisionNumber = schedule?.[1] ?? provision;
+  const provisionWords = schedule ? ["schedule"] : ["section", "article", "regulation", "rule", "schedule"];
+  for (const word of provisionWords) {
+    const res = await fetch(`${base}/${word}/${encodeURIComponent(provisionNumber)}/data.xml`, {
       signal: signal ?? AbortSignal.timeout(DOC_TIMEOUT_MS),
     });
     if (!res.ok) continue;
     const xml = await res.text();
-    const match = /<P1group[^>]*>[\s\S]*?<\/P1group>/.exec(xml);
-    const uri = match ? /<P1[^>]*DocumentURI="([^"]+)"/.exec(match[0])?.[1] : undefined;
+    const match = word === "schedule"
+      ? /<Schedule\b[^>]*>[\s\S]*?<\/Schedule>/.exec(xml)
+      : /<P1group[^>]*>[\s\S]*?<\/P1group>/.exec(xml);
+    const uri = match
+      ? word === "schedule"
+        ? /<Schedule\b[^>]*DocumentURI="([^"]+)"/.exec(match[0])?.[1]
+        : /<P1[^>]*DocumentURI="([^"]+)"/.exec(match[0])?.[1]
+      : undefined;
     if (!match || !uri) continue;
 
     const heading = stripTags(/<Title[^>]*>([\s\S]*?)<\/Title>/.exec(match[0])?.[1] ?? "");
@@ -430,7 +503,7 @@ export async function fetchUkProvision(
     const notes = [versionValidity(match[0]), extentNote(extent)].filter(
       (n): n is SourceNote => n !== undefined,
     );
-    const label = provisionOf(uri) ?? { label: "s.", number: provision };
+    const label = provisionOf(uri) ?? { label: schedule ? "Sch." : "s.", number: provisionNumber };
     const citation = `${docTitle}, ${label.label} ${label.number}`;
     return {
       id: `uk-${slugOf(uri)}`,
@@ -441,7 +514,7 @@ export async function fetchUkProvision(
       citation,
       date: year,
       url: https(uri),
-      excerpt: body.slice(0, PASSAGE_BUDGET.maxChars),
+      excerpt: body.slice(0, TARGETED_PROVISION_CHARS),
       extent,
       meta: notes.length > 0 ? notes : undefined,
     };
@@ -486,7 +559,7 @@ function sourceType(mainType: string): LegalSource["type"] {
  * segment is matched anywhere in the path and the last one wins.
  */
 function provisionOf(uri: string): { label: string; number: string } | null {
-  const matches = [...uri.matchAll(/\/(section|regulation|article|rule|paragraph)\/([^/]+)/g)];
+  const matches = [...uri.matchAll(/\/(section|regulation|article|rule|paragraph|schedule)\/([^/]+)/g)];
   const last = matches.at(-1);
   if (!last) return null;
 
@@ -496,6 +569,7 @@ function provisionOf(uri: string): { label: string; number: string } | null {
     article: "art.",
     rule: "r.",
     paragraph: "para.",
+    schedule: "Sch.",
   };
   return { label: labels[last[1]] ?? "s.", number: last[2] };
 }

@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       },
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/login", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/invite/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/workspace", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       { source: "/research", headers: [{ key: "Cache-Control", value: "private, no-store" }] }
     ];

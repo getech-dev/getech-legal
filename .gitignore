@@ -12,3 +12,7 @@ apps/web/AGENTS.md
 apps/web/CLAUDE.md
 .DS_Store
 .authority-fixtures/
+
+# Python bytecode
+scripts/__pycache__/
+**/__pycache__/

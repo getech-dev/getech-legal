@@ -1,18 +1,24 @@
 import { emptyRun, gatherEvidence, selectEvidenceForSynthesis, synthesise } from "@getech/research/engine";
 import { legalModuleUnavailable } from "@/app/api/_lib/modules";
 import { verifyFindings, verifyMemo } from "@getech/research/verify";
+import { applyPropositionVerification, assessPropositionCoverage } from "@getech/research/proposition-coverage";
+import { retainSupportedFindings, verifyPropositionSupport } from "@getech/research/proposition-verifier";
+import { appendCoverageDisclosures, appendMissingVerifiedFindings } from "@getech/research/coverage-disclosure";
 import { splitByUsableText } from "@getech/research/evidence";
+import { rerankSources } from "@getech/research/rerank";
 import { PROBLEMS, STATUS_FOR, problemFromError } from "@getech/research/problems";
 import { guardPaidResearch, guardResearchRequest } from "@getech/research/guard";
 import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
-import { SELECTABLE_JURISDICTIONS, isDegraded } from "@getech/research/types";
-import type { ResearchProblem, ResearchRun } from "@getech/research/types";
+import { isDegraded, withImpliedJurisdictions } from "@getech/research/types";
+import type { Finding, Jurisdiction, OutputStructure, ResearchProblem, ResearchRun } from "@getech/research/types";
 import { requireApiSession } from "@/lib/auth/session";
 import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
+import { PILOT_JURISDICTIONS } from "@/lib/research/pilot-jurisdictions";
+import { recordResearchReceipt } from "@getech/research/index/receipt";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
@@ -35,6 +41,22 @@ const MIN_SOURCES_FOR_BRIEF = 2;
 const MAX_EVIDENCE_SOURCES = 40;
 const MAX_EVIDENCE_CHARS = 120_000;
 
+/**
+ * Escalation ladder, in sources shown to the model, when it reports the
+ * evidence insufficient.
+ *
+ * THE STEP SIZES ARE MEASURED, NOT CHOSEN. On a 40-query labelled set, semantic
+ * recall was FLAT at 85% from depth 10 through depth 40, then 90% at 80, 95% at
+ * 150 and 98% at 300. So the intuitive "show five more, then five more" buys
+ * nothing at all — the missing authority is not just outside the window, it is
+ * far outside it. Escalation has to jump, or it is theatre.
+ *
+ * Bounded at two extra attempts because each one is another paid synthesis over
+ * a larger prompt, and because a third failure is a retrieval problem that more
+ * of the same evidence will not fix.
+ */
+const ESCALATION_SOURCES = [120, 300];
+
 type Body = {
   question?: unknown;
   jurisdictions?: unknown;
@@ -43,6 +65,7 @@ type Body = {
   runToken?: unknown;
   alignment?: unknown;
   attachmentIds?: unknown;
+  outputStructure?: unknown;
 };
 
 function propositionBrief(question: string, plan: AlignmentPlan | null): string {
@@ -102,6 +125,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Parse and validate before any repository traffic or paid-budget accounting.
   const question = typeof body.question === "string" ? body.question.trim() : "";
+  const outputStructure: OutputStructure = body.outputStructure === "irac" ? "irac" : "creac";
   if (question.length < 12 || question.length > 2_000) {
     return fail(
       PROBLEMS.invalidQuestion(
@@ -128,16 +152,20 @@ export async function POST(req: Request): Promise<Response> {
   const attachedMaterial = attachmentContext(attachments);
   const researchBrief = [propositionBrief(question, alignment), attachedMaterial].filter(Boolean).join("\n\n");
 
-  // Coming-soon jurisdictions are filtered out here rather than rejected: a
-  // request naming one alongside others should still answer on the others.
+  // The external pilot is US-only. Filter again at the API boundary so a
+  // crafted request cannot reach an internal UK or Canadian adapter.
   const requested = Array.isArray(body.jurisdictions)
     ? body.jurisdictions
-    : SELECTABLE_JURISDICTIONS;
-  const jurisdictions = SELECTABLE_JURISDICTIONS.filter((j) => requested.includes(j));
+    : PILOT_JURISDICTIONS;
+  if (requested.length === 0 || !requested.every((jurisdiction) => PILOT_JURISDICTIONS.includes(jurisdiction as Jurisdiction))) {
+    return fail(PROBLEMS.invalidQuestion("The current pilot supports United States law only. UK and Canadian research is coming soon."));
+  }
+  const chosen: Jurisdiction[] = PILOT_JURISDICTIONS.filter((jurisdiction) => requested.includes(jurisdiction));
+  const jurisdictions = withImpliedJurisdictions(chosen);
   if (jurisdictions.length === 0) {
     return fail(
       PROBLEMS.invalidQuestion(
-        "No searchable jurisdiction was requested. Canada is not yet offered — its case-law coverage is too narrow to answer on.",
+        "The current pilot supports United States law only. UK and Canadian research is coming soon.",
       ),
     );
   }
@@ -181,6 +209,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const t0 = Date.now();
   const run = emptyRun(question, jurisdictions);
+  run.outputStructure = outputStructure;
 
   try {
     // A brief may present the receipt its survey was given, in which case the
@@ -237,6 +266,16 @@ export async function POST(req: Request): Promise<Response> {
         { sweeps, sources, retrieval },
         scope,
       );
+      const receipt = await recordResearchReceipt({
+        question: researchBrief,
+        plan: scope,
+        asOfDate: alignment?.asOfDate,
+        sources,
+        issueCoverage: retrieval.issueCoverage ?? [],
+        retrievalSource: "live",
+      });
+      run.durableReceiptId = receipt.id;
+      run.durableReceiptLimitations = receipt.limitations.length ? receipt.limitations : undefined;
       run.ms = Date.now() - t0;
       return Response.json(run);
     }
@@ -255,11 +294,26 @@ export async function POST(req: Request): Promise<Response> {
       return halt(run, PROBLEMS.thinEvidence(substantive.length, sources.length), t0);
     }
 
+    // RERANK BEFORE SELECTING. Selection honours the order it is handed —
+    // "sources arrive ordered by relevance" — so the quality of that order is
+    // the quality of the brief. Retrieval orders by embedding distance, which
+    // cannot read a scope clause: measured, it ranked California's COMMERCIAL
+    // deposit section above the residential one on a residential question,
+    // because "other than residential property" embeds close to "residential".
+    // A cross-encoder reads question and authority together and fixes that
+    // (hit@1 35% -> 55% on a 40-query labelled set).
+    //
+    // It only REORDERS. Nothing is dropped, so a candidate the reranker
+    // dislikes is still reachable by escalation below — which matters, because
+    // the same measurement showed hit@10 slipping 85% -> 80%. The reranker is
+    // confident and sometimes confidently wrong.
+    const reranked = await rerankSources(researchBrief, substantive, req.signal);
+
     // Only substantive sources are worth spending tokens on, but the closed
     // universe stays the FULL set — the verifier must still recognise any id
     // the model cites, including one it saw only as a title.
-    const evidence = selectEvidenceForSynthesis(
-      substantive,
+    let evidence = selectEvidenceForSynthesis(
+      reranked.sources,
       retrieval.issueCoverage ?? [],
       MAX_EVIDENCE_SOURCES,
       MAX_EVIDENCE_CHARS,
@@ -289,12 +343,57 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    const synthesis = await synthesise(
+    let synthesis = await synthesise(
       researchBrief,
       evidence,
       req.signal,
       retrieval.issueCoverage ?? [],
+      outputStructure,
     );
+
+    // ESCALATION. `insufficient` was already an honest answer the model could
+    // give — and nothing consumed it. The brief was returned thin even when the
+    // governing authority sat just outside the window that was shown.
+    //
+    // Measured: 85% of correct authorities are inside the top 10 and the figure
+    // does not move again until depth 80. So when the model says the evidence
+    // will not carry an answer, the response is to widen HARD, not to nudge.
+    //
+    // Retrieval is NOT re-run: everything here was already fetched, so this
+    // costs one more synthesis over a bigger prompt and no extra crawling. The
+    // ladder stops as soon as the model is satisfied, and stops regardless
+    // after ESCALATION_SOURCES is exhausted — a third failure means the
+    // authority was never retrieved, which more of the same cannot fix.
+    for (const widerLimit of ESCALATION_SOURCES) {
+      if (!synthesis.insufficient || synthesis.refused) break;
+      if (req.signal.aborted) break;
+      // Nothing further to show: the last selection already held everything.
+      if (evidence.length >= reranked.sources.length) break;
+
+      const widerEvidence = selectEvidenceForSynthesis(
+        reranked.sources,
+        retrieval.issueCoverage ?? [],
+        widerLimit,
+        MAX_EVIDENCE_CHARS,
+      );
+      if (widerEvidence.length <= evidence.length) break;
+
+      const retry = await synthesise(
+        researchBrief,
+        widerEvidence,
+        req.signal,
+        retrieval.issueCoverage ?? [],
+        outputStructure,
+      );
+      // Keep the wider attempt only if it actually answered. A second
+      // "insufficient" is not an improvement worth carrying forward, and the
+      // first answer's reason is the more precise one.
+      if (!retry.insufficient) {
+        synthesis = retry;
+        evidence = widerEvidence;
+        break;
+      }
+    }
     const degradedProviders = sweeps.filter(isDegraded).map((sweep) => sweep.label);
     run.insufficient = synthesis.insufficient || degradedProviders.length > 0;
     run.insufficientReason = [
@@ -306,22 +405,121 @@ export async function POST(req: Request): Promise<Response> {
     run.refused = synthesis.refused || undefined;
 
     const { findings, verification } = await verifyFindings(synthesis.findings, sources);
-    run.findings = findings;
+    const memoCheck = verifyMemo(synthesis.memo, sources);
+    const memoPropositions = memoCheck.memo?.paragraphs.flat() ?? [];
+    const memoAsFindings: Finding[] = memoPropositions.map((proposition) => ({
+      ...proposition,
+      adverse: proposition.propositionKind === "adverse-authority",
+    }));
+    const propositionVerification = await verifyPropositionSupport(
+      [...findings, ...memoAsFindings], sources, researchBrief, req.signal,
+    );
+    const findingChecks = propositionVerification.checks.filter((check) => check.index < findings.length);
+    const retained = retainSupportedFindings(findings, findingChecks, propositionVerification.ran);
+    run.findings = retained.findings;
+    const supportedMemoIndexes = new Set(
+      propositionVerification.checks
+        .filter((check) => check.index >= findings.length && check.supported)
+        .map((check) => check.index - findings.length),
+    );
+    let memoIndex = 0;
+    const memoParagraphs = (memoCheck.memo?.paragraphs ?? [])
+      .map((paragraph) => paragraph.filter(() => supportedMemoIndexes.has(memoIndex++)))
+      .filter((paragraph) => paragraph.length > 0);
+    const verifiedMemo = memoCheck.memo && memoParagraphs.length > 0
+      ? { ...memoCheck.memo, paragraphs: memoParagraphs }
+      : undefined;
+    // Never let rejected model memo prose suppress separately verified findings.
+    // Retain only the draft title in this fallback; its unverified paragraphs do
+    // not re-enter the response.
+    const backfillBase = verifiedMemo ?? (synthesis.memo ? { ...synthesis.memo, paragraphs: [] } : undefined);
+    const completeMemo = appendMissingVerifiedFindings(backfillBase, retained.findings);
+    const answeredIssueIds = new Set([
+      ...retained.findings.map((finding) => finding.issueId).filter((id): id is string => Boolean(id)),
+      ...(completeMemo?.paragraphs.flat().map((proposition) => proposition.issueId).filter((id): id is string => Boolean(id)) ?? []),
+    ]);
+    run.memo = appendCoverageDisclosures(
+      completeMemo,
+      retrieval.issueCoverage ?? [],
+      sweeps,
+      answeredIssueIds,
+      scope.forum,
+    );
+    const memoEntailmentDropped = memoPropositions
+      .map((proposition, index) => ({
+        proposition,
+        check: propositionVerification.checks.find((check) => check.index === findings.length + index),
+      }))
+      .filter(({ check }) => !propositionVerification.ran || !check?.supported)
+      .map(({ proposition, check }) => ({
+        text: proposition.text,
+        reason: propositionVerification.ran
+          ? check?.reason || "Independent proposition verification returned no verdict."
+          : "Independent proposition verification was unavailable.",
+      }));
+    if (run.retrieval) {
+      const structural = assessPropositionCoverage(findings, run.retrieval.issueCoverage ?? []);
+      run.retrieval.propositionCoverage = applyPropositionVerification(
+        structural,
+        findings,
+        findingChecks,
+        propositionVerification.ran,
+      );
+      const unverifiedIssues = run.retrieval.propositionCoverage
+        .filter((coverage) => coverage.state !== "verified")
+        .map((coverage) => coverage.issueId);
+      if (unverifiedIssues.length > 0) {
+        run.insufficient = true;
+        run.insufficientReason = [
+          run.insufficientReason ?? "",
+          `Independent proposition verification is incomplete for: ${unverifiedIssues.join(", ")}.`,
+        ].filter(Boolean).join(" ");
+      }
+    }
 
     // The memo is verified against the same closed universe. Its discards join
     // the same ledger — a dropped assertion is a dropped assertion.
-    const memoCheck = verifyMemo(synthesis.memo, sources);
-    run.memo = memoCheck.memo;
     run.verification = {
       ...verification,
-      dropped: [...verification.dropped, ...memoCheck.dropped],
+      dropped: [...verification.dropped, ...memoCheck.dropped, ...retained.dropped, ...memoEntailmentDropped],
+      propositionVerification: propositionVerification.ran ? "model" : "unavailable",
+      propositionChecks: findingChecks,
+      propositionVerifierModel: propositionVerification.model,
+      citationScanDetail: [verification.citationScanDetail, propositionVerification.ran ? "" : propositionVerification.detail]
+        .filter(Boolean)
+        .join(" ") || undefined,
     };
 
-    if (findings.length === 0 && !run.insufficient) {
+    const entailmentDropCount = retained.dropped.length + memoEntailmentDropped.length;
+    if (entailmentDropCount > 0) {
+      run.insufficient = true;
+      run.insufficientReason = [
+        run.insufficientReason ?? "",
+        `${entailmentDropCount} draft proposition${entailmentDropCount === 1 ? " was" : "s were"} withheld because independent verification did not support ${entailmentDropCount === 1 ? "it" : "them"}. This limitation does not mean contrary or additional authority does not exist.`,
+      ].filter(Boolean).join(" ");
+    }
+
+    if (run.findings.length === 0 && !run.insufficient) {
       run.insufficient = true;
       run.insufficientReason =
         "Every draft finding failed citation verification — nothing survives, so nothing is asserted.";
     }
+
+    // Persist only after the winning synthesis attempt is known, so the
+    // receipt records both the full candidate universe and the exact ordered
+    // subset actually shown to the model. The transaction is all-or-nothing;
+    // a legal conclusion without a durable receipt is a release failure.
+    const receipt = await recordResearchReceipt({
+      question: researchBrief,
+      plan: scope,
+      asOfDate: alignment?.asOfDate,
+      sources,
+      issueCoverage: retrieval.issueCoverage ?? [],
+      retrievalSource: reused ? "revalidated-cache" : "live",
+      selectedSourceIds: evidence.map((source) => source.id),
+    });
+    run.durableReceiptId = receipt.id;
+    run.durableReceiptLimitations = receipt.limitations.length ? receipt.limitations : undefined;
 
     run.ms = Date.now() - t0;
     if (pilotSession) await recordPilotEvent(pilotSession, "research.run", "completed", { durationMs: run.ms, sources: run.sources.length, findings: run.findings.length });

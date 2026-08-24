@@ -20,6 +20,7 @@ export const MIN_USABLE_EXCERPT = 120;
 export function isSubstantive(source: LegalSource): boolean {
   const excerpt = (source.excerpt ?? "").trim();
   if (excerpt.length < MIN_USABLE_EXCERPT) return false;
+  if (["snippet", "metadata-only"].includes(source.textCompleteness ?? "")) return false;
   // CourtListener search snippets are retrieval metadata, not enough of an
   // opinion to support a legal proposition. Full-text deepening produces a
   // passage above this bound; when that endpoint is unavailable, do not let a

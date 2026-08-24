@@ -21,13 +21,15 @@ import type { LegalSystem } from "../legal-system";
 export type NamedAuthority = {
   /** As a lawyer would cite it, for display and for the retrieval report. */
   citation: string;
-  kind: "us-code" | "cfr" | "uk-legislation" | "other";
+  kind: "us-code" | "us-state" | "us-case" | "cfr" | "uk-legislation" | "other";
   /** Code or CFR title number — "11" in 11 U.S.C. § 365. */
   title?: string;
   /** The provision within it — "365", "178", "1026.36". */
   provision?: string;
   /** For UK legislation, the instrument's short title: "Insolvency Act 1986". */
   instrument?: string;
+  /** Canonical case name for exact case discovery. */
+  caseName?: string;
 };
 
 export const ANALYSIS_MODES = [
