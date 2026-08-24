@@ -1,0 +1,36 @@
+name: Deploy legal web to Coolify
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: getech-legal-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Send the pushed source to the restricted deployer
+        env:
+          DEPLOY_KEY: ${{ secrets.GETECH_LEGAL_DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/getech_legal_deploy"
+          chmod 600 "$HOME/.ssh/getech_legal_deploy"
+          ssh-keyscan -H 161.129.65.119 >> "$HOME/.ssh/known_hosts"
+          { printf '%s\n' "$GITHUB_SHA"; git archive --format=tar "$GITHUB_SHA"; } |
+            ssh -i "$HOME/.ssh/getech_legal_deploy" \
+              -o BatchMode=yes \
+              -o IdentitiesOnly=yes \
+              getech-deployer@161.129.65.119
