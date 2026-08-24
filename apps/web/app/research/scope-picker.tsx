@@ -22,7 +22,8 @@ export function ScopePicker({}: ScopePickerProps) {
       style={{ borderColor: 'var(--card-line)', cursor: 'default', transition: 'none' }}
     >
       <Globe size={13} strokeWidth={1.7} aria-hidden="true" />
-      <b>United States only</b>
+      <b className="rs-scope-long">United States only</b>
+      <b className="rs-scope-short">US only</b>
     </div>
   )
 }

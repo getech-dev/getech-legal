@@ -45,6 +45,11 @@ import {
 import { getScope, getServerScope, setScope, subscribeScope } from './scope-store'
 import { ScopePicker } from './scope-picker'
 import {
+  RESEARCH_EVIDENCE_CHARACTER_LIMIT,
+  RESEARCH_EVIDENCE_SOURCE_LIMIT,
+  type ResearchCapacity,
+} from '@/lib/research/capacity'
+import {
   getOutputStructure,
   getServerOutputStructure,
   OUTPUT_STRUCTURE_LABEL,
@@ -274,6 +279,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [stage, setStage] = useState<Stage>('idle')
   const [problem, setProblem] = useState<ResearchProblem | null>(null)
   const [providers, setProviders] = useState<ProviderStatus[]>([])
+  const [capacity, setCapacity] = useState<ResearchCapacity | null>(null)
+  const [capacityError, setCapacityError] = useState(false)
   const [focused, setFocused] = useState(false)
   const [sweepOpen, setSweepOpen] = useState(false)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -309,6 +316,17 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       .catch(() => {})
   }, [])
 
+  const loadCapacity = useCallback(async () => {
+    try {
+      const response = await fetch('/api/research/capacity', { cache: 'no-store' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setCapacity(await response.json() as ResearchCapacity)
+      setCapacityError(false)
+    } catch {
+      setCapacityError(true)
+    }
+  }, [])
+
   useEffect(() => {
     fetch('/api/research/access', { cache: 'no-store' })
       .then((r) => r.json())
@@ -323,6 +341,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   useEffect(() => {
     if (access !== 'granted') return
+    const initialCapacityTimer = window.setTimeout(() => void loadCapacity(), 0)
+    const capacityTimer = window.setInterval(() => void loadCapacity(), 60_000)
     fetch('/api/research/history', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
       .then((data: { runs?: RunRecord[] }) => {
@@ -338,7 +358,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         if (data.outputStructure) setOutputStructure(data.outputStructure)
       })
       .catch(() => setMediaError('Your saved memo preference could not be loaded.'))
-  }, [access])
+    return () => {
+      window.clearTimeout(initialCapacityTimer)
+      window.clearInterval(capacityTimer)
+    }
+  }, [access, loadCapacity])
 
   const active = runs.find((r) => r.id === activeId) ?? null
   const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
@@ -575,6 +599,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       setStage('done')
     }
     abortRef.current = null
+    void loadCapacity()
     scrollFlow()
   }
 
@@ -814,13 +839,17 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     })
   }
 
-  const workingTokens = Math.ceil(
-    JSON.stringify({
-      question: active?.question || pendingQuestion || question,
-      alignment,
-      run: active?.brief ?? active?.survey,
-    }).length / 4,
-  )
+  const courtListener = capacity?.courtlistener
+  const readyDate = courtListener?.readyAt ? new Date(courtListener.readyAt) : null
+  const readyIsToday = readyDate?.toDateString() === new Date().toDateString()
+  const courtListenerReadyAt = readyDate
+    ? readyDate.toLocaleString([], readyIsToday
+      ? { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
+      : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : null
+  const capacityCheckedAt = capacity?.checkedAt
+    ? new Date(capacity.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : null
   if (access !== 'granted') {
     return (
       <div className="rs-access-shell">
@@ -863,6 +892,52 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       </div>
     )
   }
+
+  const capacityPanel = (
+    <section className="rs-capacity" aria-label="Research availability">
+      <div className="rs-capacity-head">
+        <strong>Research availability</strong>
+        <button type="button" onClick={() => void loadCapacity()} aria-label="Refresh research availability">
+          <RotateCw size={12} aria-hidden="true" />
+          Refresh
+        </button>
+      </div>
+      <div className="rs-capacity-grid">
+        <div>
+          <span>Evidence window</span>
+          <b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} source characters</b>
+          <small>Up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} retained authorities</small>
+        </div>
+        {capacity?.workspace && (
+          <div>
+            <span>Pilot allowance</span>
+            <b>{Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} of {capacity.workspace.dailyLimit} runs left today</b>
+          </div>
+        )}
+        {scope.includes('us') && courtListener && (
+          <div className={`rs-capacity-provider is-${courtListener.status}`}>
+            <span>CourtListener · US case law</span>
+            <b aria-live="polite">
+              {courtListener.status === 'ready'
+                ? `Ready · ${courtListener.availableForRun} requests available`
+                : `Wait${courtListenerReadyAt ? ` until ${courtListenerReadyAt}` : ''}`}
+            </b>
+            <small>
+              {courtListener.windows.map((window) => `${window.remaining}/${window.limit} left in ${window.label}`).join(' · ')}
+            </small>
+          </div>
+        )}
+      </div>
+      {scope.includes('us') && courtListener && (
+        <p>
+          CourtListener capacity is shared and safely paced across pilot users. This snapshot{capacityCheckedAt ? ` was checked ${capacityCheckedAt}` : ''}; a full run may need about {courtListener.estimatedFullRunRequests} requests and will pause if capacity is unavailable.
+        </p>
+      )}
+      {capacityError && !capacity && (
+        <p className="is-error">The capacity service could not be reached. This is not a CourtListener limit. Refresh in a minute; if it continues, try again later.</p>
+      )}
+    </section>
+  )
 
   // One composer, two homes: centred under the greeting when the canvas is
   // empty, docked at the bottom once a run is on screen. The send button is
@@ -1054,7 +1129,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
         <div className="rs-ctx">
           <b>Research</b>
-          <span>Request context ≈ {workingTokens.toLocaleString()} tokens</span>
+          <span>Evidence window {RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</span>
         </div>
 
         <button className="rs-new" onClick={newResearch}>
@@ -1139,6 +1214,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             </div>
 
             {composer}
+            {capacityPanel}
 
             {alignment && (
               <section className="rs-alignment" aria-label="Confirm research understanding">
@@ -1521,7 +1597,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             </div>
 
             <div className="rs-dock">
-              <div className="rs-measure">{composer}</div>
+              <div className="rs-measure">
+                {composer}
+                {capacityPanel}
+              </div>
             </div>
           </>
         )}
