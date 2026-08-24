@@ -276,6 +276,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   )
   const [activeId, setActiveId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
+  const [questionScroll, setQuestionScroll] = useState({ visible: false, top: 0, height: 36 })
   const [stage, setStage] = useState<Stage>('idle')
   const [problem, setProblem] = useState<ResearchProblem | null>(null)
   const [providers, setProviders] = useState<ProviderStatus[]>([])
@@ -366,6 +367,39 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   const active = runs.find((r) => r.id === activeId) ?? null
   const busy = stage === 'aligning' || stage === 'surveying' || stage === 'briefing'
+
+  const updateQuestionScroll = useCallback((box: HTMLTextAreaElement) => {
+    const visible = box.scrollHeight > box.clientHeight + 1
+    if (!visible) {
+      setQuestionScroll((current) => current.visible ? { visible: false, top: 0, height: 36 } : current)
+      return
+    }
+    const height = Math.max(36, Math.round((box.clientHeight / box.scrollHeight) * box.clientHeight))
+    const travel = Math.max(0, box.clientHeight - height)
+    const top = Math.round((box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight)) * travel)
+    setQuestionScroll((current) =>
+      current.visible && current.top === top && current.height === height
+        ? current
+        : { visible: true, top, height },
+    )
+  }, [])
+
+  // Grow with the matter until the CSS viewport cap is reached; only then
+  // introduce an internal scrollbar. Programmatic fills (suggestions, revise,
+  // new research) follow the same path as typing.
+  useEffect(() => {
+    const box = askRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    const computed = window.getComputedStyle(box)
+    const maxHeight = Number.parseFloat(computed.maxHeight)
+    const target = Number.isFinite(maxHeight)
+      ? Math.min(box.scrollHeight, maxHeight)
+      : box.scrollHeight
+    box.style.height = `${target}px`
+    box.style.overflowY = box.scrollHeight > target + 1 ? 'auto' : 'hidden'
+    updateQuestionScroll(box)
+  }, [question, activeId, updateQuestionScroll])
   const attachmentIds = attachments.map((item) => item.id)
 
   const persist = (next: RunRecord[]) => setRuns(next)
@@ -966,19 +1000,27 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           ))}
         </div>
       )}
-      <textarea
-        ref={askRef}
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        onKeyDown={onKeyDown}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        placeholder="Ask a question of the law"
-        maxLength={2000}
-        rows={2}
-        aria-label="Research question"
-        disabled={busy}
-      />
+      <div className="rs-question-wrap">
+        <textarea
+          ref={askRef}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onScroll={(e) => updateQuestionScroll(e.currentTarget)}
+          onKeyDown={onKeyDown}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder="Ask a question of the law"
+          maxLength={2000}
+          rows={2}
+          aria-label="Research question"
+          disabled={busy}
+        />
+        <span
+          className={`rs-question-thumb ${questionScroll.visible ? 'is-visible' : ''}`}
+          style={{ height: questionScroll.height, transform: `translateY(${questionScroll.top}px)` }}
+          aria-hidden="true"
+        />
+      </div>
       <div className="rs-composer-row">
         <button
           className="rs-tool"

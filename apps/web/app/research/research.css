@@ -452,7 +452,7 @@
   width: 100%;
   min-height: 72px;
   max-height: min(38vh, 360px);
-  resize: vertical;
+  resize: none;
   border: 0;
   background: none;
   color: var(--ink);
@@ -460,6 +460,32 @@
   font-size: 18px;
   line-height: 1.5;
   outline: none;
+  padding-right: 14px;
+  scrollbar-width: none;
+}
+.rs-composer textarea::-webkit-scrollbar {
+  display: none;
+}
+.rs-question-wrap {
+  position: relative;
+}
+.rs-question-thumb {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 5px;
+  border-radius: 999px;
+  background: rgba(83, 88, 98, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s var(--ease), background 0.16s var(--ease);
+}
+.rs-question-wrap:hover .rs-question-thumb,
+.rs-question-thumb.is-visible {
+  opacity: 1;
+}
+.rs-question-wrap:hover .rs-question-thumb.is-visible {
+  background: rgba(83, 88, 98, 0.4);
 }
 .rs-centre .rs-composer textarea {
   min-height: 132px;
