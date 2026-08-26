@@ -283,11 +283,18 @@
 }
 
 .rs-alignment {
-  margin-top: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 22px;
+  outline: none;
+}
+.rs-alignment-body {
+  width: min(760px, calc(100% - 42px));
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.82);
+  border-radius: 6px 16px 16px 16px;
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 16px 44px rgba(19, 26, 43, 0.07);
 }
 .rs-alignment-head h2 {
@@ -296,7 +303,12 @@
   font-size: 23px;
   font-weight: 500;
 }
-.rs-alignment > label,
+.rs-alignment-head p {
+  margin: -10px 0 18px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.rs-alignment-body > label,
 .rs-alignment-issues > b {
   display: block;
   font-size: 11px;
@@ -448,6 +460,104 @@
 }
 .rs-composer.is-busy {
   border-color: rgba(179, 148, 94, 0.34);
+}
+.rs-alignment-body > label > input {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.rs-alignment-scope {
+  margin: 17px 0 0;
+  padding: 0;
+  border: 0;
+}
+.rs-alignment-scope legend,
+.rs-alignment-gaps > b {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+.rs-alignment-scope > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 9px 12px 0 0;
+  font-size: 12.5px;
+}
+.rs-alignment-gaps {
+  margin-top: 17px;
+  padding: 13px 15px;
+  border: 1px solid var(--card-line-soft);
+  border-radius: 10px;
+  background: #faf8f2;
+}
+.rs-alignment-gaps ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.rs-preflight-flow {
+  padding-top: 46px;
+  padding-bottom: 18px;
+}
+.rs-preflight .rs-bubble {
+  max-height: min(34vh, 280px);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.rs-assistant-thinking,
+.rs-assistant-turn {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 22px;
+}
+.rs-assistant-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(179, 148, 94, 0.3);
+  border-radius: 50%;
+  background: #fbf8ef;
+  color: #9d783e;
+  font-family: var(--serif);
+  font-size: 13px;
+}
+.rs-assistant-thinking .rs-aligning-status {
+  margin: 2px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--card-line-soft);
+  border-radius: 5px 13px 13px 13px;
+  background: rgba(255, 255, 255, 0.76);
+}
+.rs-assistant-turn > .rs-problem {
+  width: min(640px, calc(100% - 42px));
+  margin-top: 0;
+}
+.rs-preflight-dock {
+  flex: 0 0 auto;
+}
+.rs-preflight-dock .rs-composer textarea {
+  min-height: 58px;
+  max-height: min(22vh, 180px);
+}
+.rs-alignment-gaps small {
+  display: block;
+  margin-top: 9px;
+  color: var(--ink-4);
+  font-size: 10.5px;
 }
 .rs-composer textarea {
   display: block;
@@ -1128,7 +1238,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-top: 12px;
+  margin-top: 0;
   padding: 7px 13px;
   border: 1px solid var(--card-line);
   border-radius: 9px;
@@ -1907,7 +2017,7 @@ button.rs-sweepline:hover {
   .rs-access-card {
     padding: 24px 18px;
   }
-  .rs-alignment {
+  .rs-alignment-body {
     padding: 17px 14px;
   }
   .rs-alignment-actions {
@@ -1916,6 +2026,13 @@ button.rs-sweepline:hover {
   }
   .rs-alignment-actions .rs-confirm {
     width: 100%;
+  }
+  .rs-start-research {
+    width: 100%;
+    align-items: stretch;
+  }
+  .rs-start-research > small {
+    text-align: right;
   }
   .rs-greet {
     gap: 10px;
@@ -2065,6 +2182,43 @@ button.rs-sweepline:hover {
   .rs-desk-x {
     width: 40px;
     height: 40px;
+  }
+}
+.rs-problem-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+}
+.rs-problem-edit {
+  padding: 7px 4px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.rs-problem-edit:hover { color: var(--ink); }
+.rs-start-research {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 5px;
+}
+.rs-start-research > small {
+  color: var(--ink-4);
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  .rs-start-research {
+    width: 100%;
+    align-items: stretch;
+  }
+  .rs-start-research > small { text-align: right; }
+  .rs-assistant-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .rs-alignment-body,
+  .rs-assistant-turn > .rs-problem {
+    width: calc(100% - 38px);
   }
 }
 

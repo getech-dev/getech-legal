@@ -171,18 +171,6 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  if (pilotSession) {
-    const usage = await reserveResearchRun(pilotSession);
-    if (!usage.allowed) {
-      await recordPilotEvent(pilotSession, "research.run", "daily_limit", { used: usage.used, limit: usage.limit });
-      return Response.json(
-        { error: `This pilot has reached today's ${usage.limit}-run research limit.` },
-        { status: 429, headers: { "Retry-After": "3600" } },
-      );
-    }
-    await recordPilotEvent(pilotSession, "research.run", "started", { used: usage.used, limit: usage.limit, dryRun: body.dryRun === true });
-  }
-
   // Invalid requests must not decrement the shared paid budget.
   const verdict = guardResearchRequest(req, {
     authenticated: Boolean(pilotSession),
@@ -212,6 +200,36 @@ export async function POST(req: Request): Promise<Response> {
   const run = emptyRun(question, jurisdictions);
   run.outputStructure = outputStructure;
 
+  // A memo continuation presents the survey's opaque receipt. Redeeming a
+  // valid receipt continues the same user-visible research run, so it must not
+  // consume the daily allowance twice. An absent, expired or forged receipt
+  // produces `null` and is treated as a genuinely new run below.
+  const evidenceScope = {
+    schemaVersion: alignment?.schemaVersion ?? "alignment-v2",
+    governingSystems: alignment?.governingSystems ?? [],
+    forum: alignment?.forum ?? "",
+    namedAuthorities: alignment?.namedAuthorities.map((a) => a.citation) ?? [],
+    attachmentDigests: attachments.map((item) => item.digest),
+  };
+  const reusedEvidence =
+    body.dryRun === true
+      ? null
+      : takeEvidence(body.runToken, researchBrief, jurisdictions, evidenceScope);
+
+  if (pilotSession && reusedEvidence === null) {
+    const usage = await reserveResearchRun(pilotSession);
+    if (!usage.allowed) {
+      await recordPilotEvent(pilotSession, "research.run", "daily_limit", { used: usage.used, limit: usage.limit });
+      return Response.json(
+        { error: `This pilot has reached today's ${usage.limit}-run research limit.` },
+        { status: 429, headers: { "Retry-After": "3600" } },
+      );
+    }
+    await recordPilotEvent(pilotSession, "research.run", "started", { used: usage.used, limit: usage.limit, dryRun: body.dryRun === true });
+  } else if (pilotSession) {
+    await recordPilotEvent(pilotSession, "research.run", "continued", { evidenceReused: true });
+  }
+
   try {
     // A brief may present the receipt its survey was given, in which case the
     // evidence is reused instead of re-gathered. The receipt was minted here and
@@ -220,19 +238,8 @@ export async function POST(req: Request): Promise<Response> {
     // What the evidence is evidence OF, beyond the words of the question. The
     // lawyer can change both at the confirm step, and either one changes what
     // gets retrieved — so both bind the receipt.
-    const scope = {
-      schemaVersion: alignment?.schemaVersion ?? "alignment-v2",
-      governingSystems: alignment?.governingSystems ?? [],
-      forum: alignment?.forum ?? "",
-      namedAuthorities: alignment?.namedAuthorities.map((a) => a.citation) ?? [],
-      attachmentDigests: attachments.map((item) => item.digest),
-    };
-    const reused =
-      body.dryRun === true
-        ? null
-        : takeEvidence(body.runToken, researchBrief, jurisdictions, scope);
     const { sweeps, sources, retrieval } =
-      reused ??
+      reusedEvidence ??
       (await gatherEvidence(
         question,
         jurisdictions,
@@ -247,7 +254,7 @@ export async function POST(req: Request): Promise<Response> {
     run.sweeps = sweeps;
     run.sources = sources;
     run.retrieval = retrieval;
-    run.evidenceReused = reused !== null || undefined;
+    run.evidenceReused = reusedEvidence !== null || undefined;
 
     if (sources.length === 0) {
       // Name the repositories that did not answer properly. An empty result is
@@ -265,11 +272,11 @@ export async function POST(req: Request): Promise<Response> {
         researchBrief,
         jurisdictions,
         { sweeps, sources, retrieval },
-        scope,
+        evidenceScope,
       );
       const receipt = await recordResearchReceipt({
         question: researchBrief,
-        plan: scope,
+        plan: evidenceScope,
         asOfDate: alignment?.asOfDate,
         sources,
         issueCoverage: retrieval.issueCoverage ?? [],
@@ -444,7 +451,7 @@ export async function POST(req: Request): Promise<Response> {
       retrieval.issueCoverage ?? [],
       sweeps,
       answeredIssueIds,
-      scope.forum,
+      evidenceScope.forum,
     );
     const memoEntailmentDropped = memoPropositions
       .map((proposition, index) => ({
@@ -512,11 +519,11 @@ export async function POST(req: Request): Promise<Response> {
     // a legal conclusion without a durable receipt is a release failure.
     const receipt = await recordResearchReceipt({
       question: researchBrief,
-      plan: scope,
+      plan: evidenceScope,
       asOfDate: alignment?.asOfDate,
       sources,
       issueCoverage: retrieval.issueCoverage ?? [],
-      retrievalSource: reused ? "revalidated-cache" : "live",
+      retrievalSource: reusedEvidence ? "revalidated-cache" : "live",
       selectedSourceIds: evidence.map((source) => source.id),
     });
     run.durableReceiptId = receipt.id;
