@@ -306,6 +306,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [pendingFollowUps, setPendingFollowUps] = useState<string[]>([])
   const [pendingRecordId, setPendingRecordId] = useState<string | null>(null)
   const [pendingRecordAt, setPendingRecordAt] = useState<number | null>(null)
+  const [historyLoaded, setHistoryLoaded] = useState(false)
   const [access, setAccess] = useState<'checking' | 'granted' | 'required'>('checking')
   const [accessCode, setAccessCode] = useState('')
   const [accessError, setAccessError] = useState('')
@@ -372,6 +373,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         setRuns([...merged.values()].sort((a, b) => b.at - a.at))
       })
       .catch(() => setMediaError('Saved research could not be loaded. New work will remain visible on this page.'))
+      .finally(() => setHistoryLoaded(true))
     fetch('/api/research/preferences', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
       .then((data: { outputStructure?: OutputStructure }) => {
@@ -503,8 +505,18 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     return { run: data }
   }
 
-  function newResearch() {
+  function setResearchUrl(id: string | null, mode: 'push' | 'replace' = 'push') {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set('research', id)
+    else url.searchParams.delete('research')
+    const next = `${url.pathname}${url.search}${url.hash}`
+    if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return
+    window.history[mode === 'replace' ? 'replaceState' : 'pushState']({}, '', next)
+  }
+
+  function newResearch(updateUrl = true) {
     stopRun()
+    if (updateUrl) setResearchUrl(null)
     setActiveId(null)
     setStage('idle')
     setProblem(null)
@@ -598,6 +610,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       : newRecordMeta()
     setPendingRecordId(meta.id)
     setPendingRecordAt(meta.at)
+    setResearchUrl(meta.id)
     const pendingRecord: RunRecord = {
       ...meta,
       revision: nextRevision(),
@@ -747,8 +760,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     scrollFlow()
   }
 
-  function openRecord(id: string) {
+  function openRecord(id: string, updateUrl = true) {
     stopRun()
+    if (updateUrl) setResearchUrl(id)
     const record = runs.find((item) => item.id === id)
     if (record && !record.survey && !record.brief) {
       setActiveId(null)
@@ -773,6 +787,67 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setView('memo')
     scrollFlow()
   }
+
+  useEffect(() => {
+    if (!historyLoaded) return
+    const restoreFromUrl = () => {
+      const id = new URL(window.location.href).searchParams.get('research')
+      if (!id) {
+        if (activeId || pendingRecordId) {
+          stopRun()
+          setActiveId(null)
+          setStage('idle')
+          setProblem(null)
+          setQuestion('')
+          setAlignment(null)
+          setPendingQuestion('')
+          setPendingInstruction('')
+          setPendingFollowUps([])
+          setPendingRecordId(null)
+          setPendingRecordAt(null)
+          setAttachments([])
+          setDeskOpen(false)
+          setSweepOpen(false)
+        }
+        return
+      }
+      if (id === activeId || id === pendingRecordId) return
+      const record = getRuns().find((item) => item.id === id)
+      if (record && !record.survey && !record.brief) {
+        stopRun()
+        setActiveId(null)
+        setPendingRecordId(record.id)
+        setPendingRecordAt(record.at)
+        setPendingQuestion(record.question)
+        setPendingInstruction(record.followUps?.length
+          ? `${record.question}\n\nAdditional context from the user:\n${record.followUps.join('\n')}`
+          : record.question)
+        setPendingFollowUps(record.followUps ?? [])
+        setAlignment(record.alignment ?? null)
+        setOutputStructure(record.outputStructure ?? outputStructure)
+        setStage('idle')
+        setProblem(null)
+      } else if (record) {
+        stopRun()
+        setActiveId(record.id)
+        setPendingRecordId(null)
+        setPendingRecordAt(null)
+        setStage('done')
+        setProblem(null)
+        setDeskOpen(false)
+        setSweepOpen(false)
+        setView('memo')
+      } else {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('research')
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+        setMediaError('That saved research is unavailable or has expired.')
+      }
+    }
+    restoreFromUrl()
+    window.addEventListener('popstate', restoreFromUrl)
+    return () => window.removeEventListener('popstate', restoreFromUrl)
+  }, [activeId, historyLoaded, outputStructure, pendingRecordId, runs, stopRun])
 
   const ready = question.trim().length >= 12 && !busy
 
@@ -1339,7 +1414,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           <span>Evidence window {RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</span>
         </div>
 
-        <button className="rs-new" onClick={newResearch}>
+        <button className="rs-new" onClick={() => newResearch()}>
           <Plus size={16} strokeWidth={1.9} />
           New research
         </button>
@@ -1350,15 +1425,20 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             <div key={label}>
               <p className="rs-list-label">{label}</p>
               {items.map((r) => (
-                <button
+                <a
                   key={r.id}
                   className={`rs-thread ${r.id === activeId || r.id === pendingRecordId ? 'sel' : ''}`}
                   aria-current={r.id === activeId || r.id === pendingRecordId ? 'true' : undefined}
-                  onClick={() => openRecord(r.id)}
+                  href={`/workspace?engine=legal&screen=research&research=${encodeURIComponent(r.id)}`}
+                  onClick={(event) => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                    event.preventDefault()
+                    openRecord(r.id)
+                  }}
                   title={r.question}
                 >
                   {r.question}
-                </button>
+                </a>
               ))}
             </div>
           ))}
