@@ -118,7 +118,7 @@ function ProblemCard({
 }) {
   const neutral = problem.code === 'no_evidence' || problem.code === 'thin_evidence'
   return (
-    <div className={`rs-problem ${neutral ? 'is-neutral' : ''} rs-card`} role="status">
+    <div className={`rs-problem ${neutral ? 'is-neutral' : ''} rs-card`} role={neutral ? 'status' : 'alert'}>
       <div className="rs-problem-head">
         {neutral ? (
           <Info size={15} strokeWidth={1.9} />
@@ -1105,6 +1105,15 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           {mediaError || (uploading ? 'Securing document…' : transcribing ? 'Transcribing voice note…' : 'Recording… tap the square to stop')}
         </p>
       )}
+      {stage === 'aligning' && (
+        <div className="rs-aligning-status" role="status" aria-live="polite">
+          <span aria-hidden="true" />
+          <div>
+            <strong>Understanding your matter…</strong>
+            <small>Identifying the issues and governing law. This can take up to a minute.</small>
+          </div>
+        </div>
+      )}
       <p className="rs-composer-privacy">
         Invited pilot · Do not enter privileged, confidential, or personal client data.
       </p>
@@ -1263,6 +1272,12 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             </div>
 
             {composer}
+            {problem && (
+              <ProblemCard
+                problem={problem}
+                onRetry={problem.retryable ? () => void alignQuestion(question) : undefined}
+              />
+            )}
             {capacityPanel}
 
             {alignment && (
@@ -1353,9 +1368,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
               </section>
             )}
 
-            {/* No retry here: the canvas is empty, so asking again just means
-                typing again — a button would be a second way to do nothing. */}
-            {problem && <ProblemCard problem={problem} />}
           </div>
         ) : (
           <>

@@ -28,6 +28,29 @@ function jsonError(error: string, status: number): Response {
   return Response.json({ error }, { status });
 }
 
+function alignmentFailureCategory(error: unknown): "timeout" | "upstream" | "invalid" | "cancelled" {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  if (name === "AbortError") return "cancelled";
+  if (name === "TimeoutError" || /timed?\s*out/i.test(message)) return "timeout";
+  if (/\b(?:429|500|502|503|504)\b|rate limit|overloaded|temporarily unavailable|fetch failed|network|connection/i.test(message)) return "upstream";
+  return "invalid";
+}
+
+async function auditAlignment(
+  session: Awaited<ReturnType<typeof requireApiSession>> | null,
+  outcome: string,
+  metadata: Record<string, string | number | boolean> = {},
+): Promise<void> {
+  if (!session || session instanceof Response) return;
+  try {
+    await recordPilotEvent(session, "research.alignment", outcome, metadata);
+  } catch {
+    // Audit availability must not turn a recoverable alignment request into a
+    // user-visible failure. Service monitoring covers database health.
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const unavailable = legalModuleUnavailable();
   if (unavailable) return unavailable;
@@ -51,7 +74,7 @@ export async function POST(request: Request): Promise<Response> {
   if (userInstruction.length < 12) {
     return jsonError("Add enough detail for the system to understand the matter.", 400);
   }
-  if (pilotSession) await recordPilotEvent(pilotSession, "research.alignment", "started");
+  await auditAlignment(pilotSession, "started");
   if (userInstruction.length > MAX_INSTRUCTION_CHARS) {
     return jsonError(
       `The instruction exceeds ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters. Upload long material through the document or transcript workflow.`,
@@ -108,18 +131,34 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  try {
-    const result = await createAlignmentPlan({
-      instruction,
-      jurisdictions,
-      asOfDate: new Date().toISOString().slice(0, 10),
-    });
-    return Response.json(result, {
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch (error) {
+  const startedAt = Date.now();
+  let attempts = 0;
+  let lastError: unknown;
+  while (attempts < 2) {
+    attempts += 1;
+    try {
+      const result = await createAlignmentPlan({
+        instruction,
+        jurisdictions,
+        asOfDate: new Date().toISOString().slice(0, 10),
+      });
+      await auditAlignment(pilotSession, "completed", { attempts, durationMs: Date.now() - startedAt });
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      lastError = error;
+      const category = alignmentFailureCategory(error);
+      if ((category !== "timeout" && category !== "upstream") || request.signal.aborted || attempts >= 2) break;
+    }
+  }
+
+  const error = lastError;
+  const category = alignmentFailureCategory(error);
+  await auditAlignment(pilotSession, "failed", {
+    category,
+    attempts,
+    durationMs: Date.now() - startedAt,
+  });
+  {
     const message = error instanceof Error ? error.message : "Alignment failed.";
     if (error instanceof AlignmentSafetyError) {
       return jsonError(
@@ -130,8 +169,12 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
     if (message.includes("OPENAI_API_KEY")) return jsonError(message, 503);
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return jsonError("The alignment model timed out. Try again.", 504);
+    if (category === "cancelled") return jsonError("Alignment was stopped.", 499);
+    if (category === "timeout") {
+      return jsonError("Understanding the matter took too long. Your text is safe here—please try again.", 504);
+    }
+    if (category === "upstream") {
+      return jsonError("The research planner is temporarily unavailable. Your text is safe here—please try again.", 503);
     }
     return jsonError("The research brief could not be prepared. Try again.", 502);
   }

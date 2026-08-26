@@ -193,15 +193,18 @@ export async function createAlignmentPlan(input: {
       },
     ],
     maxOutputTokens: 4_000,
-    effort: "medium",
+    // Alignment is structured issue-spotting, not substantive legal synthesis.
+    // Low effort is materially faster and leaves the deeper reasoning budget
+    // for the authority-backed research stages that follow.
+    effort: "low",
     jsonSchema: { name: "legal_research_alignment", schema: PLAN_SCHEMA },
-    timeoutMs: 45_000,
+    timeoutMs: 30_000,
   });
 
   const payload = reply.payload as ResponsesPayload;
   if (!reply.ok) {
     throw new Error(
-      payload.error?.message || `The alignment request failed (${reply.httpStatus}).`,
+      `${payload.error?.message || "The alignment request failed."} (HTTP ${reply.httpStatus})`,
     );
   }
 
