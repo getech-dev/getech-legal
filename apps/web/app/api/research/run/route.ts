@@ -40,6 +40,7 @@ const MIN_SOURCES_FOR_BRIEF = 2;
  */
 const MAX_EVIDENCE_SOURCES = 40;
 const MAX_EVIDENCE_CHARS = 120_000;
+const MAX_QUESTION_CHARS = 120_000;
 
 /**
  * Escalation ladder, in sources shown to the model, when it reports the
@@ -112,7 +113,7 @@ export async function POST(req: Request): Promise<Response> {
   if (pilotSession && !pilotSession.legalEnabled) return Response.json({ error: "Legal is not enabled." }, { status: 403 });
   let body: Body;
   try {
-    body = await readJsonBody<Body>(req, 65_536);
+    body = await readJsonBody<Body>(req, 1024 * 1024);
   } catch (error) {
     const detail =
       error instanceof RequestBodyError ? error.message : "The request body was not valid JSON.";
@@ -126,12 +127,12 @@ export async function POST(req: Request): Promise<Response> {
   // Parse and validate before any repository traffic or paid-budget accounting.
   const question = typeof body.question === "string" ? body.question.trim() : "";
   const outputStructure: OutputStructure = body.outputStructure === "irac" ? "irac" : "creac";
-  if (question.length < 12 || question.length > 2_000) {
+  if (question.length < 12 || question.length > MAX_QUESTION_CHARS) {
     return fail(
       PROBLEMS.invalidQuestion(
         question.length < 12
           ? "That is too short to search on — a few more words will find the right authority."
-          : "That is longer than 2,000 characters. Ask the narrower question inside it.",
+          : `That exceeds the ${MAX_QUESTION_CHARS.toLocaleString()}-character research input capacity.`,
       ),
     );
   }

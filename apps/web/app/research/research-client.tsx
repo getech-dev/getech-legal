@@ -91,6 +91,10 @@ type PendingAttachment = {
   size: number
 }
 
+const MAX_INLINE_QUESTION_CHARS = 120_000
+const LONG_MATTER_INSTRUCTION =
+  'Research and analyse the legal issues, claims, defences, remedies, procedural considerations, and material factual gaps in the attached matter statement.'
+
 type ResearchClientProps = {
   /** Provided by the workspace shell so the single rail can get back out. */
   onExit?: () => void
@@ -515,8 +519,29 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
    * No gate, no click. The square is the only interruption.
    */
   async function alignQuestion(q?: string) {
-    const instruction = (q ?? question).trim()
+    let instruction = (q ?? question).trim()
     if (instruction.length < 12) return
+    let runAttachmentIds = attachmentIds
+    if (instruction.length > MAX_INLINE_QUESTION_CHARS) {
+      if (attachments.length >= 4) {
+        setMediaError('Remove one attachment so the long matter statement can be attached securely as a text file.')
+        return
+      }
+      setMediaError('')
+      try {
+        const filename = `matter-statement-${new Date().toISOString().slice(0, 10)}.txt`
+        const uploaded = await persistFiles([
+          new File([instruction], filename, { type: 'text/plain' }),
+        ])
+        setAttachments((current) => [...current, ...uploaded])
+        runAttachmentIds = [...attachmentIds, ...uploaded.map((item) => item.id)]
+        instruction = LONG_MATTER_INSTRUCTION
+        setQuestion(instruction)
+      } catch (error) {
+        setMediaError(error instanceof Error ? error.message : 'The long matter statement could not be attached.')
+        return
+      }
+    }
     setStage('aligning')
     setProblem(null)
     const controller = new AbortController()
@@ -525,11 +550,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const response = await fetch('/api/research/align', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instruction, jurisdictions: scope, attachmentIds }),
+        body: JSON.stringify({ instruction, jurisdictions: scope, attachmentIds: runAttachmentIds }),
         signal: controller.signal,
       })
       if (response.status === 404) {
-        await ask(instruction)
+        await ask(instruction, undefined, runAttachmentIds)
         return
       }
       const data = (await response.json()) as AlignmentResponse & { error?: string }
@@ -545,7 +570,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     }
   }
 
-  async function ask(q?: string, confirmed?: AlignmentPlan) {
+  async function ask(q?: string, confirmed?: AlignmentPlan, runAttachmentIds = attachmentIds) {
     const theQuestion = (q ?? question).trim()
     if (theQuestion.length < 12) return
 
@@ -572,7 +597,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       survey = result.run
@@ -611,7 +636,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
@@ -643,6 +668,20 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
   const ready = question.trim().length >= 12 && !busy
 
+  async function persistFiles(files: File[]): Promise<PendingAttachment[]> {
+    setUploading(true)
+    const form = new FormData()
+    files.forEach((file) => form.append('files', file))
+    try {
+      const response = await fetch('/api/research/attachments', { method: 'POST', body: form })
+      const data = await response.json() as { attachments?: PendingAttachment[]; error?: string }
+      if (!response.ok || !data.attachments) throw new Error(data.error || 'Upload failed.')
+      return data.attachments
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function uploadFiles(files: FileList | null) {
     if (!files?.length) return
     setMediaError('')
@@ -650,18 +689,12 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       setMediaError('You can attach up to 4 documents at a time.')
       return
     }
-    setUploading(true)
-    const form = new FormData()
-    Array.from(files).forEach((file) => form.append('files', file))
     try {
-      const response = await fetch('/api/research/attachments', { method: 'POST', body: form })
-      const data = await response.json() as { attachments?: PendingAttachment[]; error?: string }
-      if (!response.ok || !data.attachments) throw new Error(data.error || 'Upload failed.')
-      setAttachments((current) => [...current, ...data.attachments!])
+      const uploaded = await persistFiles(Array.from(files))
+      setAttachments((current) => [...current, ...uploaded])
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : 'Upload failed.')
     } finally {
-      setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
     }
   }
@@ -682,7 +715,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const data = await response.json() as { text?: string; error?: string }
       if (!response.ok || !data.text) throw new Error(data.error || 'Transcription failed.')
       const combined = [question.trim(), data.text.trim()].filter(Boolean).join(' ')
-      if (combined.length > 2_000) throw new Error('That voice note is too long for one research question. Record a shorter note.')
       setQuestion(combined)
       askRef.current?.focus()
     } catch (error) {
@@ -1000,7 +1032,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           onScroll={(e) => updateQuestionScroll(e.currentTarget)}
           onKeyDown={onKeyDown}
           placeholder="Ask a question of the law"
-          maxLength={2000}
           rows={2}
           aria-label="Research question"
           disabled={busy}

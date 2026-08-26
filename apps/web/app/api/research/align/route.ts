@@ -15,8 +15,8 @@ import { isPilotJurisdiction } from "@/lib/research/pilot-jurisdictions";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MAX_INSTRUCTION_CHARS = 20_000;
-const MAX_ALIGNED_CONTEXT_CHARS = 60_000;
+const MAX_INSTRUCTION_CHARS = 120_000;
+const MAX_ALIGNED_CONTEXT_CHARS = 180_000;
 
 type Body = {
   instruction?: unknown;
@@ -40,7 +40,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let body: Body;
   try {
-    body = await readJsonBody<Body>(request, 32_768);
+    body = await readJsonBody<Body>(request, 1024 * 1024);
   } catch (error) {
     if (error instanceof RequestBodyError) return jsonError(error.message, error.status);
     return jsonError("The request body was not valid JSON.", 400);

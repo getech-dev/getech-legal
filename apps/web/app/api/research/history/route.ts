@@ -38,7 +38,7 @@ export async function PUT(request: Request): Promise<Response> {
   const encoded = JSON.stringify(record)
   if (!UUID.test(String(record.id ?? '')) || !Number.isFinite(record.at) ||
       typeof record.question !== 'string' || record.question.trim().length < 12 ||
-      record.question.length > 20_000 || Buffer.byteLength(encoded, 'utf8') > MAX_RECORD_BYTES) {
+      record.question.length > 120_000 || Buffer.byteLength(encoded, 'utf8') > MAX_RECORD_BYTES) {
     return Response.json({ error: 'Invalid research record.' }, { status: 422 })
   }
 
