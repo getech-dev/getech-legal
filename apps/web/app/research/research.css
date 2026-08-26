@@ -298,15 +298,16 @@
   box-shadow: 0 16px 44px rgba(19, 26, 43, 0.07);
 }
 .rs-alignment-head h2 {
-  margin: 5px 0 18px;
+  margin: 0 0 8px;
   font-family: var(--serif);
   font-size: 23px;
   font-weight: 500;
 }
 .rs-alignment-head p {
-  margin: -10px 0 18px;
-  color: var(--ink-3);
-  font-size: 12.5px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
 }
 .rs-alignment-body > label,
 .rs-alignment-issues > b {
@@ -316,7 +317,8 @@
   color: var(--ink-3);
 }
 .rs-alignment textarea,
-.rs-alignment-issues input {
+.rs-alignment-issues input,
+.rs-alignment-issues textarea {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -348,6 +350,11 @@
 .rs-alignment-issues input {
   min-height: 40px;
   padding: 7px 10px;
+}
+.rs-alignment-issues textarea {
+  min-height: 54px;
+  padding: 8px 10px;
+  resize: vertical;
 }
 .rs-alignment-note {
   margin: 15px 0 0;
@@ -461,6 +468,9 @@
 .rs-composer.is-busy {
   border-color: rgba(179, 148, 94, 0.34);
 }
+.rs-followup-bubble {
+  margin-top: 12px;
+}
 .rs-alignment-body > label > input {
   width: 100%;
   min-height: 40px;
@@ -497,6 +507,49 @@
   border-radius: 10px;
   background: #faf8f2;
 }
+.rs-scope-summary {
+  margin: 13px 0 0;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.rs-scope-details {
+  margin-top: 14px;
+  border-top: 1px solid var(--card-line-soft);
+}
+.rs-scope-details > summary {
+  padding: 13px 0 2px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rs-scope-details > label {
+  display: block;
+  margin-top: 14px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.rs-scope-details > label > input {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.rs-scope-notes {
+  margin-top: 15px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.rs-scope-notes p {
+  margin: 6px 0 0;
+}
 .rs-alignment-gaps ul {
   margin: 8px 0 0;
   padding-left: 18px;
@@ -509,8 +562,8 @@
   padding-bottom: 18px;
 }
 .rs-preflight .rs-bubble {
-  max-height: min(34vh, 280px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   white-space: pre-wrap;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;

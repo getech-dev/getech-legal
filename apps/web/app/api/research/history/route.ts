@@ -37,6 +37,7 @@ export async function PUT(request: Request): Promise<Response> {
   catch { return Response.json({ error: 'Invalid research record.' }, { status: 400 }) }
   const encoded = JSON.stringify(record)
   if (!UUID.test(String(record.id ?? '')) || !Number.isFinite(record.at) ||
+      (record.revision !== undefined && (!Number.isFinite(record.revision) || Number(record.revision) < 0)) ||
       typeof record.question !== 'string' || record.question.trim().length < 12 ||
       record.question.length > 120_000 || Buffer.byteLength(encoded, 'utf8') > MAX_RECORD_BYTES) {
     return Response.json({ error: 'Invalid research record.' }, { status: 422 })
@@ -48,7 +49,11 @@ export async function PUT(request: Request): Promise<Response> {
      on conflict (workspace_id, user_id, id) do update set
        question = excluded.question, record = excluded.record,
        occurred_at = excluded.occurred_at, expires_at = now() + interval '7 days', updated_at = now()
-     where not (pilot_research_history.record ? 'brief') or (excluded.record ? 'brief')`,
+     where
+       coalesce((excluded.record->>'revision')::numeric, 0) >=
+         coalesce((pilot_research_history.record->>'revision')::numeric, 0)
+       and (not (pilot_research_history.record ? 'survey') or (excluded.record ? 'survey'))
+       and (not (pilot_research_history.record ? 'brief') or (excluded.record ? 'brief'))`,
     [record.id, session.workspaceId, session.userId, record.question, encoded, record.at],
   )
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })

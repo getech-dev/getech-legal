@@ -7,7 +7,10 @@ import type { AlignmentPlan } from '@getech/research/alignment/types'
 export type RunRecord = {
   id: string
   at: number
+  revision?: number
   question: string
+  followUps?: string[]
+  phase?: 'preflight' | 'research'
   alignment?: AlignmentPlan
   outputStructure?: OutputStructure
   survey?: ResearchRun
