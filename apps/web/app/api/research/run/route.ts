@@ -19,6 +19,7 @@ import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
 import { PILOT_JURISDICTIONS } from "@/lib/research/pilot-jurisdictions";
 import { recordResearchReceipt } from "@getech/research/index/receipt";
+import { verifyAlignmentApproval } from "@/lib/research/alignment-approval";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
@@ -67,6 +68,7 @@ type Body = {
   alignment?: unknown;
   attachmentIds?: unknown;
   outputStructure?: unknown;
+  approvalToken?: unknown;
 };
 
 function propositionBrief(question: string, plan: AlignmentPlan | null): string {
@@ -143,6 +145,18 @@ export async function POST(req: Request): Promise<Response> {
     } catch {
       return fail(PROBLEMS.invalidQuestion("The confirmed research plan was not valid."));
     }
+  }
+  if (process.env.RESEARCH_ALIGNMENT_ENABLED === "true" && !alignment) {
+    return fail(PROBLEMS.invalidQuestion("Review and approve a research plan before research begins."));
+  }
+  if (alignment?.ambiguities.some((item) => item.blocking)) {
+    return fail(PROBLEMS.invalidQuestion("Answer the remaining material question before research begins."));
+  }
+  if (alignment && !verifyAlignmentApproval(body.approvalToken, alignment, question, {
+    workspaceId: pilotSession?.workspaceId,
+    userId: pilotSession?.userId,
+  })) {
+    return fail(PROBLEMS.invalidQuestion("This research plan is no longer approved. Review the latest plan and approve it again."));
   }
   let attachments = [];
   try {

@@ -121,3 +121,17 @@ export type AlignmentResponse = {
     totalTokens: number;
   };
 };
+
+export type ResearchConversationMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+};
+
+export type AlignmentAction = "clarify" | "confirm" | "ready";
+
+export type AlignmentTurnResponse = AlignmentResponse & {
+  message: ResearchConversationMessage;
+  action: AlignmentAction;
+  approvalToken?: string;
+};

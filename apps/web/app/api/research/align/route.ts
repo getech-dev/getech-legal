@@ -11,6 +11,9 @@ import { AlignmentSafetyError } from "@getech/research/alignment/safety";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
 import { isPilotJurisdiction } from "@/lib/research/pilot-jurisdictions";
+import { validateAlignmentPlan } from "@getech/research/alignment/validate";
+import type { AlignmentAction, AlignmentPlan, ResearchConversationMessage } from "@getech/research/alignment/types";
+import { issueAlignmentApproval } from "@/lib/research/alignment-approval";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,7 +25,35 @@ type Body = {
   instruction?: unknown;
   jurisdictions?: unknown;
   attachmentIds?: unknown;
+  conversation?: unknown;
+  priorPlan?: unknown;
 };
+
+function boundedConversation(value: unknown): ResearchConversationMessage[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-20).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const raw = item as Record<string, unknown>;
+    if ((raw.role !== "user" && raw.role !== "assistant") || typeof raw.text !== "string") return [];
+    const text = raw.text.trim().slice(0, 4_000);
+    return text ? [{ id: typeof raw.id === "string" ? raw.id.slice(0, 100) : crypto.randomUUID(), role: raw.role, text }] : [];
+  });
+}
+
+function actionFor(plan: AlignmentPlan): AlignmentAction {
+  if (plan.ambiguities.some((item) => item.blocking)) return "clarify";
+  return plan.recommendation === "proceed" ? "ready" : "confirm";
+}
+
+function assistantMessage(plan: AlignmentPlan, action: AlignmentAction): string {
+  if (action === "clarify") {
+    const item = plan.ambiguities.find((ambiguity) => ambiguity.blocking)!;
+    return `${plan.understanding}\n\n${item.question}${item.whyItMatters ? ` ${item.whyItMatters}` : ""}`;
+  }
+  const count = plan.proposedIssues.length;
+  const lead = action === "ready" ? "I have enough to research this responsibly." : "I have a workable research plan, with the assumptions shown below.";
+  return `${plan.understanding}\n\n${lead} I’ll investigate ${count} material ${count === 1 ? "issue" : "issues"}. Would you like me to begin?`;
+}
 
 function jsonError(error: string, status: number): Response {
   return Response.json({ error }, { status });
@@ -137,13 +168,25 @@ export async function POST(request: Request): Promise<Response> {
   while (attempts < 2) {
     attempts += 1;
     try {
+      const priorPlan = body.priorPlan === undefined ? undefined : validateAlignmentPlan(body.priorPlan);
+      const conversation = boundedConversation(body.conversation);
       const result = await createAlignmentPlan({
         instruction,
         jurisdictions,
         asOfDate: new Date().toISOString().slice(0, 10),
+        priorPlan,
+        conversation: conversation.map(({ role, text }) => ({ role, text })),
       });
+      const action = actionFor(result.plan);
+      const approvalToken = action === "clarify" ? undefined : issueAlignmentApproval(result.plan, userInstruction, {
+        workspaceId: pilotSession?.workspaceId,
+        userId: pilotSession?.userId,
+      }) ?? undefined;
+      if (action !== "clarify" && !approvalToken) return jsonError("Research approval is not configured.", 503);
       await auditAlignment(pilotSession, "completed", { attempts, durationMs: Date.now() - startedAt });
-      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ ...result, action, approvalToken, message: {
+        id: crypto.randomUUID(), role: "assistant", text: assistantMessage(result.plan, action),
+      } }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       lastError = error;
       const category = alignmentFailureCategory(error);

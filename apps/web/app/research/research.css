@@ -11,6 +11,57 @@
   overflow: hidden;
 }
 
+/* Conversational preflight: messages lead; the structured plan is optional. */
+.rs-chat-pair { display: contents; }
+.rs-chat-assistant {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  width: min(82%, 760px);
+  line-height: 1.55;
+}
+.rs-chat-assistant p { margin: 0 0 9px; }
+.rs-chat-plan {
+  width: min(82%, 760px);
+  margin-left: 40px;
+}
+.rs-chat-plan .rs-scope-details { margin: 0; }
+.rs-chat-plan ol {
+  margin: 14px 0;
+  padding-left: 22px;
+}
+.rs-chat-approval {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.lw-root .rs-chat-begin {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.rs-chat-approval small { color: var(--ink-3); }
+.lw-root .rs-chat-refresh {
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--card-line);
+  border-radius: 10px;
+  background: var(--card);
+  font-weight: 650;
+}
+
+@media (max-width: 640px) {
+  .rs-chat-assistant,
+  .rs-chat-plan { width: 100%; }
+  .rs-chat-plan { margin-left: 0; }
+  .rs-chat-approval { align-items: flex-start; flex-direction: column; }
+}
+
 /* ------------------------------------------------------------------ the rail */
 .rs-rail {
   width: 260px;

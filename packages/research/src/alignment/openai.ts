@@ -1,5 +1,5 @@
 import type { Jurisdiction } from "../types";
-import type { AlignmentResponse } from "./types";
+import type { AlignmentPlan, AlignmentResponse } from "./types";
 import { validateAlignmentPlan } from "./validate";
 import { assertNoIntroducedAuthorities } from "./safety";
 import { callModel } from "../model";
@@ -173,6 +173,8 @@ export async function createAlignmentPlan(input: {
   instruction: string;
   jurisdictions: Jurisdiction[];
   asOfDate: string;
+  priorPlan?: AlignmentPlan;
+  conversation?: Array<{ role: "user" | "assistant"; text: string }>;
 }): Promise<AlignmentResponse> {
   const reply = await callModel({
     purpose: "alignment",
@@ -185,6 +187,8 @@ export async function createAlignmentPlan(input: {
             type: "input_text",
             text: JSON.stringify({
               instruction: input.instruction,
+              priorPlan: input.priorPlan,
+              conversation: input.conversation,
               userSelectedJurisdictions: input.jurisdictions,
               currentDate: input.asOfDate,
             }),

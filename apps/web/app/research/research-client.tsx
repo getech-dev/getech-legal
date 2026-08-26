@@ -31,8 +31,8 @@ import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
 import type { RunRecord } from './runs-store'
-import type { AlignmentPlan, AlignmentResponse } from '@getech/research/alignment/types'
-import { SYSTEMS_BY_JURISDICTION, type LegalSystem } from '@getech/research/legal-system'
+import type { AlignmentAction, AlignmentPlan, AlignmentTurnResponse, ResearchConversationMessage } from '@getech/research/alignment/types'
+import type { LegalSystem } from '@getech/research/legal-system'
 import {
   getClock,
   getRuns,
@@ -304,6 +304,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [pendingQuestion, setPendingQuestion] = useState('')
   const [pendingInstruction, setPendingInstruction] = useState('')
   const [pendingFollowUps, setPendingFollowUps] = useState<string[]>([])
+  const [assistantReplies, setAssistantReplies] = useState<string[]>([])
+  const [approvalToken, setApprovalToken] = useState<string | null>(null)
+  const [alignmentAction, setAlignmentAction] = useState<AlignmentAction | null>(null)
   const [pendingRecordId, setPendingRecordId] = useState<string | null>(null)
   const [pendingRecordAt, setPendingRecordAt] = useState<number | null>(null)
   const [historyLoaded, setHistoryLoaded] = useState(false)
@@ -525,6 +528,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setPendingQuestion('')
     setPendingInstruction('')
     setPendingFollowUps([])
+    setAssistantReplies([])
+    setApprovalToken(null)
+    setAlignmentAction(null)
     setPendingRecordId(null)
     setPendingRecordAt(null)
     setAttachments([])
@@ -562,6 +568,14 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let instruction = (q ?? question).trim()
     if (instruction.length < 12) return
     const submittedQuestion = (displayQuestion ?? instruction).trim()
+    const previousPlan = alignment
+    const conversation: ResearchConversationMessage[] = [
+      { id: 'matter', role: 'user', text: submittedQuestion },
+    ]
+    for (let index = 0; index < Math.max(assistantReplies.length, followUps.length); index += 1) {
+      if (assistantReplies[index]) conversation.push({ id: `assistant-${index}`, role: 'assistant', text: assistantReplies[index] })
+      if (followUps[index]) conversation.push({ id: `follow-up-${index}`, role: 'user', text: followUps[index] })
+    }
     let runAttachmentIds = attachmentIds
     if (instruction.length > MAX_INLINE_QUESTION_CHARS) {
       const longMatterSource = instruction
@@ -603,6 +617,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setPendingInstruction(instruction)
     setQuestion('')
     setAlignment(null)
+    setApprovalToken(null)
+    setAlignmentAction(null)
     setStage('aligning')
     setProblem(null)
     const meta = pendingRecordId && pendingRecordAt
@@ -616,6 +632,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       revision: nextRevision(),
       question: submittedQuestion,
       followUps,
+      assistantReplies,
       phase: 'preflight',
       outputStructure,
     }
@@ -628,21 +645,26 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const response = await fetch('/api/research/align', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instruction, jurisdictions: scope, attachmentIds: runAttachmentIds }),
+        body: JSON.stringify({ instruction, jurisdictions: scope, attachmentIds: runAttachmentIds, conversation, priorPlan: previousPlan ?? undefined }),
         signal: controller.signal,
       })
       if (response.status === 404) {
         await ask(instruction, undefined, runAttachmentIds)
         return
       }
-      const data = (await response.json()) as AlignmentResponse & { error?: string }
+      const data = (await response.json()) as AlignmentTurnResponse & { error?: string }
       if (!response.ok || !data.plan) throw new Error(data.error || `HTTP ${response.status}`)
       if (abortRef.current !== controller) return
       setAlignment(data.plan)
-      const alignedRecord: RunRecord = { ...pendingRecord, revision: nextRevision(), alignment: data.plan }
+      const nextReplies = [...assistantReplies, data.message.text]
+      setAssistantReplies(nextReplies)
+      setApprovalToken(data.approvalToken ?? null)
+      setAlignmentAction(data.action)
+      const alignedRecord: RunRecord = { ...pendingRecord, revision: nextRevision(), alignment: data.plan, assistantReplies: nextReplies, alignmentAction: data.action }
       persist([alignedRecord, ...runs.filter((item) => item.id !== meta.id)])
       saveRecord(alignedRecord)
       setStage('idle')
+      requestAnimationFrame(() => askRef.current?.focus())
     } catch (error) {
       if (abortRef.current !== controller) return
       if (controller.signal.aborted) {
@@ -684,6 +706,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       revision: nextRevision(),
       phase: 'research',
       alignment: confirmed ?? undefined,
+      followUps: pendingFollowUps,
+      assistantReplies,
       outputStructure,
     }
     const existingRuns = runs.filter((item) => item.id !== record.id)
@@ -697,7 +721,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, attachmentIds: runAttachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, approvalToken, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       survey = result.run
@@ -740,7 +764,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, attachmentIds: runAttachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, approvalToken, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
@@ -773,6 +797,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         ? `${record.question}\n\nAdditional context from the user:\n${record.followUps.join('\n')}`
         : record.question)
       setPendingFollowUps(record.followUps ?? [])
+      setAssistantReplies(record.assistantReplies ?? [])
+      setApprovalToken(null)
+      setAlignmentAction(record.alignmentAction ?? null)
       setAlignment(record.alignment ?? null)
       setOutputStructure(record.outputStructure ?? outputStructure)
       setStage('idle')
@@ -803,6 +830,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           setPendingQuestion('')
           setPendingInstruction('')
           setPendingFollowUps([])
+          setAssistantReplies([])
+          setApprovalToken(null)
+          setAlignmentAction(null)
           setPendingRecordId(null)
           setPendingRecordAt(null)
           setAttachments([])
@@ -823,6 +853,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           ? `${record.question}\n\nAdditional context from the user:\n${record.followUps.join('\n')}`
           : record.question)
         setPendingFollowUps(record.followUps ?? [])
+        setAssistantReplies(record.assistantReplies ?? [])
+        setApprovalToken(null)
+        setAlignmentAction(record.alignmentAction ?? null)
         setAlignment(record.alignment ?? null)
         setOutputStructure(record.outputStructure ?? outputStructure)
         setStage('idle')
@@ -885,6 +918,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setQuestion(pendingQuestion)
     setPendingQuestion('')
     setPendingInstruction('')
+    setPendingFollowUps([])
+    setAssistantReplies([])
+    setApprovalToken(null)
+    setAlignmentAction(null)
     requestAnimationFrame(() => askRef.current?.focus())
   }
 
@@ -895,7 +932,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         top: preflightFlowRef.current.scrollHeight,
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       })
-      if (alignment) alignmentRef.current?.focus({ preventScroll: true })
     })
   }, [alignment, pendingQuestion, problem, stage])
 
@@ -1090,30 +1126,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     } else {
       setAccessError(data.error || 'That access code could not be verified.')
     }
-  }
-
-  function updateAlignmentIssue(id: string, value: string) {
-    setAlignment((current) =>
-      current
-        ? {
-            ...current,
-            proposedIssues: current.proposedIssues.map((issue) =>
-              issue.id === id ? { ...issue, question: value } : issue,
-            ),
-          }
-        : current,
-    )
-  }
-
-  function toggleGoverningSystem(system: LegalSystem) {
-    setAlignment((current) => {
-      if (!current) return current
-      const on = current.governingSystems.includes(system)
-      const governingSystems = on
-        ? current.governingSystems.filter((item) => item !== system)
-        : [...current.governingSystems, system]
-      return governingSystems.length > 0 ? { ...current, governingSystems } : current
-    })
   }
 
   const courtListener = capacity?.courtlistener
@@ -1476,17 +1488,21 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       <section className="rs-canvas">
         {!active && pendingQuestion ? (
           <>
-            <div className="rs-flow rs-preflight-flow" ref={preflightFlowRef}>
+            <div className="rs-flow rs-preflight-flow" ref={preflightFlowRef} role="log" aria-live="polite" aria-busy={stage === 'aligning'}>
               <div className="rs-measure rs-preflight">
                 <div className="rs-bubble">{pendingQuestion}</div>
-                {pendingFollowUps.map((message, index) => (
-                  <div className="rs-bubble rs-followup-bubble" key={`${index}-${message.slice(0, 24)}`}>
-                    {message}
+                {assistantReplies.map((message, index) => (
+                  <div className="rs-chat-pair" key={`turn-${index}`}>
+                    <article className="rs-chat-assistant" aria-label="Research assistant">
+                      <span className="rs-assistant-mark" aria-hidden="true">G</span>
+                      <div>{message.split('\n').filter(Boolean).map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}</div>
+                    </article>
+                    {pendingFollowUps[index] && <div className="rs-bubble rs-followup-bubble">{pendingFollowUps[index]}</div>}
                   </div>
                 ))}
                 <div className="rs-live" aria-live="polite">
                   {stage === 'aligning' && 'Understanding your matter'}
-                  {alignment && 'Understanding ready. Review it before starting research.'}
+                  {alignment && 'Research plan updated.'}
                 </div>
 
                 {stage === 'aligning' && (
@@ -1516,106 +1532,30 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                 )}
 
                 {alignment && (
-                  <section
-                    className="rs-alignment rs-assistant-turn"
-                    aria-labelledby="alignment-heading"
-                    ref={alignmentRef}
-                    tabIndex={-1}
-                  >
-                    <span className="rs-assistant-mark" aria-hidden="true">G</span>
-                    <div className="rs-alignment-body">
-                      <div className="rs-alignment-head">
-                        <h2 id="alignment-heading">Here’s how I understand your matter</h2>
-                        <p>{alignment.understanding}</p>
-                      </div>
+                  <section className="rs-chat-plan" aria-label="Current research plan" ref={alignmentRef} tabIndex={-1}>
+                    <details className="rs-scope-details">
+                      <summary>Review research plan</summary>
                       <p className="rs-scope-summary">
                         {alignment.governingSystems.map((system) => SYSTEM_LABEL[system]).join(' · ')}
                         {alignment.forum ? ` · ${alignment.forum}` : ''}
-                        {` · ${alignment.proposedIssues.length} issues`}
                       </p>
-                      {alignment.ambiguities.length > 0 && (
-                        <div className="rs-alignment-gaps">
-                          <b>A few details would sharpen the research</b>
-                          <ul>
-                            {alignment.ambiguities.slice(0, 3).map((item) => (
-                              <li key={item.id}>
-                                {item.question}{item.blocking ? ' — needed for a reliable conclusion' : ''}
-                              </li>
-                            ))}
-                          </ul>
-                          <small>
-                            You can answer below or start now; unknowns will be stated as limitations.
-                            {alignment.ambiguities.length > 3 ? ' More questions are available in the scope details.' : ''}
-                          </small>
-                        </div>
-                      )}
-                      <details className="rs-scope-details">
-                        <summary>Review or edit research scope</summary>
-                        <label>
-                          Summary
-                          <textarea
-                            value={alignment.understanding}
-                            onChange={(e) => setAlignment((current) => current ? { ...current, understanding: e.target.value } : current)}
-                            rows={3}
-                          />
-                        </label>
-                        <fieldset className="rs-alignment-scope">
-                          <legend>Governing law</legend>
-                          {[...new Set(alignment.jurisdictions.flatMap((j) => SYSTEMS_BY_JURISDICTION[j]))]
-                            .filter((system) => system !== 'unresolved')
-                            .map((system) => (
-                              <label key={system}>
-                                <input type="checkbox" checked={alignment.governingSystems.includes(system)} onChange={() => toggleGoverningSystem(system)} />
-                                {SYSTEM_LABEL[system]}
-                              </label>
-                            ))}
-                        </fieldset>
-                        <label>
-                          Forum or court
-                          <input
-                            value={alignment.forum ?? ''}
-                            placeholder="For example, D. Arizona or New York Supreme Court"
-                            onChange={(e) => setAlignment((current) => current ? { ...current, forum: e.target.value || undefined } : current)}
-                          />
-                        </label>
-                        <div className="rs-alignment-issues">
-                          <b>Issues to research</b>
-                          {alignment.proposedIssues.map((issue, index) => (
-                            <label key={issue.id}>
-                              <span>{String(index + 1).padStart(2, '0')}</span>
-                              <textarea rows={2} value={issue.question} onChange={(e) => updateAlignmentIssue(issue.id, e.target.value)} />
-                            </label>
-                          ))}
-                        </div>
-                        {(alignment.assumptions.length > 0 || alignment.ambiguities.length > 3) && (
-                          <div className="rs-scope-notes">
-                            {alignment.assumptions.length > 0 && <b>Working assumptions</b>}
-                            {alignment.assumptions.map((item) => <p key={item.id}>{item.text}</p>)}
-                            {alignment.ambiguities.slice(3).map((item) => <p key={item.id}>{item.question}</p>)}
-                          </div>
-                        )}
-                      </details>
-                      <div className="rs-alignment-actions">
-                        <button type="button" className="rs-copybtn" onClick={editPendingQuestion}>
-                          Edit original message
-                        </button>
-                        <div className="rs-start-research">
-                          <small>
-                            Uses 1 research run
-                            {capacity?.workspace
-                              ? ` · ${Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} remaining today`
-                              : ''}
-                          </small>
-                          <button
-                            type="button"
-                            className="rs-send rs-confirm"
-                            onClick={() => ask(pendingInstruction || pendingQuestion, alignment)}
-                          >
-                            Start research
-                          </button>
-                        </div>
+                      <ol>{alignment.proposedIssues.map((issue) => <li key={issue.id}>{issue.question}</li>)}</ol>
+                      {alignment.assumptions.length > 0 && <p><b>Working assumptions:</b> {alignment.assumptions.map((item) => item.text).join(' · ')}</p>}
+                    </details>
+                    {approvalToken && (
+                      <div className="rs-chat-approval">
+                        <button type="button" className="rs-chat-begin" onClick={() => ask(pendingInstruction || pendingQuestion, alignment)}>Begin research</button>
+                        <small>
+                          Uses 1 research run
+                          {capacity?.workspace ? ` · ${Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} remaining today` : ''}
+                        </small>
                       </div>
-                    </div>
+                    )}
+                    {!approvalToken && alignmentAction !== 'clarify' && (
+                      <button type="button" className="rs-chat-refresh" onClick={() => void alignQuestion(pendingInstruction || pendingQuestion, pendingQuestion)}>
+                        Refresh approval
+                      </button>
+                    )}
                   </section>
                 )}
               </div>

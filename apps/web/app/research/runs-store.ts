@@ -2,7 +2,7 @@
 // No legal-work content is persisted in browser storage.
 
 import type { OutputStructure, ResearchRun } from '@getech/research/types'
-import type { AlignmentPlan } from '@getech/research/alignment/types'
+import type { AlignmentAction, AlignmentPlan } from '@getech/research/alignment/types'
 
 export type RunRecord = {
   id: string
@@ -10,6 +10,8 @@ export type RunRecord = {
   revision?: number
   question: string
   followUps?: string[]
+  assistantReplies?: string[]
+  alignmentAction?: AlignmentAction
   phase?: 'preflight' | 'research'
   alignment?: AlignmentPlan
   outputStructure?: OutputStructure
