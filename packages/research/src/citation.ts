@@ -32,10 +32,51 @@ export type Footnote = {
 /** A proposition with its assigned footnote number. */
 export type NumberedProposition = MemoProposition & { n: number };
 
+/**
+ * The standard office-memorandum sections.
+ *
+ * A law office memo carries a fixed skeleton — caption, Question Presented,
+ * Brief Answer, Statement of Facts, Discussion, Conclusion — and CREAC is the
+ * reasoning order INSIDE the Discussion, not a set of headings of its own. The
+ * memo previously rendered as a title and an undivided wall of prose, which is
+ * the Discussion section alone.
+ *
+ * Every section here is assembled from data the run already produced and
+ * verified. Nothing is generated to fill a heading: the questions are the
+ * confirmed issues verbatim, the facts are the plan's supplied facts and stated
+ * assumptions, and the Brief Answer is an existing verified paragraph, never a
+ * fresh conclusion written outside the verification gate.
+ */
+export type MemoSectionKind =
+  | "question-presented"
+  | "brief-answer"
+  | "statement-of-facts"
+  | "discussion";
+
+export type MemoSection = {
+  kind: MemoSectionKind;
+  /** Rendered in caps, as office-memo convention requires. */
+  heading: string;
+  /** Plain prose carrying no citations — questions, facts, assumptions. */
+  lines: string[];
+  /** Indices into PreparedMemo.paragraphs, for cited prose. */
+  paragraphIndices: number[];
+};
+
+/** What the run already knows, mapped onto the memo's standard sections. */
+export type MemoContext = {
+  outputStructure?: "irac" | "creac";
+  issues?: readonly { question: string; material?: boolean }[];
+  suppliedFacts?: readonly { text: string; material?: boolean }[];
+  assumptions?: readonly { text: string; material?: boolean }[];
+};
+
 export type PreparedMemo = {
   title: string;
   paragraphs: NumberedProposition[][];
   footnotes: Footnote[];
+  /** Empty when no context was supplied — the memo then renders as before. */
+  sections: MemoSection[];
 };
 
 const MONTHS = [
@@ -275,7 +316,57 @@ export function supraCite(s: LegalSource, note: number): CiteSegment[] {
  * Sources not present in the evidence map are skipped — the verifier should
  * already have removed such propositions, this is the belt to its braces.
  */
-export function prepareMemo(memo: Memo, sources: LegalSource[]): PreparedMemo {
+/**
+ * The standard sections, built only from what the run already established.
+ *
+ * BRIEF ANSWER IS NOT WRITTEN HERE. CREAC leads with the conclusion, so when
+ * that structure was requested the first paragraph already IS the answer — it
+ * has been through synthesis and verification like every other paragraph. It is
+ * pointed at, not composed, and it is then excluded from the Discussion so the
+ * reader does not meet it twice. Under IRAC the conclusion comes last rather
+ * than first, so no Brief Answer is claimed at all.
+ */
+function memoSections(
+  paragraphCount: number,
+  context: MemoContext | undefined,
+): MemoSection[] {
+  if (!context || paragraphCount === 0) return [];
+  const sections: MemoSection[] = [];
+
+  const questions = (context.issues ?? [])
+    .filter((issue) => issue.material !== false)
+    .map((issue) => issue.question.trim())
+    .filter(Boolean);
+  if (questions.length > 0) {
+    sections.push({ kind: "question-presented", heading: "Question Presented", lines: questions, paragraphIndices: [] });
+  }
+
+  // Only CREAC guarantees the conclusion comes first.
+  const leadsWithConclusion = context.outputStructure === "creac" && paragraphCount > 1;
+  if (leadsWithConclusion) {
+    sections.push({ kind: "brief-answer", heading: "Brief Answer", lines: [], paragraphIndices: [0] });
+  }
+
+  const facts = (context.suppliedFacts ?? []).map((fact) => fact.text.trim()).filter(Boolean);
+  // Assumptions are marked as such. A reader must never mistake something the
+  // system assumed for something the lawyer supplied.
+  const assumed = (context.assumptions ?? [])
+    .map((fact) => fact.text.trim())
+    .filter(Boolean)
+    .map((text) => `Assumed: ${text}`);
+  if (facts.length > 0 || assumed.length > 0) {
+    sections.push({ kind: "statement-of-facts", heading: "Statement of Facts", lines: [...facts, ...assumed], paragraphIndices: [] });
+  }
+
+  const discussionFrom = leadsWithConclusion ? 1 : 0;
+  const discussion = Array.from({ length: paragraphCount - discussionFrom }, (_, i) => i + discussionFrom);
+  if (discussion.length > 0) {
+    sections.push({ kind: "discussion", heading: "Discussion", lines: [], paragraphIndices: discussion });
+  }
+  return sections;
+}
+
+export function prepareMemo(memo: Memo, sources: LegalSource[], context?: MemoContext): PreparedMemo {
   const byId = new Map(sources.map((s) => [s.id, s]));
   const firstNote = new Map<string, number>();
   const footnotes: Footnote[] = [];
@@ -304,7 +395,12 @@ export function prepareMemo(memo: Memo, sources: LegalSource[]): PreparedMemo {
     }),
   );
 
-  return { title: memo.title, paragraphs, footnotes };
+  return {
+    title: memo.title,
+    paragraphs,
+    footnotes,
+    sections: memoSections(paragraphs.length, context),
+  };
 }
 
 /** Segments → plain text. */

@@ -2556,3 +2556,17 @@ button.rs-sweepline:hover {
     max-width: 138px;
   }
 }
+
+/* Office-memo section titles. Caps and letter-spacing rather than size: these
+   sit inside a document, not above one, and must not compete with the memo's
+   own title. */
+.rs-memo-heading {
+  margin: 26px 0 10px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.rs-memo-body section:first-child .rs-memo-heading { margin-top: 4px; }

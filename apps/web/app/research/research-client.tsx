@@ -31,6 +31,7 @@ import type {
   OutputStructure,
 } from '@getech/research/types'
 import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/citation'
+import type { NumberedProposition } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
 import type { RunRecord } from './runs-store'
@@ -1382,11 +1383,58 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   // Left unmemoised on purpose: the React Compiler cannot preserve a manual
   // useMemo whose dependency it believes may be mutated, and it memoises this
   // for us anyway.
-  const prepared = brief?.memo ? prepareMemo(brief.memo, brief.sources) : null
+  // The standard office-memo sections are built from what this run already
+  // established — the confirmed issues, the supplied facts and the stated
+  // assumptions — so nothing is written to fill a heading.
+  const memoContext = brief?.memo
+    ? {
+        outputStructure: brief.outputStructure,
+        issues: active?.alignment?.proposedIssues ?? [],
+        suppliedFacts: active?.alignment?.suppliedFacts ?? [],
+        assumptions: active?.alignment?.assumptions ?? [],
+      }
+    : undefined
+  const prepared = brief?.memo ? prepareMemo(brief.memo, brief.sources, memoContext) : null
   const hasMemo = (prepared?.paragraphs.length ?? 0) > 0
   const memoParagraphs = prepared?.paragraphs.filter((paragraph) =>
     paragraph.some((proposition) => proposition.propositionKind !== 'uncertainty'),
   ) ?? []
+  // Section membership is by position in prepared.paragraphs, so the index has
+  // to survive the uncertainty filter above — otherwise a dropped paragraph
+  // silently shifts later ones into the wrong section.
+  const citedParagraph = (para: NumberedProposition[], key: string) => (
+    <p key={key}>
+      {para.map((prop, si) => (
+        <span key={si}>
+          {si > 0 ? ' ' : ''}
+          {presentResearchText(prop.text)}
+          {prop.n > 0 && (
+            <button
+              className="rs-fnm"
+              onClick={() => {
+                const node = document.getElementById(`rs-fn-${prop.n}`)
+                node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                node?.classList.add('hit')
+                window.setTimeout(() => node?.classList.remove('hit'), 1600)
+              }}
+              aria-label={`Footnote ${prop.n}`}
+            >
+              {prop.n}
+            </button>
+          )}
+        </span>
+      ))}
+    </p>
+  )
+  const memoSectionsOnScreen = (prepared?.sections ?? []).map((section) => ({
+    ...section,
+    paragraphs: section.paragraphIndices
+      .map((index) => prepared?.paragraphs[index])
+      .filter((paragraph): paragraph is NonNullable<typeof paragraph> =>
+        Boolean(paragraph) &&
+        paragraph!.some((proposition) => proposition.propositionKind !== 'uncertainty'),
+      ),
+  }))
   const memoLimitations = prepared?.paragraphs.filter((paragraph) =>
     paragraph.every((proposition) => proposition.propositionKind === 'uncertainty'),
   ) ?? []
@@ -2047,30 +2095,22 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                         </p>
 
                         <div className="rs-memo-body">
-                          {memoParagraphs.map((para, pi) => (
-                            <p key={pi}>
-                              {para.map((prop, si) => (
-                                <span key={si}>
-                                  {si > 0 ? ' ' : ''}
-                                  {presentResearchText(prop.text)}
-                                  {prop.n > 0 && (
-                                    <button
-                                      className="rs-fnm"
-                                      onClick={() => {
-                                        const node = document.getElementById(`rs-fn-${prop.n}`)
-                                        node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-                                        node?.classList.add('hit')
-                                        window.setTimeout(() => node?.classList.remove('hit'), 1600)
-                                      }}
-                                      aria-label={`Footnote ${prop.n}`}
-                                    >
-                                      {prop.n}
-                                    </button>
+                          {/* The screen and the .docx must not disagree about
+                              what the document is, so both render the same
+                              standard sections when the run supplied them. */}
+                          {memoSectionsOnScreen.length > 0
+                            ? memoSectionsOnScreen.map((section) => (
+                                <section key={section.kind}>
+                                  <h4 className="rs-memo-heading">{section.heading}</h4>
+                                  {section.lines.map((line, li) => (
+                                    <p key={`${section.kind}-l${li}`}>{presentResearchText(line)}</p>
+                                  ))}
+                                  {section.paragraphs.map((para, pi) =>
+                                    citedParagraph(para, `${section.kind}-p${pi}`),
                                   )}
-                                </span>
-                              ))}
-                            </p>
-                          ))}
+                                </section>
+                              ))
+                            : memoParagraphs.map((para, pi) => citedParagraph(para, `p${pi}`))}
                         </div>
 
                         {memoLimitations.length > 0 && (

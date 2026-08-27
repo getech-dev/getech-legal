@@ -92,7 +92,7 @@ export async function buildMemoDocx(
     }),
   ];
 
-  for (const paragraph of memo.paragraphs) {
+  const citedParagraph = (paragraph: (typeof memo.paragraphs)[number]) => {
     const children: Array<InstanceType<typeof TextRun> | InstanceType<typeof FootnoteReferenceRun>> = [];
     paragraph.forEach((proposition, i) => {
       if (i > 0) children.push(new TextRun({ text: " ", font: SERIF, size: PT(11) }));
@@ -100,7 +100,35 @@ export async function buildMemoDocx(
       // A proposition whose sources were all unknown carries no note.
       if (proposition.n > 0) children.push(new FootnoteReferenceRun(proposition.n));
     });
-    body.push(new Paragraph({ spacing: { after: 200, line: 320 }, children }));
+    return new Paragraph({ spacing: { after: 200, line: 320 }, children });
+  };
+
+  // Office-memo convention puts each section title in caps at the head of its
+  // section. Heading 1 is a real named style, so the navigation pane and any
+  // generated table of contents pick these up.
+  const sectionHeading = (text: string) =>
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      children: [new TextRun({ text: text.toUpperCase() })],
+    });
+
+  if (memo.sections.length > 0) {
+    for (const section of memo.sections) {
+      body.push(sectionHeading(section.heading));
+      for (const line of section.lines) {
+        body.push(new Paragraph({
+          spacing: { after: 140, line: 320 },
+          children: [new TextRun({ text: line, font: SERIF, size: PT(11) })],
+        }));
+      }
+      for (const index of section.paragraphIndices) {
+        const paragraph = memo.paragraphs[index];
+        if (paragraph) body.push(citedParagraph(paragraph));
+      }
+    }
+  } else {
+    // No context supplied: render exactly as before, one flowing Discussion.
+    for (const paragraph of memo.paragraphs) body.push(citedParagraph(paragraph));
   }
 
   body.push(
