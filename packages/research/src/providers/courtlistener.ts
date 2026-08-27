@@ -6,6 +6,7 @@ import type { LegalSource, SourceNote } from "../types";
 import { createRollingWindowLimiter, humanWait, waitWithAbort } from "./rate-limit";
 import { sharedRateBudget } from "./rate-budget-store";
 import { courtListenerRateLimitMetadata, mergePersistedCourtListenerCooldown, recordCourtListenerRateLimitObservation } from "./rate-limit-metadata";
+import { cachedOpinionText, rememberOpinionText } from "./opinion-text-cache";
 
 const BASE = "https://www.courtlistener.com/api/rest/v4";
 const TIMEOUT_MS = positiveInteger("COURTLISTENER_TIMEOUT_MS", 30_000);
@@ -935,6 +936,12 @@ export async function fetchOpinionText(
   const id = clusterId.replace(/^cl-/, "");
   if (!/^\d+$/.test(id)) return "";
   const preciseOpinionId = opinionId && /^\d+$/.test(opinionId) ? opinionId : undefined;
+  // A published opinion does not change, and a request spent re-reading one is
+  // a request not spent finding the next authority. Keyed by whichever id this
+  // call would actually address, so the cache entry matches the fetch exactly.
+  const cacheKey = preciseOpinionId ? `opinion:${preciseOpinionId}` : `cluster:${id}`;
+  const cached = await cachedOpinionText("courtlistener", cacheKey);
+  if (cached) return cached;
   const res = await courtListenerFetch(
     preciseOpinionId ? `${BASE}/opinions/${preciseOpinionId}/` : `${BASE}/opinions/?cluster=${id}`,
     {
@@ -945,7 +952,11 @@ export async function fetchOpinionText(
   if (!res.ok) throw new Error(`CourtListener opinions HTTP ${res.status}`);
   const payload = (await res.json()) as OpinionPayload & { results?: OpinionPayload[] };
   const opinions = preciseOpinionId ? [payload] : payload.results ?? [];
-  return preferredOpinionText(opinions);
+  const text = preferredOpinionText(opinions);
+  // Deliberately not awaited: the caller has its text, and a slow or failed
+  // cache write must not delay or fail the run that already succeeded.
+  void rememberOpinionText("courtlistener", cacheKey, text).catch(() => {});
+  return text;
 }
 
 // POST text → CourtListener extracts every legal citation in it and looks each

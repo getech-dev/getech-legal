@@ -155,7 +155,13 @@ type SweepDef = {
 };
 
 const SWEEPS: SweepDef[] = [
-  { provider: "courtlistener", label: "US case law — CourtListener", jurisdiction: "us", run: (q, _forum, signal) => searchUsCaseLaw(q, 8, signal) },
+  // 20, not 8. CourtListener returns twenty results per search by default and
+  // bills per request, so the twelve we used to discard were already paid for.
+  // Verified against the live API: one search returned twenty results, and the
+  // slice was throwing away three of every five. Ranking decides what actually
+  // reaches the memo; there is no reason to make that decision from a third of
+  // the evidence the call already bought.
+  { provider: "courtlistener", label: "US case law — CourtListener", jurisdiction: "us", run: (q, _forum, signal) => searchUsCaseLaw(q, 20, signal) },
   { provider: "govinfo", label: "US statutes — Code, Public Laws, Statutes at Large", jurisdiction: "us", run: (q) => searchUsStatutes(q) },
   { provider: "ecfr", label: "US federal regulations — eCFR", jurisdiction: "us", run: (q) => searchUsRegulations(q) },
   { provider: "federalregister", label: "US federal rules as made — Federal Register", jurisdiction: "us", run: (q) => searchUsFederalRules(q) },
