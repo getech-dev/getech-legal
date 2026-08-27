@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Bell, Menu, PanelLeft, Plus, Search, X } from 'lucide-react'
+import { Bell, ChevronUp, LogOut, Menu, PanelLeft, Plus, Search, Settings, X } from 'lucide-react'
 import type { Engine } from './data'
 import { commands, firm } from './data'
 import { getServerSidePref, getSidePref, setSidePref, subscribeSidePref } from './side-pref'
@@ -344,13 +344,34 @@ export function LegalWorkspace({
         </nav>
 
         <div className="lw-side-foot">
-          <button className="lw-me" onClick={() => notify('Account settings')}>
-            <span>{signedInUser.initials}</span>
-            <span>
-              <strong>{signedInUser.name}</strong>
-              <small>{signedInUser.role}</small>
-            </span>
-          </button>
+          <details className="lw-account">
+            <summary className="lw-me" aria-label={`Account: ${signedInUser.name}, ${signedInUser.role}`}>
+              <span>{signedInUser.initials}</span>
+              <span>
+                <strong>{signedInUser.name}</strong>
+                <small>{signedInUser.role}</small>
+              </span>
+              <ChevronUp size={14} aria-hidden="true" />
+            </summary>
+            <div className="lw-account-popover">
+              <button
+                className="lw-account-item"
+                type="button"
+                onClick={() => notify('Account settings')}
+              >
+                <Settings size={13} aria-hidden="true" />
+                Account settings
+              </button>
+              {/* A plain form POST so sign-out still works without JavaScript;
+                  the route checks the Origin header, which browsers send. */}
+              <form method="post" action="/api/auth/logout">
+                <button className="lw-account-item is-signout" type="submit">
+                  <LogOut size={13} aria-hidden="true" />
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </details>
         </div>
       </aside>
 
