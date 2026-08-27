@@ -11,6 +11,7 @@ import type { ProblemCode, ResearchProblem } from "./types";
 export const STATUS_FOR: Record<ProblemCode, number> = {
   invalid_question: 400,
   no_credential: 503,
+  billing: 402,
   rate_limited: 429,
   no_evidence: 200, // A complete, honest answer: we looked and found nothing.
   thin_evidence: 200,
@@ -32,7 +33,22 @@ export const PROBLEMS = {
     title: "The brief needs a synthesis key",
     detail:
       "Searching the repositories is free and already done — the evidence below is real. Writing the brief calls a model, and no key is configured for this account.",
-    remedy: "Add the OpenAI API key to the server environment, then ask again. The survey does not need one.",
+    remedy: "Please contact your embedded AI consultant. The survey above does not need a key and is unaffected.",
+    retryable: false,
+  }),
+
+  /**
+   * The account cannot pay for the call. Deliberately says nothing about which
+   * vendor, which balance, or where to top it up: a lawyer using the pilot can
+   * do nothing with that, and a provider's billing URL is not something to put
+   * in front of a client-facing screen.
+   */
+  billing: (): ResearchProblem => ({
+    code: "billing",
+    title: "There is an issue with billing",
+    detail:
+      "This workspace cannot reach the research models right now because of an account billing issue. Nothing you did caused this and no work has been lost.",
+    remedy: "Please contact your embedded AI consultant.",
     retryable: false,
   }),
 
@@ -109,10 +125,16 @@ export const PROBLEMS = {
 /** Map a thrown error onto the precondition it actually represents. */
 export function problemFromError(err: unknown): ResearchProblem {
   const message = err instanceof Error ? err.message : String(err);
+  // Billing is checked first and by wording, not status: a provider can return
+  // an exhausted balance as 429, which would otherwise read as a rate limit and
+  // tell the user to "try again in a few minutes" forever.
+  if (/no credits|insufficient_quota|exceeded your current quota|billing|payment required|402/i.test(message)) {
+    return PROBLEMS.billing();
+  }
   if (/OPENAI_API_KEY|is configured|authentication|401/i.test(message)) {
     return PROBLEMS.noCredential();
   }
-  if (/rate_limit|429|overloaded/i.test(message)) return PROBLEMS.rateLimited();
+  if (/rate_limit|429|overloaded|too many requests/i.test(message)) return PROBLEMS.rateLimited();
   if (/HTTP \d{3}|timed out|fetch failed|ENOTFOUND|ECONNRESET/i.test(message)) {
     return PROBLEMS.providerFailure(message.slice(0, 200));
   }

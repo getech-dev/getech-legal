@@ -1098,8 +1098,26 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conversation, verifiedResearchContext: currentActive ? verifiedContext(currentActive) : undefined }),
       })
-      const data = await response.json() as { reply?: string; researchReady?: boolean; researchInstruction?: string | null; error?: string }
-      if (!response.ok || !data.reply) throw new Error(data.error || `HTTP ${response.status}`)
+      const data = await response.json() as {
+        reply?: string
+        researchReady?: boolean
+        researchInstruction?: string | null
+        error?: string
+      } & Partial<Pick<ResearchProblem, 'title' | 'remedy' | 'code' | 'retryable'>>
+      if (!response.ok || !data.reply) {
+        // The route answers with a ResearchProblem, already written for a
+        // lawyer. Keep its wording instead of flattening it to a generic line.
+        setProblem({
+          code: data.code ?? 'unknown',
+          title: data.title ?? 'The assistant could not reply',
+          detail: data.error ?? `The conversation service was unavailable (HTTP ${response.status}).`,
+          remedy: data.remedy ?? 'Your message is still here. Try sending it again.',
+          retryable: data.retryable ?? true,
+        })
+        setQuestion(message)
+        setStage('idle')
+        return
+      }
 
       if (currentActive) {
         const postResearchMessages = [

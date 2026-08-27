@@ -488,6 +488,7 @@ export type AuthorityPlanMetrics = {
 export type ProblemCode =
   | "invalid_question"
   | "no_credential"
+  | "billing"
   | "rate_limited"
   | "no_evidence"
   | "thin_evidence"

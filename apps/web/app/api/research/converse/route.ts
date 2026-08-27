@@ -4,6 +4,7 @@ import { recordPilotEvent } from '@/lib/pilot/usage'
 import { guardResearchRequest } from '@getech/research/guard'
 import { continueResearchConversation, type ConversationTurn } from '@getech/research/conversation'
 import { readJsonBody, RequestBodyError } from '@getech/research/request-body'
+import { problemFromError, STATUS_FOR } from '@getech/research/problems'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 45
@@ -45,7 +46,14 @@ export async function POST(request: Request): Promise<Response> {
     if (session) void recordPilotEvent(session, 'research.conversation', decision.researchReady ? 'escalated' : 'replied', { turns: conversation.length }).catch(() => {})
     return Response.json(decision, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
-    if (session) void recordPilotEvent(session, 'research.conversation', 'failed').catch(() => {})
-    return Response.json({ error: error instanceof Error ? error.message : 'The assistant could not reply.' }, { status: 502 })
+    // Never pass a provider's own words to the client: an exhausted balance
+    // arrives as "You have no credits remaining… platform.openai.com/billing",
+    // which names the vendor and is useless to the lawyer reading it.
+    const problem = problemFromError(error)
+    if (session) void recordPilotEvent(session, 'research.conversation', 'failed', { problem: problem.code }).catch(() => {})
+    return Response.json(
+      { error: problem.detail, title: problem.title, remedy: problem.remedy, code: problem.code, retryable: problem.retryable },
+      { status: STATUS_FOR[problem.code] },
+    )
   }
 }
