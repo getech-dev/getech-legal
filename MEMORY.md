@@ -5,6 +5,79 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-27 — Local dev gets its own Postgres; `.env.local` no longer points at Neon
+
+**Decided: local development runs against `getech_legal` on localhost:5432**
+(PostgreSQL 17, same major version as prod), created fresh and migrated with all
+15 migrations (001-016; there is no 010 or 011, and 007 is two files). 35 tables.
+`apps/web/.env.local` `DATABASE_URL` now points there; the Neon URL is kept on the
+line above, commented, labelled as the marketing site. `PILOT_AUTH_ENABLED=true`
+added. Pilot user `ife` seeded in workspace `local-dev` via `scripts/create-pilot-user.mjs`.
+
+*Why:* `.env.local` pointed at Neon, which is the marketing site
+(`founder_*`, `ifex_*`, `getech_leadmagnet`) and has none of this project's schema.
+Every session-backed endpoint therefore failed locally: `/api/research/preferences`
+and `/api/research/history` returned 401, `/api/research/capacity` 503, surfacing in
+the UI as "Your saved memo preference could not be loaded."
+
+*Rejected: applying the migrations to Neon.* That is the mistake this log already
+records against 012. The marketing database is not this project's database.
+
+*Rejected: applying them to the VPS `getech_legal`.* That is production.
+
+**Correction to the 012 entry below.** It says Neon is "back to its original five
+tables". It is not: `provider_rate_reservations` is present in Neon with 106 rows,
+written by local runs while `.env.local` still pointed there. Now that local points
+at localhost, nothing further will be written to it. The table itself is still there
+and still needs removing.
+
+**Prod is missing 013_advice_readiness.** Verified 2026-08-27 against the VPS
+(`vps3535038.trouble-free.net`, container `8847643fc6d1`, db `getech_legal`): none of
+013's 8 tables or its `clients.workspace_id` / `matters.forum` / `matters.risk_tier`
+columns exist. Every other migration is applied. Nothing in `apps/` or `packages/`
+references 013's objects, so nothing is broken by the gap. Local now has 013; prod
+does not.
+
+**Local production build added, and admin-style provisioning replicated.**
+`.claude/launch.json` now carries two configs: `web` (next dev) and `web-prod`
+(next start), both on 3002. `scripts/provision-pilot.mjs` performs the same signed
+POST to `/api/operations/v1/pilots` that the admin app makes in production (HMAC-SHA256
+over `METHOD
+path
+timestamp
+nonce
+sha256(body)`, `ADMIN_PROVISIONING_SECRET`),
+then accepts the returned invitation. Pilot `ife.pilot` in workspace `local-pilot`
+was created this way, not by the seed script.
+
+**`APP_PUBLIC_ORIGIN` is mandatory for any production build, including local.**
+`sameOrigin()` returns false whenever `NODE_ENV=production` and `APP_PUBLIC_ORIGIN`
+is unset, by design: production must pin its canonical origin rather than trust
+Host/X-Forwarded-Host. Unset, it 403s login, logout, invite acceptance, the
+preferences PUT, history writes, attachments and transcribe. Dev never hits this
+because the check is production-only. Set to `http://localhost:3002` locally; it
+must match whatever port the local production build is served on.
+
+**Admin and legal do not share a database.** `getech_admin` and `getech_legal` are
+separate databases on the same VPS Postgres, and `legal_app` has no CONNECT
+privilege on `getech_admin`. The only link is the signed HTTP call above. Verified
+2026-08-27. Prod Postgres publishes no host port (`{"5432/tcp":null}`), so it is not
+reachable off the VPS without a tunnel.
+
+*Rejected: pointing a local build at the production database.* Not reachable, and it
+would write real sessions, usage counters, rate reservations and history into prod
+while consuming the shared CourtListener budget.
+
+**Bug found and fixed: dev login looped.** The session cookie is `__Host-getech_pilot`,
+and the `__Host-` prefix requires the `Secure` attribute, but `session.ts` set
+`secure: process.env.NODE_ENV === 'production'`. Under `next dev` the cookie was
+emitted without `Secure` and rejected outright by both Chrome and curl, so valid
+credentials bounced straight back to `/login`. Now `secure: true` unconditionally
+(both the set and the clear). `http://localhost` is a trustworthy origin, so Secure
+is honoured there. No-op in production, which was already `true`.
+
+---
+
 ## 2026-08-10 — Readiness harness built; scenario matrices frozen; caveat implemented; judge is Claude
 
 **Decided (Ife): the rubric judge for readiness scoring is Claude, in-session,

@@ -43,7 +43,10 @@ export async function createSession(userId: string): Promise<void> {
   store.set(PILOT_COOKIE, token, {
     httpOnly: true,
     sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
+    // The __Host- prefix requires Secure, so this cannot follow NODE_ENV: without
+    // it the browser rejects the cookie outright and dev login loops back to
+    // /login. http://localhost is a trustworthy origin, so Secure is honoured there.
+    secure: true,
     path: '/',
     maxAge,
     priority: 'high',
@@ -102,5 +105,5 @@ export async function deleteSession(): Promise<void> {
   const store = await cookies()
   const token = store.get(PILOT_COOKIE)?.value
   if (token) await database().query(`update pilot_sessions set revoked_at = now() where token_hash = $1`, [tokenHash(token)])
-  store.set(PILOT_COOKIE, '', { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 0 })
+  store.set(PILOT_COOKIE, '', { httpOnly: true, sameSite: 'strict', secure: true, path: '/', maxAge: 0 })
 }

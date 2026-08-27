@@ -1,24 +1,11 @@
 import type { Metadata } from 'next'
-import { Instrument_Sans, Newsreader } from 'next/font/google'
 import { LegalWorkspace } from './workspace'
 import type { Engine } from './data'
 import { moduleEnabled } from '@/app/_lib/modules'
+import { workspaceSans, workspaceSerif } from '@/app/_lib/fonts'
 import { requireSession } from '@/lib/auth/session'
 
 export const dynamic = 'force-dynamic'
-
-// Scoped to this route only — the rest of the site keeps its own type stack.
-const workspaceSans = Instrument_Sans({
-  subsets: ['latin'],
-  variable: '--lw-sans',
-  display: 'swap',
-})
-
-const workspaceSerif = Newsreader({
-  subsets: ['latin'],
-  variable: '--lw-serif',
-  display: 'swap',
-})
 
 export const metadata: Metadata = {
   title: 'Workspace',
