@@ -22,11 +22,45 @@ const SERIF = "Georgia";
 // docx measures type in half-points.
 const PT = (points: number) => points * 2;
 
+/**
+ * Words a title keeps lowercase unless they open or close it. Without this a
+ * memo title reads "Texas Premises Liability Standard For A Supermarket
+ * Customer", which no firm would send out.
+ */
+const TITLE_MINOR_WORDS = new Set([
+  "a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on",
+  "or", "per", "the", "to", "v", "v.", "via", "vs", "vs.", "with",
+]);
+
+/**
+ * Title case that leaves existing capitalisation alone.
+ *
+ * A word already carrying capitals is a citation, a party name or an acronym —
+ * "CREAC", "H-E-B", "McDonald" — and lowercasing it to re-capitalise the first
+ * letter would corrupt it. Only all-lowercase words are touched.
+ */
+export function titleCase(raw: string): string {
+  const trimmed = raw.trim().replace(/[.\s]+$/, "");
+  if (!trimmed) return trimmed;
+  const words = trimmed.split(/(\s+)/);
+  let index = 0;
+  return words
+    .map((token) => {
+      if (/^\s+$/.test(token)) return token;
+      const position = index++;
+      const isEdge = position === 0 || index === Math.ceil(words.length / 2);
+      if (token !== token.toLowerCase()) return token;
+      if (!isEdge && TITLE_MINOR_WORDS.has(token)) return token;
+      return token.charAt(0).toUpperCase() + token.slice(1);
+    })
+    .join("");
+}
+
 export async function buildMemoDocx(
   memo: PreparedMemo,
   opts: { title: string; meta: string; attributions?: string[] },
 ): Promise<Blob> {
-  const { Document, Packer, Paragraph, TextRun, FootnoteReferenceRun } = await import("docx");
+  const { Document, Packer, Paragraph, TextRun, FootnoteReferenceRun, HeadingLevel } = await import("docx");
 
   const runsFor = (segments: CiteSegment[]) =>
     segments.map((seg) => new TextRun({ text: seg.t, italics: seg.i === true, font: SERIF, size: PT(10) }));
@@ -44,9 +78,13 @@ export async function buildMemoDocx(
   }
 
   const body: InstanceType<typeof Paragraph>[] = [
+    // A real Title style, not bold text pretending to be one: Word's navigation
+    // pane, a generated table of contents and a firm restyling to its own house
+    // font all key off named styles, and direct formatting is invisible to them.
     new Paragraph({
+      heading: HeadingLevel.TITLE,
       spacing: { after: 80 },
-      children: [new TextRun({ text: opts.title, bold: true, font: SERIF, size: PT(13) })],
+      children: [new TextRun({ text: titleCase(opts.title) })],
     }),
     new Paragraph({
       spacing: { after: 280 },
@@ -97,9 +135,26 @@ export async function buildMemoDocx(
 
   const doc = new Document({
     creator: "Getech legal engine",
-    title: opts.title,
+    title: titleCase(opts.title),
     description: opts.meta,
     footnotes,
+    styles: {
+      // Named styles carry the house look. Changing SERIF here restyles the
+      // whole document, which is what the header comment promises and what
+      // direct formatting alone could never deliver.
+      default: {
+        document: { run: { font: SERIF, size: PT(11) }, paragraph: { spacing: { line: 320 } } },
+        title: {
+          run: { font: SERIF, size: PT(16), bold: true, color: "1A1A1A" },
+          paragraph: { spacing: { after: 80 } },
+        },
+        heading1: {
+          run: { font: SERIF, size: PT(12), bold: true, color: "1A1A1A" },
+          paragraph: { spacing: { before: 280, after: 120 } },
+        },
+        footnoteText: { run: { font: SERIF, size: PT(9) } },
+      },
+    },
     sections: [{ children: body }],
   });
 
@@ -108,7 +163,7 @@ export async function buildMemoDocx(
 
 /** A filename a lawyer can find again: the question, dated, slugged. */
 export function memoFilename(title: string, startedAt: string): string {
-  const slug = title
+  const slug = titleCase(title)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
