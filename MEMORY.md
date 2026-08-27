@@ -5,6 +5,61 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-27 — Why a research run returned an empty memo: three retrieval defects
+
+**A Texas premises-liability run surveyed 14 authorities and verified nothing.**
+Diagnosed against the stored run record, not by inference. Three separate causes,
+all now fixed on `claude/uk-implies-echr`.
+
+**1. Lawyer prose was sent to a case index verbatim.** `providerQuery`'s federal
+branch distilled an alignment issue to ranking terms when no reviewed phrase
+matched; the `us-state` branch had no such fallback and sent the whole
+interrogative sentence, question mark included. Both branches now share
+`searchableIssue()`. Measured on the same question: **14 sources / 0 findings
+before, 44 sources / 4 findings after.**
+
+**2. The contextual reserve starved the material issues.** CourtListener's free
+tier allows three full-opinion fetches per run (`COURTLISTENER_FREE_TIER_DEEPEN`);
+the contextual reserve took a flat two, leaving ONE opinion text for five issues.
+42 of 44 sources came back metadata-only. The reserve is now sized against what
+the issues need.
+
+**3. Relevance discarded authority weight exactly when it was the only signal.**
+Score was `textualMatch * authorityBoost`. An un-deepened result has no text and a
+case name rarely shares words with the issue terms, so both components were zero —
+and zero times any citation count is zero. Every metadata-only result tied and
+order collapsed to the repository's own sequence. A `MATCH_FLOOR` now keeps
+citation count, precedential status and court level meaningful.
+
+*The finding that mattered most:* **Wal-Mart Stores, Inc. v. Gonzalez was already
+in those 44 sources.** A controlling Texas notice decision, retrieved and then
+ranked below a school-boards risk-management fund case. The engine was not failing
+to find the law; the ranking was burying it. Check ranking before assuming a
+retrieval gap.
+
+**Seeding works and is not the bottleneck.** Seeded concept authorities are
+resolved by identity in a lane that runs *before* the sweeps, so they never
+compete for the three scarce text calls — the code says so explicitly. Added a
+`texas-premises-liability` concept seeding Keetch, Corbin, Gonzalez and Reece.
+Every citation was checked against a published report first; CMH Homes v. Daenen
+and H-E-B v. Peterson were left out because their citations were not verified.
+
+**The scale problem is measured, not guessed: 27 of 67 concepts carry no seeded
+authorities**, including `employment-dismissal`, `restrictive-covenants`,
+`contract-interpretation`, `misrepresentation` and `negligence-duty`. Hand-seeding
+every concept across every jurisdiction does not scale, which is why defect 3 —
+generic ranking — matters more than seeding for competing with Legora/Harvey.
+
+*Rejected: raising `COURTLISTENER_DEEPEN_PER_RUN` to paper over defect 2.* The
+measured account limit is 10 requests/minute and the existing comment explains why
+three is deliberate. Fixing the allocation costs nothing and risks no 429s.
+
+**Not yet proven end to end.** CourtListener paced out mid-verification (absolute
+reset 2026-08-27T16:35:10Z). Defect 1 is measured; 2 and 3 are verified by
+construction and against stored run data, not by a live run.
+
+---
+
 ## 2026-08-27 — Local dev gets its own Postgres; `.env.local` no longer points at Neon
 
 **Decided: local development runs against `getech_legal` on localhost:5432**
