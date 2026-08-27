@@ -177,20 +177,26 @@ export async function POST(request: Request): Promise<Response> {
         priorPlan,
         conversation: conversation.map(({ role, text }) => ({ role, text })),
       });
-      const action = actionFor(result.plan);
-      const approvalToken = action === "clarify" ? undefined : issueAlignmentApproval(result.plan, userInstruction, {
+      // Sign the same JSON-safe plan shape that the browser will send back.
+      // Model output can contain properties whose value is `undefined`; JSON
+      // drops those properties, which previously made an otherwise unchanged
+      // plan fail its approval digest on the next request.
+      const approvedPlan = validateAlignmentPlan(JSON.parse(JSON.stringify(result.plan)));
+      const action = actionFor(approvedPlan);
+      const approvalToken = action === "clarify" ? undefined : issueAlignmentApproval(approvedPlan, userInstruction, {
         workspaceId: pilotSession?.workspaceId,
         userId: pilotSession?.userId,
       }) ?? undefined;
       if (action !== "clarify" && !approvalToken) return jsonError("Research approval is not configured.", 503);
       await auditAlignment(pilotSession, "completed", { attempts, durationMs: Date.now() - startedAt });
-      return Response.json({ ...result, action, approvalToken, message: {
-        id: crypto.randomUUID(), role: "assistant", text: assistantMessage(result.plan, action),
+      return Response.json({ ...result, plan: approvedPlan, action, approvalToken, message: {
+        id: crypto.randomUUID(), role: "assistant", text: assistantMessage(approvedPlan, action),
       } }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       lastError = error;
       const category = alignmentFailureCategory(error);
-      if ((category !== "timeout" && category !== "upstream") || request.signal.aborted || attempts >= 2) break;
+      const recoverableSafetyDraft = error instanceof AlignmentSafetyError && error.kind === "introduced-authority";
+      if ((category !== "timeout" && category !== "upstream" && !recoverableSafetyDraft) || request.signal.aborted || attempts >= 2) break;
     }
   }
 

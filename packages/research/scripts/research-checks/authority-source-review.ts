@@ -237,6 +237,8 @@ export async function run(): Promise<void> {
     bindingScopeReachesForum(["florida"], "us-state", "Florida state courts, Miami-Dade County", ""));
   invariantTrue("a circuit forum resolves to its circuit",
     bindingScopeReachesForum(["sixth circuit"], "us-fed", "U.S. District Court, N.D. Ohio / Sixth Circuit", ""));
+  invariantTrue("SDNY shorthand resolves to the Second Circuit when it appears in an advisory question",
+    bindingScopeReachesForum(["second circuit"], "us-fed", undefined, "How do SDNY and EDNY assess control?", []));
   invariant("a sister state does not reach this forum",
     bindingScopeReachesForum(["california"], "us-state", "Texas state courts, Dallas County", ""),
     false);

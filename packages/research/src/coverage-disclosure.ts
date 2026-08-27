@@ -3,6 +3,25 @@ import { isDegraded } from "./types";
 import { officialSourceGapDisclosures } from "./official-sources";
 import { stateRegulationGap } from "./state-regulation-coverage";
 
+const REPRESENTATION_STOPWORDS = new Set([
+  "a", "an", "and", "as", "at", "be", "by", "for", "from", "in", "is", "it", "of", "on", "or", "that", "the", "their", "this", "to", "was", "were", "with",
+]);
+
+function propositionTokens(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[a-z0-9]+/g)?.filter((token) => token.length > 2 && !REPRESENTATION_STOPWORDS.has(token)) ?? []);
+}
+
+function materiallyRepresents(existing: MemoProposition, finding: Finding): boolean {
+  if (existing.issueId && finding.issueId && existing.issueId !== finding.issueId) return false;
+  if (!existing.sourceIds.some((sourceId) => finding.sourceIds.includes(sourceId))) return false;
+  const target = propositionTokens(finding.text);
+  if (target.size === 0) return false;
+  const present = propositionTokens(existing.text);
+  let shared = 0;
+  for (const token of target) if (present.has(token)) shared += 1;
+  return shared / target.size >= 0.75;
+}
+
 /**
  * Verification can delete an unsupported memo sentence while retaining a
  * separately drafted, supported finding on the same point. Backfill only the
@@ -13,8 +32,14 @@ export function appendMissingVerifiedFindings(
   memo: Memo | undefined | null,
   findings: readonly Finding[],
 ): Memo | undefined {
-  if (!memo) return undefined;
-  const surviving = memo.paragraphs.flat();
+  if (!memo && findings.length === 0) return undefined;
+  // The synthesis model may responsibly decline to draft a memo shell when
+  // only part of a matter is covered. Independently verified findings must not
+  // disappear merely because that optional shell is absent. Start a neutral
+  // shell and backfill only the bounded, high-impact categories below; the
+  // coverage disclosure then identifies everything the run did not resolve.
+  const base = memo ?? { title: "Verified research findings", paragraphs: [] };
+  const surviving = base.paragraphs.flat();
   // Backfill only high-impact categories whose disappearance changes the
   // practical answer. A missing governing rule is just as consequential as a
   // missing remedy or adverse authority, but several rules for one issue can
@@ -29,8 +54,8 @@ export function appendMissingVerifiedFindings(
     {
       if (finding.propositionKind === undefined || !backfillable.has(finding.propositionKind)) return false;
       if (surviving.some((proposition) =>
-        proposition.issueId === finding.issueId &&
-        proposition.propositionKind === finding.propositionKind,
+        materiallyRepresents(proposition, finding) ||
+        (proposition.issueId === finding.issueId && proposition.propositionKind === finding.propositionKind),
       )) return false;
       if (!boundedKinds.has(finding.propositionKind)) return true;
       const key = `${finding.issueId ?? "unallocated"}:${finding.propositionKind}`;
@@ -39,7 +64,7 @@ export function appendMissingVerifiedFindings(
       return true;
     },
   );
-  if (missing.length === 0) return memo;
+  if (missing.length === 0) return base;
 
   const byIssue = new Map<string, MemoProposition[]>();
   for (const finding of missing) {
@@ -53,7 +78,7 @@ export function appendMissingVerifiedFindings(
     });
     byIssue.set(key, group);
   }
-  return { ...memo, paragraphs: [...memo.paragraphs, ...byIssue.values()] };
+  return { ...base, paragraphs: [...base.paragraphs, ...byIssue.values()] };
 }
 
 /**

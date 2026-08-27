@@ -777,6 +777,21 @@ const CONCEPTS: Concept[] = [
     ],
   },
   {
+    id: "electronic-evidence-preservation",
+    triggers: [
+      "preservation notice", "litigation hold", "personal phone", "personal device",
+      "employee-owned", "work-related messages", "text messages", "cloud backup",
+      "possession custody control", "possession, custody, control",
+    ],
+    phrasings: [
+      "spoliation text messages",
+      "preservation personal device",
+      "control employee phone",
+      "litigation hold mobile data",
+      "preservation work communications",
+    ],
+  },
+  {
     id: "evidence-preservation-spoliation",
     triggers: [
       "evidence preservation", "preserve evidence", "preservation-related", "spoliation",

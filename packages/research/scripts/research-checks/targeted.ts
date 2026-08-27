@@ -11,6 +11,7 @@ import {
   forumAuthorityBoost,
   gatherEvidence,
   hasCompleteIssueCoverage,
+  hasAnyIssueReadyForSynthesis,
   classifyIssueCoverage,
   condenseLongSource,
   PROVIDER_SEARCH_BUDGET,
@@ -35,6 +36,7 @@ import { canonicalStateCitation, stateCodesOf } from "../../src/providers/open-u
 import { isSubstantive } from "../../src/evidence";
 import { applyPropositionVerification, assessPropositionCoverage } from "../../src/proposition-coverage";
 import { appendCoverageDisclosures, appendMissingVerifiedFindings } from "../../src/coverage-disclosure";
+import { explicitlyCommissionsResearch } from "../../src/conversation";
 import { groundPropositionChecks } from "../../src/proposition-verifier";
 import { caseNameMatches, courtFromCitationParenthetical, courtListenerCaseNameQuery, courtListenerErrorDetail, docketCitationFromText, docketNumberMatches, extractOpinionText, observeCourtListenerRateLimit, preferredOpinionText, reporterCitationFromText, reporterCitationMatches } from "../../src/providers/courtlistener";
 import { compileAuthorityQuery, executeAuthorityIndexTransaction } from "../../src/index/db";
@@ -91,6 +93,9 @@ function plan(overrides: Record<string, unknown>) {
 }
 
 export async function run(): Promise<void> {
+  invariant("asking what research would help stays conversational", explicitlyCommissionsResearch("What focused legal research would be most useful here?"), false);
+  invariant("a request to hold off stays conversational", explicitlyCommissionsResearch("Don't research yet; help me think."), false);
+  invariant("an explicit research commission advances", explicitlyCommissionsResearch("Please research New York spoliation standards and prepare a memo."), true);
   heading("Partial coverage remains visible in the lawyer-facing memo");
   group("coverage-disclosure");
   const disclosed = appendCoverageDisclosures(
@@ -147,6 +152,11 @@ export async function run(): Promise<void> {
     "a distinct verified remedy removed from the draft memo is backfilled",
     /Daily compensation equals the daily rent/.test(completedText),
   );
+  const semanticBackfill = appendMissingVerifiedFindings(
+    { title: "Fixture", paragraphs: [[{ text: "A company that omits preservation policies for professional messages in personal accounts may be responsible for foreseeable deletion.", sourceIds: ["s1"], issueId: "i1" }]] },
+    [{ text: "Foreseeable deletion of professional communications from personal accounts may be treated as the company's error when it lacked preservation policies or tools.", sourceIds: ["s1"], issueId: "i1", propositionKind: "adverse-authority", adverse: true }],
+  );
+  invariant("a semantically represented verified finding is not appended as repetitive prose", semanticBackfill?.paragraphs.length ?? 0, 1);
   const emptyMemoBackfill = appendMissingVerifiedFindings(
     { title: "Verified findings", paragraphs: [] },
     [{ text: "The statutory cancellation bar applies only after an aggravated-felony classification.", sourceIds: ["s4"], issueId: "i4", propositionKind: "governing-rule", adverse: false }],
@@ -154,6 +164,15 @@ export async function run(): Promise<void> {
   invariantTrue(
     "a verified finding survives when every model memo paragraph is rejected",
     /statutory cancellation bar applies/.test(emptyMemoBackfill?.paragraphs.flat().map((p) => p.text).join(" ") ?? ""),
+  );
+  const absentMemoBackfill = appendMissingVerifiedFindings(
+    undefined,
+    [{ text: "Deletion after preservation duties attach may support sanctions.", sourceIds: ["s5"], issueId: "i5", propositionKind: "remedy", adverse: false }],
+  );
+  invariantTrue(
+    "verified findings produce a restrained memo when the synthesis shell is absent",
+    absentMemoBackfill?.title === "Verified research findings" &&
+      /may support sanctions/.test(absentMemoBackfill.paragraphs.flat().map((p) => p.text).join(" ")),
   );
   const governingRuleBackfill = appendMissingVerifiedFindings(
     { title: "Fixture", paragraphs: [[{ text: "A manifestly closer connection may displace the default.", sourceIds: ["s2"], issueId: "i2", propositionKind: "exception-defense" }]] },
@@ -948,6 +967,16 @@ export async function run(): Promise<void> {
       "Wal-Mart Stores, Inc. v. Reece, 81 S.W.3d 812 (Tex. 2002)",
     ],
   );
+  const electronicPreservationAuthorities = authoritiesForConcepts([
+    "electronic-evidence-preservation",
+    "evidence-preservation-spoliation",
+  ]).map((authority) => authority.citation);
+  invariantTrue(
+    "electronic preservation resolves named New York and Second Circuit doctrine anchors",
+    electronicPreservationAuthorities.some((citation) => citation.includes("Shamash")) &&
+      electronicPreservationAuthorities.some((citation) => citation.includes("Rossbach")) &&
+      electronicPreservationAuthorities.some((citation) => citation.includes("Klipsch")),
+  );
   const employeeSpeech = expandQuery(
     "Research First Amendment retaliation where a public employee spoke as an employee, qualified immunity, and municipal liability.",
     ["us"],
@@ -1369,13 +1398,20 @@ export async function run(): Promise<void> {
       !providerAppliesToSystems("federalregister", ["us-state"]),
   );
   invariantTrue(
-    "New York state matters retain state statutes and all US case law",
-    providerAppliesToSystems("vaquill", ["us-state"]) &&
+    "New York state matters retain the indexed state-law corpus and all US case law",
+    providerAppliesToSystems("openuslaw", ["us-state"]) &&
       providerAppliesToSystems("courtlistener", ["us-state"]),
   );
   invariantTrue(
-    "S.D.N.Y. federal matters skip state-only statutes",
-    !providerAppliesToSystems("vaquill", ["us-fed"]) &&
+    "partial synthesis keeps independently covered work when another issue is unavailable",
+    hasAnyIssueReadyForSynthesis([
+      { issueId: "covered", question: "supported issue", queries: ["query"], sourceIds: ["source"], usableSourceIds: ["source"], status: "covered" },
+      { issueId: "gap", question: "unsupported issue", queries: ["query"], sourceIds: [], usableSourceIds: [], status: "uncovered" },
+    ]),
+  );
+  invariantTrue(
+    "S.D.N.Y. federal matters skip the state-only corpus",
+    !providerAppliesToSystems("openuslaw", ["us-fed"]) &&
       providerAppliesToSystems("govinfo", ["us-fed"]),
   );
   invariantTrue(
@@ -1473,6 +1509,24 @@ export async function run(): Promise<void> {
     "A mixed Texas criminal search includes the Court of Criminal Appeals and SCOTUS",
     mixedForumQuery.includes("court_id:texcrimapp") && mixedForumQuery.includes("court_id:scotus"),
     mixedForumQuery,
+  );
+  invariantTrue(
+    "personal-device preservation expands into CourtListener-ready ESI vocabulary",
+    expandQuery(
+      "When does a preservation notice reach work-related messages on an employee-owned personal phone?",
+      ["us"],
+    ).concepts.includes("electronic-evidence-preservation"),
+  );
+  const inferredNewYorkQuery = providerQuery(
+    "courtlistener",
+    { issueId: "ny-advisory", question: "How do New York courts and SDNY or EDNY assess preservation control?", query: "preservation control" },
+    "",
+    ["us-state", "us-fed"],
+  );
+  invariantTrue(
+    "An advisory issue infers the expressly requested New York hierarchy without inventing a pending forum",
+    inferredNewYorkQuery.includes("court_id:ca2") && inferredNewYorkQuery.includes("court_id:nyappdiv"),
+    inferredNewYorkQuery,
   );
   const parallelForumQuery = providerQuery(
     "courtlistener",

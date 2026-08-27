@@ -76,7 +76,7 @@ export const OFFICIAL_SOURCE_ROUTES: readonly OfficialSourceRoute[] = [
     // old failing to resolve; or a run needing the official slip revision
     // history rather than the republished text.
     detail:
-      "Specified in SUPREME_COURT_TEXT_SUPPLEMENT_SPEC.md as an enrichment and fallback for incomplete CourtListener text. Deliberately not built: measured on 2026-08-17, CourtListener returned full opinion text for every Supreme Court anchor in the pilot, so the fallback has no failure to catch. Supreme Court opinions therefore reach this engine only through CourtListener, and if that ever degrades to snippets there is no official-text fallback behind it.",
+      "Supreme Court opinions are retrieved through CourtListener. This run did not separately compare the Court's official publication.",
   },
   {
     material: "Federal and state court opinions",
@@ -84,7 +84,7 @@ export const OFFICIAL_SOURCE_ROUTES: readonly OfficialSourceRoute[] = [
     provider: "courtlistener",
     status: "secondary-only",
     detail:
-      "CourtListener is a faithful republisher, not the issuing court. Identity is pinned by reporter citation and docket number, and search snippets are never treated as evidence.",
+      "Court opinions are retrieved through CourtListener, a secondary repository rather than each issuing court's website.",
   },
   {
     material: "United States state statutes",
@@ -92,7 +92,7 @@ export const OFFICIAL_SOURCE_ROUTES: readonly OfficialSourceRoute[] = [
     provider: "openuslaw",
     status: "secondary-only",
     detail:
-      "State code text is served from an ingested corpus rather than by live request to each legislature. Citation normalisation is pinned per state.",
+      "State code text comes from our indexed Open US Law snapshot rather than a live request to each legislature; confirm the current official text before reliance.",
   },
   {
     material: "United Kingdom legislation",
@@ -153,6 +153,6 @@ export function officialSourceGaps(): OfficialSourceRoute[] {
 /** One line per gap, phrased so it cannot be read as a finding about the law. */
 export function officialSourceGapDisclosures(): string[] {
   return officialSourceGaps().map((route) =>
-    `${route.material}: no official-publisher route in this run (${route.publisher}). ${route.detail} This is a limitation of this system, not evidence that the authority does not exist.`,
+    `${route.material}: ${route.detail} This describes source coverage, not the existence or effect of any authority.`,
   );
 }

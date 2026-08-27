@@ -38,6 +38,9 @@ import {
   getRuns,
   getServerClock,
   getServerRuns,
+  conversationContextUsage,
+  CONVERSATION_TURN_LIMIT,
+  preflightMessages,
   setRuns,
   subscribeClock,
   subscribeRuns,
@@ -146,9 +149,83 @@ function ProblemCard({
   )
 }
 
+function MatterMessage({ text }: { text: string }) {
+  if (text.length < 680) return <div className="rs-bubble" aria-label="You">{text}</div>
+
+  const preview = `${text.slice(0, 220).trimEnd()}…`
+  return (
+    <details className="rs-matter-message" aria-label="You">
+      <summary>
+        <span className="rs-matter-label">Your matter</span>
+        <span className="rs-matter-preview">{preview}</span>
+        <span className="rs-matter-toggle" aria-hidden="true">View full matter</span>
+      </summary>
+      <div className="rs-matter-full" tabIndex={0} aria-label="Full matter text">{text}</div>
+    </details>
+  )
+}
+
+function presentResearchText(value: string): string {
+  return value
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_match, hex: string | undefined, decimal: string | undefined) => {
+      const codePoint = Number.parseInt(hex ?? decimal ?? '', hex ? 16 : 10)
+      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : ' '
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\\_/g, '_')
+    .replace(/US state statutes\s*&\s*regulations\s*[—-]\s*Vaquill/gi, 'the retired state-law provider')
+    .replace(/The mandatory pre-synthesis authority review is incomplete\s*\([^)]*\)\.?/gi, 'The source set did not complete the authority checks required for a reliable conclusion.')
+    .replace(/Independent proposition verification is incomplete for:\s*(?:i\d+\s*,?\s*)+\.?/gi, '')
+    .replace(/Continue approved fallback research before synthesis\.?/gi, 'Additional targeted research is required before relying on a conclusion.')
+    .replace(/\((?:i\d+)\)/gi, '')
+    .replace(/Unresolved research issue in this run\s*:\s*/gi, '')
+    .replace(/Source-routing limitation in this run\s*:\s*/gi, '')
+    .replace(/Repository limitation in this run\s*:\s*/gi, '')
+    .replace(/Retrieval status:\s*provider-failed\.\s*No conclusion is offered on the unresolved point\.?/gi, 'The available repositories did not support a reliable conclusion on this point.')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function AssistantMessage({ text }: { text: string }) {
+  const paragraphs = text.split(/\n+/).map((line) => presentResearchText(line)).filter(Boolean)
+
+  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part, index) =>
+    part.startsWith('**') && part.endsWith('**')
+      ? <strong key={index}>{part.slice(2, -2)}</strong>
+      : <span key={index}>{part}</span>,
+  )
+
+  return (
+    <article className="rs-chat-assistant" aria-label="Research assistant">
+      <span className="rs-assistant-mark" aria-hidden="true">G</span>
+      <div className="rs-assistant-content">
+        <span className="rs-speaker-label">Research assistant</span>
+        <div className="rs-assistant-response">
+          {paragraphs.map((line, lineIndex) => {
+            const bullet = /^[-•]\s+/.test(line)
+            const content = bullet ? line.replace(/^[-•]\s+/, '') : line
+            return bullet
+              ? <p className="rs-assistant-bullet" key={lineIndex}><span aria-hidden="true">•</span><span>{inline(content)}</span></p>
+              : <p key={lineIndex}>{inline(content)}</p>
+          })}
+        </div>
+      </div>
+    </article>
+  )
+}
+
 /** A failure on our side, phrased the same way as a server precondition. */
 function problemFromClient(e: unknown): ResearchProblem {
   const message = e instanceof Error ? e.message : ''
+  if (/proposed plan appeared to add a legal authority/i.test(message)) {
+    return {
+      code: 'unknown',
+      title: 'I could not prepare a safe research plan',
+      detail: 'The draft plan introduced an authority you did not name, so I discarded it and did not start research.',
+      remedy: 'Try again; your conversation and requested scope are still intact.',
+      retryable: true,
+    }
+  }
   return {
     code: 'unknown',
     title: 'The run could not be completed',
@@ -310,6 +387,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [pendingRecordId, setPendingRecordId] = useState<string | null>(null)
   const [pendingRecordAt, setPendingRecordAt] = useState<number | null>(null)
   const [historyLoaded, setHistoryLoaded] = useState(false)
+  const [historyMode, setHistoryMode] = useState<'checking' | 'account' | 'local-preview' | 'unavailable'>('checking')
   const [access, setAccess] = useState<'checking' | 'granted' | 'required'>('checking')
   const [accessCode, setAccessCode] = useState('')
   const [accessError, setAccessError] = useState('')
@@ -367,18 +445,39 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     if (access !== 'granted') return
     const initialCapacityTimer = window.setTimeout(() => void loadCapacity(), 0)
     const capacityTimer = window.setInterval(() => void loadCapacity(), 60_000)
-    fetch('/api/research/history', { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+    const deepLinkedResearch = new URL(window.location.href).searchParams.get('research')
+    const historyUrl = deepLinkedResearch
+      ? `/api/research/history?id=${encodeURIComponent(deepLinkedResearch)}`
+      : '/api/research/history'
+    fetch(historyUrl, { cache: 'no-store' })
+      .then((response) => {
+        if (response.ok) {
+          setHistoryMode('account')
+          return response.json()
+        }
+        if (response.status === 401 || response.status === 403) {
+          setHistoryMode('local-preview')
+          return { runs: [] }
+        }
+        throw new Error(`HTTP ${response.status}`)
+      })
       .then((data: { runs?: RunRecord[] }) => {
         const loaded = Array.isArray(data.runs) ? data.runs : []
         const merged = new Map(loaded.map((record) => [record.id, record]))
         for (const record of getRuns()) merged.set(record.id, record)
         setRuns([...merged.values()].sort((a, b) => b.at - a.at))
       })
-      .catch(() => setMediaError('Saved research could not be loaded. New work will remain visible on this page.'))
+      .catch(() => {
+        setHistoryMode('unavailable')
+        setMediaError('Saved research could not be loaded. New work will remain visible on this page.')
+      })
       .finally(() => setHistoryLoaded(true))
     fetch('/api/research/preferences', { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      .then((response) => {
+        if (response.ok) return response.json()
+        if (response.status === 401 || response.status === 403) return {}
+        throw new Error(`HTTP ${response.status}`)
+      })
       .then((data: { outputStructure?: OutputStructure }) => {
         if (data.outputStructure) setOutputStructure(data.outputStructure)
       })
@@ -435,10 +534,23 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record),
     }).then((response) => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      if (response.ok) {
+        setHistoryMode('account')
+        setMediaError((current) => /^(?:Local preview only|Saving is temporarily unavailable)/.test(current) ? '' : current)
+        return
+      }
+      setUnsavedRecord(record)
+      if (response.status === 401 || response.status === 403) {
+        setHistoryMode('local-preview')
+        setMediaError('Local preview only — this conversation will not be saved after you close this page.')
+        return
+      }
+      setHistoryMode('unavailable')
+      setMediaError('Saving is temporarily unavailable. Keep this page open while you work, then retry.')
     }).catch(() => {
       setUnsavedRecord(record)
-      setMediaError('This research is visible here, but is not saved to your account. Keep this page open and try again.')
+      setHistoryMode('unavailable')
+      setMediaError('Saving is temporarily unavailable. Keep this page open while you work, then retry.')
     })
   }
 
@@ -564,18 +676,21 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
    * One continuous motion: survey (free) rolls straight into the brief.
    * No gate, no click. The square is the only interruption.
    */
-  async function alignQuestion(q?: string, displayQuestion?: string, followUps = pendingFollowUps) {
+  async function alignQuestion(
+    q?: string,
+    displayQuestion?: string,
+    followUps = pendingFollowUps,
+    launchWhenApproved = false,
+    conversationReplies = assistantReplies,
+    priorPlanOverride?: AlignmentPlan,
+    parentRecordId?: string,
+    recordMetaOverride?: { id: string; at: number },
+  ) {
     let instruction = (q ?? question).trim()
     if (instruction.length < 12) return
     const submittedQuestion = (displayQuestion ?? instruction).trim()
-    const previousPlan = alignment
-    const conversation: ResearchConversationMessage[] = [
-      { id: 'matter', role: 'user', text: submittedQuestion },
-    ]
-    for (let index = 0; index < Math.max(assistantReplies.length, followUps.length); index += 1) {
-      if (assistantReplies[index]) conversation.push({ id: `assistant-${index}`, role: 'assistant', text: assistantReplies[index] })
-      if (followUps[index]) conversation.push({ id: `follow-up-${index}`, role: 'user', text: followUps[index] })
-    }
+    const previousPlan = priorPlanOverride ?? alignment
+    const conversation = preflightMessages(submittedQuestion, conversationReplies, followUps)
     let runAttachmentIds = attachmentIds
     if (instruction.length > MAX_INLINE_QUESTION_CHARS) {
       const longMatterSource = instruction
@@ -621,9 +736,13 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setAlignmentAction(null)
     setStage('aligning')
     setProblem(null)
-    const meta = pendingRecordId && pendingRecordAt
-      ? { id: pendingRecordId, at: pendingRecordAt }
-      : newRecordMeta()
+    const continuingCompletedRun = Boolean(active?.survey || active?.brief)
+    if (continuingCompletedRun) setActiveId(null)
+    const meta = recordMetaOverride ?? (
+      !continuingCompletedRun && pendingRecordId && pendingRecordAt
+        ? { id: pendingRecordId, at: pendingRecordAt }
+        : newRecordMeta()
+    )
     setPendingRecordId(meta.id)
     setPendingRecordAt(meta.at)
     setResearchUrl(meta.id)
@@ -631,8 +750,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       ...meta,
       revision: nextRevision(),
       question: submittedQuestion,
+      parentRecordId,
       followUps,
-      assistantReplies,
+      assistantReplies: conversationReplies,
       phase: 'preflight',
       outputStructure,
     }
@@ -655,8 +775,15 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const data = (await response.json()) as AlignmentTurnResponse & { error?: string }
       if (!response.ok || !data.plan) throw new Error(data.error || `HTTP ${response.status}`)
       if (abortRef.current !== controller) return
+      if (launchWhenApproved && data.approvalToken && data.action !== 'clarify') {
+        // A reload drops the short-lived approval token but retains the visible
+        // plan. Refresh the token without inserting a second near-identical
+        // plan/approval prompt into the conversation.
+        void ask(instruction, data.plan, runAttachmentIds, followUps, data.approvalToken, conversationReplies)
+        return
+      }
       setAlignment(data.plan)
-      const nextReplies = [...assistantReplies, data.message.text]
+      const nextReplies = [...conversationReplies, data.message.text]
       setAssistantReplies(nextReplies)
       setApprovalToken(data.approvalToken ?? null)
       setAlignmentAction(data.action)
@@ -684,7 +811,14 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     }
   }
 
-  async function ask(q?: string, confirmed?: AlignmentPlan, runAttachmentIds = attachmentIds) {
+  async function ask(
+    q?: string,
+    confirmed?: AlignmentPlan,
+    runAttachmentIds = attachmentIds,
+    conversationFollowUps = pendingFollowUps,
+    approvedToken = approvalToken,
+    conversationReplies = assistantReplies,
+  ) {
     if (launchingRef.current) return
     const theQuestion = (q ?? question).trim()
     if (theQuestion.length < 12) return
@@ -698,16 +832,20 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setDeskOpen(false)
     setSweepOpen(false)
     setView('memo')
+    const pendingParentRecordId = pendingRecordId
+      ? getRuns().find((item) => item.id === pendingRecordId)?.parentRecordId
+      : undefined
     const record: RunRecord = {
       ...(pendingRecordId && pendingRecordAt
         ? { id: pendingRecordId, at: pendingRecordAt }
         : newRecordMeta()),
       question: theQuestion,
+      parentRecordId: pendingParentRecordId,
       revision: nextRevision(),
       phase: 'research',
       alignment: confirmed ?? undefined,
-      followUps: pendingFollowUps,
-      assistantReplies,
+      followUps: conversationFollowUps,
+      assistantReplies: conversationReplies,
       outputStructure,
     }
     const existingRuns = runs.filter((item) => item.id !== record.id)
@@ -721,7 +859,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     let survey: ResearchRun | undefined
     try {
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, approvalToken, attachmentIds: runAttachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, dryRun: true, alignment: confirmed, approvalToken: approvedToken, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       survey = result.run
@@ -764,7 +902,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       // the server no longer holds it, it simply re-gathers — same answer, and
       // only the cost differs.
       const result = await post(
-        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, approvalToken, attachmentIds: runAttachmentIds, outputStructure },
+        { question: theQuestion, jurisdictions: scope, runToken: survey.runToken, alignment: confirmed, approvalToken: approvedToken, attachmentIds: runAttachmentIds, outputStructure },
         controller.signal,
       )
       // Even a halted brief carries the survey back — keep the richer record.
@@ -882,19 +1020,179 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     return () => window.removeEventListener('popstate', restoreFromUrl)
   }, [activeId, historyLoaded, outputStructure, pendingRecordId, runs, stopRun])
 
-  const ready = question.trim().length >= 12 && !busy
+  const ready = (pendingQuestion && alignment
+    ? question.trim().length > 0
+    : active?.brief
+      ? question.trim().length >= 3
+      : question.trim().length >= 1) && !busy
+
+  function confirmsResearch(text: string): boolean {
+    return /^(?:yes(?:,?\s+(?:please\s+)?(?:continue|proceed|start))?|continue|go ahead|proceed|start(?:\s+the)?\s+research|please\s+(?:continue|proceed|start))(?:[.!])?$/i.test(text.trim())
+  }
+
+  function retryActiveResearch(record: RunRecord) {
+    if (!record.alignment) {
+      void ask(record.question)
+      return
+    }
+    // Approval tokens are intentionally short-lived and are not persisted.
+    // Revalidate the saved plan invisibly before retrying so a transient run
+    // failure cannot turn the retry button into a misleading approval error.
+    void alignQuestion(
+      record.question,
+      record.question,
+      record.followUps ?? [],
+      true,
+      record.assistantReplies ?? [],
+      record.alignment,
+      record.parentRecordId,
+      { id: record.id, at: record.at },
+    )
+  }
+
+  function preflightConversation(
+    matter: string,
+    replies = assistantReplies,
+    followUps = pendingFollowUps,
+  ): ResearchConversationMessage[] {
+    return preflightMessages(matter, replies, followUps)
+  }
+
+  function verifiedContext(record: RunRecord): string | undefined {
+    const run = record.brief
+    if (!run) return undefined
+    return JSON.stringify({
+      matter: record.question,
+      verification: run.verification,
+      findings: run.findings.map((finding) => ({
+        text: finding.text,
+        sourceIds: finding.sourceIds,
+      })),
+      sources: run.sources.map((source) => ({ id: source.id, title: source.title, citation: source.citation })),
+      insufficient: run.insufficient,
+    })
+  }
+
+  async function continueConversation(message: string) {
+    const currentActive = active?.brief ? active : null
+    const matter = currentActive?.question ?? (pendingQuestion || message)
+    const existing = currentActive
+      ? [
+          ...preflightConversation(currentActive.question, currentActive.assistantReplies ?? [], currentActive.followUps ?? []),
+          ...(currentActive.postResearchMessages ?? []),
+        ]
+      : pendingQuestion
+        ? preflightConversation(pendingQuestion)
+        : []
+    const conversation = [...existing, { id: crypto.randomUUID(), role: 'user' as const, text: message }]
+
+    setQuestion('')
+    setProblem(null)
+    setStage('aligning')
+    try {
+      const response = await fetch('/api/research/converse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation, verifiedResearchContext: currentActive ? verifiedContext(currentActive) : undefined }),
+      })
+      const data = await response.json() as { reply?: string; researchReady?: boolean; researchInstruction?: string | null; error?: string }
+      if (!response.ok || !data.reply) throw new Error(data.error || `HTTP ${response.status}`)
+
+      if (currentActive) {
+        const postResearchMessages = [
+          ...(currentActive.postResearchMessages ?? []),
+          { id: crypto.randomUUID(), role: 'user' as const, text: message },
+          { id: crypto.randomUUID(), role: 'assistant' as const, text: data.reply },
+        ]
+        const updated = { ...currentActive, revision: nextRevision(), postResearchMessages }
+        persist([updated, ...runs.filter((record) => record.id !== updated.id)])
+        saveRecord(updated)
+        if (data.researchReady && data.researchInstruction) {
+          const replies = [...(currentActive.assistantReplies ?? []), data.reply]
+          const followUps = [...(currentActive.followUps ?? []), message]
+          void alignQuestion(data.researchInstruction, matter, followUps, false, replies, currentActive.alignment, currentActive.id)
+          return
+        }
+      } else {
+        const meta = pendingRecordId && pendingRecordAt ? { id: pendingRecordId, at: pendingRecordAt } : newRecordMeta()
+        const originalMatter = pendingQuestion || message
+        const followUps = pendingQuestion ? [...pendingFollowUps, message] : pendingFollowUps
+        const replies = [...assistantReplies, data.reply]
+        const record: RunRecord = {
+          ...meta,
+          revision: nextRevision(),
+          question: originalMatter,
+          followUps,
+          assistantReplies: replies,
+          phase: 'preflight',
+          outputStructure,
+        }
+        setPendingRecordId(meta.id)
+        setPendingRecordAt(meta.at)
+        setPendingQuestion(originalMatter)
+        setPendingInstruction(data.researchInstruction ?? originalMatter)
+        setPendingFollowUps(followUps)
+        setAssistantReplies(replies)
+        setResearchUrl(meta.id)
+        persist([record, ...runs.filter((item) => item.id !== meta.id)])
+        saveRecord(record)
+        if (data.researchReady && data.researchInstruction) {
+          // Reuse the preflight record created in this same tick. React state
+          // has not committed pendingRecordId yet, and creating a second meta
+          // here leaves an orphan duplicate in account history.
+          void alignQuestion(data.researchInstruction, originalMatter, followUps, false, replies, undefined, undefined, meta)
+          return
+        }
+      }
+      setStage('idle')
+      requestAnimationFrame(() => askRef.current?.focus())
+    } catch (error) {
+      setProblem({
+        code: 'unknown',
+        title: 'The assistant could not reply',
+        detail: error instanceof Error ? error.message : 'The conversation service was unavailable.',
+        remedy: 'Your message is still here. Try sending it again.',
+        retryable: true,
+      })
+      setQuestion(message)
+      setStage('idle')
+    }
+  }
 
   function submitComposer() {
     const next = question.trim()
     if (!next) return
     if (pendingQuestion && alignment) {
       const followUps = [...pendingFollowUps, next]
-      const combined = `${pendingQuestion}\n\nAdditional context from the user:\n${followUps.join('\n')}`
-      setPendingFollowUps(followUps)
-      void alignQuestion(combined, pendingQuestion, followUps)
+      if (alignmentAction !== 'clarify' && confirmsResearch(next)) {
+        setPendingFollowUps(followUps)
+        setQuestion('')
+        if (approvalToken) {
+          void ask(
+            pendingInstruction || pendingQuestion,
+            alignment,
+            attachmentIds,
+            followUps,
+            approvalToken,
+            assistantReplies,
+          )
+        } else {
+          // Approval tokens are deliberately short-lived and are not persisted.
+          // A plain-language confirmation after a reload should refresh the
+          // approval and continue, not expose a workflow button or reinterpret
+          // “Yes, continue” as a new legal question.
+          void alignQuestion(pendingInstruction || pendingQuestion, pendingQuestion, pendingFollowUps, true)
+        }
+        return
+      }
+      void continueConversation(next)
       return
     }
-    void alignQuestion()
+    if (active?.brief) {
+      void continueConversation(next)
+      return
+    }
+    void continueConversation(next)
   }
 
   async function persistFiles(files: File[]): Promise<PendingAttachment[]> {
@@ -1029,14 +1327,23 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const sources = [...substantive, ...thin]
   const indexById = new Map(sources.map((s, i) => [s.id, i + 1]))
   const firstName = (user?.name ?? '').split(' ')[0]
-  const groups = now === null ? [] : groupRuns(runs, now)
+  const supersededRunIds = new Set(runs.map((record) => record.parentRecordId).filter((id): id is string => Boolean(id)))
+  const visibleRuns = runs.filter((record) => !supersededRunIds.has(record.id))
+  const groups = now === null ? [] : groupRuns(visibleRuns, now)
   const brief = active?.brief ?? null
+  const activeMatter = active?.question.split('\n\nAdditional context from the user:\n')[0] ?? ''
 
   // Left unmemoised on purpose: the React Compiler cannot preserve a manual
   // useMemo whose dependency it believes may be mutated, and it memoises this
   // for us anyway.
   const prepared = brief?.memo ? prepareMemo(brief.memo, brief.sources) : null
   const hasMemo = (prepared?.paragraphs.length ?? 0) > 0
+  const memoParagraphs = prepared?.paragraphs.filter((paragraph) =>
+    paragraph.some((proposition) => proposition.propositionKind !== 'uncertainty'),
+  ) ?? []
+  const memoLimitations = prepared?.paragraphs.filter((paragraph) =>
+    paragraph.every((proposition) => proposition.propositionKind === 'uncertainty'),
+  ) ?? []
   const hasFindings = (brief?.findings.length ?? 0) > 0
   // A view that does not exist is never offered.
   const shownView: AnswerView = hasMemo && view === 'memo' ? 'memo' : hasFindings ? 'findings' : 'memo'
@@ -1182,57 +1489,64 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     )
   }
 
-  const capacityPanel = (
-    <section className="rs-capacity" aria-label="Research availability">
-      <div className="rs-capacity-head">
-        <strong>Research availability</strong>
-        <button type="button" onClick={() => void loadCapacity()} aria-label="Refresh research availability">
-          <RotateCw size={12} aria-hidden="true" />
-          Refresh
-        </button>
-      </div>
-      <div className="rs-capacity-grid">
-        <div>
-          <span>Evidence window</span>
-          <b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} source characters</b>
-          <small>Up to {RESEARCH_EVIDENCE_SOURCE_LIMIT} retained authorities</small>
+  const contextMessages = active
+    ? [...preflightMessages(activeMatter, active.assistantReplies, active.followUps), ...(active.postResearchMessages ?? [])]
+    : pendingQuestion
+      ? preflightMessages(pendingQuestion, assistantReplies, pendingFollowUps)
+      : []
+  const contextUsage = conversationContextUsage(contextMessages)
+  const runsRemaining = capacity?.workspace
+    ? Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)
+    : null
+
+  const usagePanel = (
+    <details className={`rs-usage ${contextUsage.nearLimit ? 'is-warning' : ''}`}>
+      <summary aria-label={`Usage and conversation context, ${contextUsage.percent}% used`}>
+        <Info size={14} aria-hidden="true" />
+        <span>Context {contextUsage.percent}%</span>
+      </summary>
+      <section className="rs-usage-popover" aria-label="Usage and conversation context">
+        <div className="rs-usage-heading">
+          <strong>Conversation context</strong>
+          <span>{contextUsage.percent}%</span>
         </div>
-        {capacity?.workspace && (
-          <div>
-            <span>Pilot allowance</span>
-            <b>{Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} of {capacity.workspace.dailyLimit} runs left today</b>
-          </div>
-        )}
-        {scope.includes('us') && courtListener && (
-          <div className={`rs-capacity-provider is-${courtListener.status}`}>
-            <span>CourtListener · US case law</span>
-            <b aria-live="polite">
-              {courtListener.status === 'ready'
-                ? `Ready · ${courtListener.availableForRun} requests available`
-                : `Wait${courtListenerReadyAt ? ` until ${courtListenerReadyAt}` : ''}`}
-            </b>
-            <small>
-              {courtListener.windows.map((window) => `${window.remaining}/${window.limit} left in ${window.label}`).join(' · ')}
-            </small>
-          </div>
-        )}
-      </div>
-      {scope.includes('us') && courtListener && (
-        <p>
-          CourtListener capacity is shared and safely paced across pilot users. This snapshot{capacityCheckedAt ? ` was checked ${capacityCheckedAt}` : ''}; a full run may need about {courtListener.estimatedFullRunRequests} requests and will pause if capacity is unavailable.
+        <div className="rs-usage-track" aria-hidden="true">
+          <span style={{ width: `${contextUsage.percent}%` }} />
+        </div>
+        <p className={contextUsage.nearLimit ? 'is-warning' : ''}>
+          {contextUsage.nearLimit
+            ? 'This conversation is nearly full. Start new research soon to avoid older turns leaving context.'
+            : `${Math.min(contextUsage.turns, CONVERSATION_TURN_LIMIT)} of ${CONVERSATION_TURN_LIMIT} recent turns in context.`}
         </p>
-      )}
-      {capacityError && !capacity && (
-        <p className="is-error">The capacity service could not be reached. This is not a CourtListener limit. Refresh in a minute; if it continues, try again later.</p>
-      )}
-    </section>
+        <div className="rs-usage-list">
+          {runsRemaining !== null && (
+            <div><span>Research runs today</span><b>{runsRemaining} of {capacity?.workspace?.dailyLimit}</b></div>
+          )}
+          <div><span>Evidence per run</span><b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</b></div>
+          {scope.includes('us') && courtListener && (
+            <div className={courtListener.status === 'ready' ? 'is-ready' : 'is-wait'}>
+              <span>CourtListener · US case law</span>
+              <b>{courtListener.status === 'ready' ? 'Ready' : `Available${courtListenerReadyAt ? ` ${courtListenerReadyAt}` : ' later'}`}</b>
+              <small>{courtListener.windows.map((window) => `${window.remaining}/${window.limit} in ${window.label}`).join(' · ')}</small>
+            </div>
+          )}
+        </div>
+        <div className="rs-usage-footer">
+          <small>{capacityCheckedAt ? `Checked ${capacityCheckedAt}` : 'Usage refreshes automatically'}</small>
+          <button type="button" onClick={() => void loadCapacity()} aria-label="Refresh usage">
+            <RotateCw size={12} aria-hidden="true" /> Refresh
+          </button>
+        </div>
+        {capacityError && !capacity && <p className="is-error">Usage is temporarily unavailable.</p>}
+      </section>
+    </details>
   )
 
   // One composer, two homes: centred under the greeting when the canvas is
   // empty, docked at the bottom once a run is on screen. The send button is
   // also the stop button — same slot, no extra control.
   const composer = (
-    <div className={`rs-composer ${busy ? 'is-busy' : ''}`}>
+    <div className={`rs-composer ${busy ? 'is-busy' : ''} ${pendingQuestion && !active ? 'is-conversation' : ''}`}>
       <input
         ref={fileRef}
         className="rs-file-input"
@@ -1262,7 +1576,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           onChange={(e) => setQuestion(e.target.value)}
           onScroll={(e) => updateQuestionScroll(e.currentTarget)}
           onKeyDown={onKeyDown}
-          placeholder={alignment ? 'Add context or correct anything' : 'Ask a question of the law'}
+          placeholder={active?.brief
+            ? 'Ask a follow-up about this research'
+            : pendingQuestion || alignment
+              ? 'Reply to the research assistant'
+              : 'Ask a question of the law'}
           rows={2}
           aria-label="Research question"
           disabled={busy}
@@ -1305,6 +1623,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         <span className="rs-composer-hint">
           {busy ? 'Esc to stop' : 'Enter to ask'}
         </span>
+        {usagePanel}
         <button
           className="rs-tool rs-tool-right"
           type="button"
@@ -1460,10 +1779,12 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           <div className="rs-local-history">
             <span>
               {unsavedRecord
-                ? 'Not saved to your account — keep this page open'
+                ? historyMode === 'local-preview'
+                  ? 'Local preview — conversations are not saved'
+                  : 'Saving is temporarily unavailable — keep this page open'
                 : 'Your 40 most recent research items are saved to your account for 7 days and available across your devices'}
             </span>
-            {unsavedRecord && (
+            {unsavedRecord && historyMode !== 'local-preview' && (
               <button type="button" onClick={() => saveRecord(unsavedRecord)}>Retry save</button>
             )}
             <button type="button" onClick={clearResearchHistory}>
@@ -1490,18 +1811,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           <>
             <div className="rs-flow rs-preflight-flow" ref={preflightFlowRef} role="log" aria-live="polite" aria-busy={stage === 'aligning'}>
               <div className="rs-measure rs-preflight">
-                <div className="rs-bubble">{pendingQuestion}</div>
-                {assistantReplies.map((message, index) => (
-                  <div className="rs-chat-pair" key={`turn-${index}`}>
-                    <article className="rs-chat-assistant" aria-label="Research assistant">
-                      <span className="rs-assistant-mark" aria-hidden="true">G</span>
-                      <div>{message.split('\n').filter(Boolean).map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}</div>
-                    </article>
-                    {pendingFollowUps[index] && <div className="rs-bubble rs-followup-bubble">{pendingFollowUps[index]}</div>}
-                  </div>
-                ))}
+                {preflightMessages(pendingQuestion, assistantReplies, pendingFollowUps).map((message) => message.role === 'user'
+                  ? <MatterMessage key={message.id} text={message.text} />
+                  : <AssistantMessage key={message.id} text={message.text} />)}
                 <div className="rs-live" aria-live="polite">
-                  {stage === 'aligning' && 'Understanding your matter'}
+                  {stage === 'aligning' && 'Thinking'}
                   {alignment && 'Research plan updated.'}
                 </div>
 
@@ -1511,8 +1825,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                     <div className="rs-aligning-status">
                       <span aria-hidden="true" />
                       <div>
-                        <strong>Understanding your matter…</strong>
-                        <small>Identifying the issues and governing law. This can take up to a minute.</small>
+                        <strong>Thinking…</strong>
+                        <small>Keeping the conversation in context.</small>
                       </div>
                     </div>
                   </div>
@@ -1525,7 +1839,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                       problem={problem}
                       onEdit={editPendingQuestion}
                       onRetry={problem.retryable
-                        ? () => void alignQuestion(pendingInstruction || pendingQuestion, pendingQuestion)
+                        ? () => void continueConversation(question || pendingFollowUps.at(-1) || pendingQuestion)
                         : undefined}
                     />
                   </div>
@@ -1534,28 +1848,24 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                 {alignment && (
                   <section className="rs-chat-plan" aria-label="Current research plan" ref={alignmentRef} tabIndex={-1}>
                     <details className="rs-scope-details">
-                      <summary>Review research plan</summary>
-                      <p className="rs-scope-summary">
-                        {alignment.governingSystems.map((system) => SYSTEM_LABEL[system]).join(' · ')}
-                        {alignment.forum ? ` · ${alignment.forum}` : ''}
-                      </p>
-                      <ol>{alignment.proposedIssues.map((issue) => <li key={issue.id}>{issue.question}</li>)}</ol>
-                      {alignment.assumptions.length > 0 && <p><b>Working assumptions:</b> {alignment.assumptions.map((item) => item.text).join(' · ')}</p>}
-                    </details>
-                    {approvalToken && (
-                      <div className="rs-chat-approval">
-                        <button type="button" className="rs-chat-begin" onClick={() => ask(pendingInstruction || pendingQuestion, alignment)}>Begin research</button>
-                        <small>
-                          Uses 1 research run
-                          {capacity?.workspace ? ` · ${Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)} remaining today` : ''}
-                        </small>
+                      <summary>
+                        <span>
+                          <b>Research plan</b>
+                          <small>{alignment.proposedIssues.length} issues · {alignment.governingSystems.map((system) => SYSTEM_LABEL[system]).join(', ')}</small>
+                        </span>
+                        <span className="rs-plan-toggle" aria-hidden="true">Review</span>
+                      </summary>
+                      <div className="rs-plan-body">
+                        {alignment.forum && <p className="rs-scope-summary"><b>Forum</b>{alignment.forum}</p>}
+                        <ol>{alignment.proposedIssues.map((issue) => <li key={issue.id}><span>{issue.question}</span></li>)}</ol>
+                        {alignment.assumptions.length > 0 && (
+                          <div className="rs-plan-assumptions">
+                            <b>Working assumptions</b>
+                            <ul>{alignment.assumptions.map((item) => <li key={item.id}>{item.text}</li>)}</ul>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {!approvalToken && alignmentAction !== 'clarify' && (
-                      <button type="button" className="rs-chat-refresh" onClick={() => void alignQuestion(pendingInstruction || pendingQuestion, pendingQuestion)}>
-                        Refresh approval
-                      </button>
-                    )}
+                    </details>
                   </section>
                 )}
               </div>
@@ -1578,11 +1888,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             {problem && (
               <ProblemCard
                 problem={problem}
-                onRetry={problem.retryable ? () => void alignQuestion(question) : undefined}
+                onRetry={problem.retryable ? () => void continueConversation(question) : undefined}
               />
             )}
-            {capacityPanel}
-
           </div>
         ) : (
           <>
@@ -1595,7 +1903,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
             <div className="rs-flow" ref={flowRef}>
               <div className="rs-measure">
-                <div className="rs-bubble">{active.question}</div>
+                <div className="rs-run-conversation" role="log" aria-label="Research conversation">
+                  {preflightMessages(activeMatter, active.assistantReplies, active.followUps).map((message) => message.role === 'user'
+                    ? <MatterMessage key={message.id} text={message.text} />
+                    : <AssistantMessage key={message.id} text={message.text} />)}
+                </div>
 
                 <div className="rs-live" aria-live="polite">
                   {stage === 'surveying' && 'Reading the repositories'}
@@ -1619,16 +1931,19 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                   </div>
                 )}
 
+                {brief && (
+                  <AssistantMessage
+                    text={brief.insufficient
+                      ? `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. I withheld ${brief.verification.dropped.length} draft assertion${brief.verification.dropped.length === 1 ? '' : 's'} that did not pass verification; the working memorandum and its remaining limits are below.`
+                      : `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. The working memorandum is below.`}
+                  />
+                )}
+
                 {brief && (hasMemo || hasFindings) && (
                   <div className="rs-answer">
-                    {brief.insufficient && brief.insufficientReason && (
-                      <div className="rs-empty-brief rs-card" role="alert">
-                        <strong>Coverage limitation:</strong> {brief.insufficientReason}
-                      </div>
-                    )}
                     <div className="rs-answer-head">
                       <b>01</b>
-                      <h2>What the authorities say</h2>
+                      <h2>{hasFindings || memoParagraphs.length > 0 ? 'What the authorities say' : 'Research status'}</h2>
                       {hasMemo && hasFindings && (
                         <div className="rs-viewsw" role="tablist" aria-label="Answer format">
                           <button
@@ -1665,12 +1980,12 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                         </p>
 
                         <div className="rs-memo-body">
-                          {prepared.paragraphs.map((para, pi) => (
+                          {memoParagraphs.map((para, pi) => (
                             <p key={pi}>
                               {para.map((prop, si) => (
                                 <span key={si}>
                                   {si > 0 ? ' ' : ''}
-                                  {prop.text}
+                                  {presentResearchText(prop.text)}
                                   {prop.n > 0 && (
                                     <button
                                       className="rs-fnm"
@@ -1690,6 +2005,19 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                             </p>
                           ))}
                         </div>
+
+                        {memoLimitations.length > 0 && (
+                          <details className="rs-memo-limitations">
+                            <summary>Research limits and unresolved issues</summary>
+                            <ul>
+                              {memoLimitations.flat().map((proposition, index) => (
+                                <li key={`${index}-${proposition.text.slice(0, 32)}`}>
+                                  {presentResearchText(proposition.text)}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
 
                         <div className="rs-memo-rule" />
                         <ol className="rs-fnlist">
@@ -1834,22 +2162,40 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
                 {brief && !hasMemo && !hasFindings && (
                   <div className="rs-empty-brief rs-card">
-                    {brief.insufficientReason ||
+                    {brief.insufficientReason ? presentResearchText(brief.insufficientReason) :
                       'The evidence does not support a responsible answer — so none is given.'}
                   </div>
                 )}
 
                 {active.survey && !brief && stage === 'done' && active.survey.sources.length === 0 && (
                   <div className="rs-empty-brief rs-card">
-                    {active.survey.insufficientReason ||
+                    {active.survey.insufficientReason ? presentResearchText(active.survey.insufficientReason) :
                       'The connected repositories hold no authority I can responsibly put in front of you for this question.'}
+                  </div>
+                )}
+
+                {active.postResearchMessages && active.postResearchMessages.length > 0 && (
+                  <div className="rs-run-conversation rs-post-research-conversation" role="log" aria-label="Follow-up conversation">
+                    {active.postResearchMessages.map((message) => message.role === 'user'
+                      ? <MatterMessage key={message.id} text={message.text} />
+                      : <AssistantMessage key={message.id} text={message.text} />)}
+                  </div>
+                )}
+
+                {stage === 'aligning' && (
+                  <div className="rs-assistant-thinking" role="status">
+                    <span className="rs-assistant-mark" aria-hidden="true">G</span>
+                    <div className="rs-aligning-status">
+                      <span aria-hidden="true" />
+                      <div><strong>Thinking…</strong><small>Keeping the conversation and completed research in context.</small></div>
+                    </div>
                   </div>
                 )}
 
                 {problem && (
                   <ProblemCard
                     problem={problem}
-                    onRetry={active ? () => ask(active.question) : undefined}
+                    onRetry={active ? () => retryActiveResearch(active) : undefined}
                   />
                 )}
               </div>
@@ -1858,7 +2204,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             <div className="rs-dock">
               <div className="rs-measure">
                 {composer}
-                {capacityPanel}
               </div>
             </div>
           </>

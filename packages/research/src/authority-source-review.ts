@@ -163,6 +163,10 @@ function scan(text: string, into: Set<string>): void {
   for (const circuit of CIRCUITS) {
     if (new RegExp(`\\b${circuit} circuit\\b`).test(lower)) into.add(`${circuit} circuit`);
   }
+  if (/\b(?:s\.?d\.?n\.?y\.?|e\.?d\.?n\.?y\.?)\b|southern district of new york|eastern district of new york/.test(lower)) {
+    into.add("new york");
+    into.add("second circuit");
+  }
 }
 
 export function forumScopeTokens(

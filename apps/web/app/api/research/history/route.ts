@@ -15,9 +15,23 @@ async function sessionWithLegal() {
   return session
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const session = await sessionWithLegal()
   if (session instanceof Response) return session
+  const requestedId = new URL(request.url).searchParams.get('id')
+  if (requestedId) {
+    if (!UUID.test(requestedId)) return Response.json({ error: 'Invalid research id.' }, { status: 400 })
+    const selected = await database().query(
+      `select record from pilot_research_history
+        where workspace_id = $1 and user_id = $2 and id = $3 and expires_at > now()
+        limit 1`,
+      [session.workspaceId, session.userId, requestedId],
+    )
+    return Response.json(
+      { runs: selected.rows.map((row) => row.record) },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
   const result = await database().query(
     `select record from pilot_research_history
       where workspace_id = $1 and user_id = $2 and expires_at > now()
@@ -38,7 +52,7 @@ export async function PUT(request: Request): Promise<Response> {
   const encoded = JSON.stringify(record)
   if (!UUID.test(String(record.id ?? '')) || !Number.isFinite(record.at) ||
       (record.revision !== undefined && (!Number.isFinite(record.revision) || Number(record.revision) < 0)) ||
-      typeof record.question !== 'string' || record.question.trim().length < 12 ||
+      typeof record.question !== 'string' || record.question.trim().length < 1 ||
       record.question.length > 120_000 || Buffer.byteLength(encoded, 'utf8') > MAX_RECORD_BYTES) {
     return Response.json({ error: 'Invalid research record.' }, { status: 422 })
   }

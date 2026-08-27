@@ -32,7 +32,7 @@ export async function GET(): Promise<Response> {
                 filter (where started_at is not null), '{}'::bigint[]) as starts_ms
          from provider_rate_reservations
         where provider = $1
-          and started_at > now() - interval '1 hour 1 second'`,
+          and started_at > now() - interval '24 hours 1 second'`,
       ['courtlistener'],
     ),
     database().query(
@@ -60,6 +60,7 @@ export async function GET(): Promise<Response> {
       nowMs,
       startsMs,
       hourLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_HOUR, COURTLISTENER_DEFAULT_LIMITS.hour),
+      dayLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_DAY, COURTLISTENER_DEFAULT_LIMITS.day),
       estimatedFullRunRequests: COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS,
       cooldown: cooldownRow
         ? { resetAtMs: Number(cooldownRow.reset_at_ms), detail: String(cooldownRow.detail) }

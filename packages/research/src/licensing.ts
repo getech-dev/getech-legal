@@ -196,7 +196,7 @@ export const PROVIDER_LICENCES: Record<ProviderId, ProviderLicence> = {
     // of the licence rather than by inference.
     computationalUse: "granted",
     attribution:
-      "State statutory text from the Open US Law corpus (Vaquill AI), CC BY 4.0. Snapshot v2026.07; not current law and not legal advice.",
+      "State statutory text is retrieved from Getech's private Open US Law index. Source dataset by Vaquill AI, CC BY 4.0, snapshot v2026.07; verify against current official text.",
     attributionUrl: "https://huggingface.co/datasets/vaquill/open-us-law",
     reviewed: "2026-08-06",
     note:

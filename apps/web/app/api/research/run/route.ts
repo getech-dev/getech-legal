@@ -156,7 +156,13 @@ export async function POST(req: Request): Promise<Response> {
     workspaceId: pilotSession?.workspaceId,
     userId: pilotSession?.userId,
   })) {
-    return fail(PROBLEMS.invalidQuestion("This research plan is no longer approved. Review the latest plan and approve it again."));
+    return fail({
+      code: "invalid_question",
+      title: "The research plan needs fresh approval",
+      detail: "The plan changed or its approval expired, so research has not started.",
+      remedy: "Review the latest plan and reply “Yes, continue.”",
+      retryable: false,
+    });
   }
   let attachments = [];
   try {

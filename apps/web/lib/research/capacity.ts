@@ -8,7 +8,7 @@ export const RESEARCH_EVIDENCE_SOURCE_LIMIT = 40
 export { COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS }
 
 export type CapacityWindow = {
-  label: '1 hour'
+  label: '1 hour' | '24 hours'
   used: number
   limit: number
   remaining: number
@@ -34,6 +34,7 @@ type CapacityInput = {
   nowMs: number
   startsMs: number[]
   hourLimit: number
+  dayLimit: number
   estimatedFullRunRequests?: number
   cooldown?: { resetAtMs: number | null; detail: string } | null
   workspace?: { usedToday: number; dailyLimit: number } | null
@@ -64,21 +65,25 @@ export function buildResearchCapacity(input: CapacityInput): ResearchCapacity {
   const estimatedFullRunRequests = input.estimatedFullRunRequests ?? COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS
   const windows = [
     windowState('1 hour', input.nowMs, input.startsMs, COURTLISTENER_WINDOW_MS.hour, input.hourLimit),
+    windowState('24 hours', input.nowMs, input.startsMs, COURTLISTENER_WINDOW_MS.day, input.dayLimit),
   ]
   const availableForRun = Math.min(...windows.map((window) => window.remaining))
   const cooldownUntil = input.cooldown?.resetAtMs && input.cooldown.resetAtMs > input.nowMs
     ? input.cooldown.resetAtMs
     : null
+  const durationFor = (window: CapacityWindow) => window.label === '24 hours'
+    ? COURTLISTENER_WINDOW_MS.day
+    : COURTLISTENER_WINDOW_MS.hour
   const capacityTimes = windows
     .filter((window) => window.remaining < estimatedFullRunRequests)
     .map((window) => {
       const active = input.startsMs
-        .filter((startedAt) => input.nowMs - startedAt < COURTLISTENER_WINDOW_MS.hour)
+        .filter((startedAt) => input.nowMs - startedAt < durationFor(window))
         .sort((a, b) => a - b)
       const needed = estimatedFullRunRequests - window.remaining
       return active[needed - 1] == null
         ? null
-        : active[needed - 1] + COURTLISTENER_WINDOW_MS.hour
+        : active[needed - 1] + durationFor(window)
     })
     .filter((value): value is number => value !== null)
   const readyAtMs = Math.max(cooldownUntil ?? 0, ...capacityTimes, 0)

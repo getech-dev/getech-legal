@@ -46,7 +46,6 @@ import { courtListenerRateLimitMetadata } from "./providers/rate-limit-metadata"
 import { searchUsRegulations, ecfrConnected } from "./providers/ecfr";
 import { searchUsFederalRules, federalRegisterConnected } from "./providers/federalregister";
 import { searchUsStatutes, fetchGranuleText, govinfoConnected } from "./providers/govinfo";
-import { searchUsStateLaw, vaquillConnected } from "./providers/vaquill";
 import {
   openUsLawConnected,
   searchUsStateLaw as searchOpenUsStateLaw,
@@ -159,11 +158,10 @@ const SWEEPS: SweepDef[] = [
   { provider: "govinfo", label: "US statutes — Code, Public Laws, Statutes at Large", jurisdiction: "us", run: (q) => searchUsStatutes(q) },
   { provider: "ecfr", label: "US federal regulations — eCFR", jurisdiction: "us", run: (q) => searchUsRegulations(q) },
   { provider: "federalregister", label: "US federal rules as made — Federal Register", jurisdiction: "us", run: (q) => searchUsFederalRules(q) },
-  { provider: "vaquill", label: "US state statutes & regulations — Vaquill", jurisdiction: "us", run: (q, forum) => searchUsStateLaw(q, forum) },
-  // Runs ALONGSIDE Vaquill, not instead of it, until the two have been compared
-  // on real questions. Cancelling a $10,000 subscription on the strength of an
-  // untested replacement would be a cost saving that reads as a coverage
-  // collapse, and this corpus genuinely cannot answer a regulation question.
+  // Our indexed Open US Law corpus is the state-law provider. Missing state
+  // regulation coverage is disclosed separately and only when the confirmed
+  // issues actually call for regulations; the retired Vaquill subscription is
+  // not a repository failure and must not degrade every state-law run.
   { provider: "openuslaw", label: "US state statutes & constitutions — Open US Law", jurisdiction: "us", run: (q, forum) => searchOpenUsStateLaw(q, forum) },
   { provider: "justicelaws", label: "Canadian federal statutes — Justice Laws", jurisdiction: "ca", run: (q) => searchCaStatutes(q) },
   { provider: "a2aj", label: "Canadian judgments — A2AJ + CanLII validation", jurisdiction: "ca", run: (q) => searchCaOpenCaseLaw(q) },
@@ -178,7 +176,7 @@ const SWEEPS: SweepDef[] = [
 export function providerAppliesToSystems(provider: ProviderId, governing: readonly LegalSystem[]): boolean {
   if (governing.length === 0) return true;
   if (["govinfo", "ecfr", "federalregister"].includes(provider)) return governing.includes("us-fed");
-  if (provider === "vaquill" || provider === "openuslaw") return governing.includes("us-state");
+  if (provider === "openuslaw") return governing.includes("us-state");
   if (provider === "scotcourts") return governing.includes("uk-sc");
   if (provider === "judiciaryni") return governing.includes("uk-ni");
   // The European bucket splits here. Strasbourg is engaged on any UK matter
@@ -215,7 +213,6 @@ export function providerStatuses(): ProviderStatus[] {
     { provider: "govinfo", label: "govinfo", jurisdiction: "us", covers: "US Code, Public Laws, Statutes at Large", ...govinfoConnected() },
     { provider: "ecfr", label: "eCFR", jurisdiction: "us", covers: "US federal regulations, as codified", ...ecfrConnected() },
     { provider: "federalregister", label: "Federal Register", jurisdiction: "us", covers: "US federal final rules, as made", ...federalRegisterConnected() },
-    { provider: "vaquill", label: "Vaquill", jurisdiction: "us", covers: "US state statutes, regulations (45 states), constitutions — subscription not funded", ...vaquillConnected() },
     { provider: "openuslaw", label: "Open US Law", jurisdiction: "us", covers: "US state statutes (53 jurisdictions) + constitutions (52) — no regulations, no court rules", ...openUsLawConnected() },
     { provider: "justicelaws", label: "Justice Laws", jurisdiction: "ca", covers: "Canadian federal statutes", ...justiceLawsConnected() },
     { provider: "canlii", label: "CanLII", jurisdiction: "ca", covers: "Canadian identity validation + citator metadata", ...canliiConnected() },
@@ -402,6 +399,13 @@ function authorityBoost(source: LegalSource): number {
 /** A release-quality brief answers every confirmed material issue, not merely one. */
 export function hasCompleteIssueCoverage(coverage: readonly IssueCoverage[]): boolean {
   return coverage.length > 0 && coverage.every((issue) =>
+    issue.status === "covered" && (!issue.authorityPlan || issue.authorityPlan.readyForSynthesis),
+  );
+}
+
+/** Partial work may be synthesised when at least one issue passed every gate. */
+export function hasAnyIssueReadyForSynthesis(coverage: readonly IssueCoverage[]): boolean {
+  return coverage.some((issue) =>
     issue.status === "covered" && (!issue.authorityPlan || issue.authorityPlan.readyForSynthesis),
   );
 }
@@ -804,6 +808,19 @@ function reviewedAuthority(
 
 export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNamedAuthority[] {
   const authorities: ReviewedNamedAuthority[] = [];
+  if (concepts.includes("electronic-evidence-preservation") || concepts.includes("evidence-preservation-spoliation")) {
+    // Search metadata repeatedly finds these authorities but the free-tier
+    // opinion budget is too small to trust ranking alone. Resolve the leading
+    // state and federal doctrine cases by identity so the evidence gate sees
+    // their actual text rather than spending all three calls on peripheral
+    // uses of words such as "control" or "preservation".
+    authorities.push(
+      { citation: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C., 93 A.D.3d 33 (1st Dep't 2012)", kind: "us-case", caseName: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C." },
+      { citation: "Shamash v. David Bocchi Inc., 2023 NY Slip Op 03213 (1st Dep't 2023)", kind: "us-case", caseName: "Shamash v. David Bocchi Inc." },
+      { citation: "Rossbach v. Montefiore Medical Center, 81 F.4th 124 (2d Cir. 2023)", kind: "us-case", caseName: "Rossbach v. Montefiore Medical Center" },
+      { citation: "Klipsch Group, Inc. v. ePRO E-Commerce Ltd., 880 F.3d 620 (2d Cir. 2018)", kind: "us-case", caseName: "Klipsch Group v. ePRO E-Commerce" },
+    );
+  }
   if (concepts.includes("lease-disclaimer-insolvency")) {
     authorities.push({ citation: "11 U.S.C. § 365", kind: "us-code", title: "11", provision: "365" });
   }
@@ -1401,11 +1418,15 @@ export function providerQuery(
   unit: QueryUnit,
   forum = "",
   governing: readonly LegalSystem[] = [],
+  matterContext = "",
 ): string {
   if (provider !== "courtlistener") return unit.query;
   // This map is a federal hierarchy. A state-only matter must stay broad so
   // state courts can be retrieved and selected by the legal-system filter.
-  const forums = resolveUsForums(forum);
+  // Advisory work often names the courts to compare in the confirmed issue
+  // while correctly leaving `forum` unset because no action is pending. Those
+  // explicit court references still define the retrieval hierarchy.
+  const forums = resolveUsForums(`${forum} ${unit.question} ${matterContext}`.trim());
   const resolved = forums[0];
   if (!resolved) return unit.query;
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
@@ -1420,16 +1441,22 @@ export function providerQuery(
       : issueQuery;
   }
   // One fielded query searches the controlling hierarchy without spending four
-  // calls. The matter-level context query stays broad to preserve persuasive
-  // authority when controlling courts have no on-point decision.
-  if (unit.issueId === "issue-context") return unit.query;
+  // calls. When the confirmed matter names a jurisdiction, the context query
+  // inherits it too; otherwise one broad fallback can consume the entire first
+  // page with persuasive decisions from unrelated states.
   // Alignment issues are written for a lawyer, not for an Elasticsearch case
   // index. On the first issue pass, replace the whole interrogative sentence
   // with the reviewed legal phrases discovered from that same issue.
   const expanded = expandQuery(unit.question, ["us"]);
   const legalPhrases = expanded.phrases.slice(0, 3);
-  const issueQuery = unit.query === unit.question && legalPhrases.length > 0
-    ? `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`
+  const distilled = expanded.rankingTerms
+    .filter((term) => term.length > 3 && !/^(?:under|when|does|which|what|where|applicable|requested|authorities)$/i.test(term))
+    .slice(0, 10)
+    .join(" ");
+  const issueQuery = unit.query === unit.question
+    ? legalPhrases.length > 0
+      ? `(${legalPhrases.map((phrase) => `(${phrase})`).join(" OR ")})`
+      : distilled || unit.query
     : unit.query;
   const ids = [...new Set([
     "scotus",
@@ -1539,14 +1566,18 @@ export async function gatherEvidence(
 
   // The targeted lane runs first and its cost comes off the top, so a plan that
   // names five provisions cannot quietly double the run's load.
-  const targeted = await fetchNamedAuthorities(
-    plan?.namedAuthorities ?? [],
+  const conceptCitations = new Set(conceptAuthorities.map((authority) => authority.citation));
+  // Reviewed concept anchors are deterministic doctrine dependencies. Resolve
+  // them before model-suggested named authorities can consume CourtListener's
+  // scarce full-text allowance; otherwise identical spoliation questions vary
+  // between a supported memo and zero findings solely from suggestion order.
+  const discovered = await fetchNamedAuthorities(
+    conceptAuthorities,
     jurisdictions,
     signal,
   );
-  const namedCitations = new Set((plan?.namedAuthorities ?? []).map((authority) => authority.citation));
-  const discovered = await fetchNamedAuthorities(
-    conceptAuthorities.filter((authority) => !namedCitations.has(authority.citation)),
+  const targeted = await fetchNamedAuthorities(
+    (plan?.namedAuthorities ?? []).filter((authority) => !conceptCitations.has(authority.citation)),
     jurisdictions,
     signal,
   );
@@ -1675,7 +1706,7 @@ export async function gatherEvidence(
       const providerUnits = queryUnits;
       const settledQueries = await withTimeout(
         Promise.allSettled(providerUnits.map((unit) => def.run(
-          providerQuery(def.provider, unit, plan?.forum, governing),
+          providerQuery(def.provider, unit, plan?.forum, governing, question),
           plan?.forum,
           signal,
         ))),
@@ -1805,15 +1836,13 @@ export async function gatherEvidence(
 
   // Only documents that arrived without usable text are worth a second call,
   // and only as many as the latency budget allows.
-  const candidates = onSystem
-    .filter((s) => s.excerpt.trim().length < MIN_DEEPEN_EXCERPT && DEEPENERS[s.provider])
-    .sort((a, b) => {
-      const exact = (source: LegalSource) => {
-        const heading = `${source.title} ${source.citation ?? ""}`.toLowerCase();
-        return priorityPhrases.some((phrase) => heading.includes(phrase.toLowerCase())) ? 1 : 0;
-      };
-      return exact(b) - exact(a);
-    });
+  const candidates = orderByRelevance(
+    onSystem.filter((s) => s.excerpt.trim().length < MIN_DEEPEN_EXCERPT && DEEPENERS[s.provider]),
+    rankingTerms,
+    governing,
+    plan?.forum ?? "",
+    priorityPhrases,
+  );
   // MAX_DEEPEN is the latency budget. A repository's own rate limit is a second,
   // independent ceiling, and it is the tighter one for CourtListener — so the
   // candidates are taken in priority order until either budget is spent, and
@@ -1843,6 +1872,41 @@ export async function gatherEvidence(
     }
     courtlistenerHitsByIssue.set(issue.id, ids);
   }
+  // The guaranteed context query is the one phrased in the repository's legal
+  // vocabulary (for example, "spoliation text messages"). It routinely finds
+  // the doctrine cases that the six lawyer-written issue questions miss. Spend
+  // two of the three free-tier opinion calls on its best results before issue
+  // arrival order can consume the entire allowance on peripheral cases.
+  const courtlistenerContextHits = new Set<string>();
+  for (const result of settled) {
+    if (result.sweep.provider !== "courtlistener") continue;
+    for (const id of result.issueHits["issue-context"] ?? []) courtlistenerContextHits.add(id);
+  }
+  const contextualCandidates = orderByRelevance(
+    candidates.filter((source) =>
+      source.provider === "courtlistener" && courtlistenerContextHits.has(source.id),
+    ),
+    [...new Set([
+      ...matterExpanded.rankingTerms,
+      ...matterExpanded.phrases.flatMap((phrase) => contentWords(phrase)),
+    ])],
+    governing,
+    plan?.forum ?? "",
+    priorityPhrases,
+  );
+  const contextualBySystem = [
+    contextualCandidates.find((source) => systemOf(source).systems.includes("us-state")),
+    contextualCandidates.find((source) => systemOf(source).systems.includes("us-fed")),
+  ].filter((source): source is LegalSource => Boolean(source));
+  const contextualReserve = [
+    ...contextualBySystem,
+    ...contextualCandidates.filter((source) => !contextualBySystem.some((picked) => picked.id === source.id)),
+  ];
+  for (const source of contextualReserve.slice(0, Math.min(2, deepenBudget("courtlistener")))) {
+    chosen.push(source);
+    chosenIds.add(source.id);
+    perProvider.set("courtlistener", (perProvider.get("courtlistener") ?? 0) + 1);
+  }
   // Reserve scarce opinion-text calls across distinct material issues before
   // global relevance can spend the whole provider allowance on one issue.
   for (const issue of issuesNeedingOpinionText) {
@@ -1850,8 +1914,20 @@ export async function gatherEvidence(
     const used = perProvider.get("courtlistener") ?? 0;
     if (used >= deepenBudget("courtlistener")) break;
     const hits = courtlistenerHitsByIssue.get(issue.id) ?? new Set<string>();
-    const candidate = candidates.find((source) =>
-      source.provider === "courtlistener" && hits.has(source.id) && !chosenIds.has(source.id),
+    const issueRankingTerms = [
+      ...new Set([
+        ...matterExpanded.rankingTerms,
+        ...expandQuery(issue.question, jurisdictions).rankingTerms,
+      ]),
+    ];
+    const [candidate] = orderByRelevance(
+      candidates.filter((source) =>
+        source.provider === "courtlistener" && hits.has(source.id) && !chosenIds.has(source.id),
+      ),
+      issueRankingTerms,
+      governing,
+      plan?.forum ?? "",
+      priorityPhrases,
     );
     if (!candidate) continue;
     chosen.push(candidate);
@@ -2427,22 +2503,14 @@ export async function synthesise(
   outputStructure: OutputStructure = "creac",
 ): Promise<Synthesis & { refused: boolean }> {
 
-  const blockedPlans = coverage
-    .filter((issue) => issue.authorityPlan && !issue.authorityPlan.readyForSynthesis)
-    .map((issue) => ({ issue, missing: authorityPlanMissingCategories(issue.authorityPlan!) }));
-  if (blockedPlans.length > 0) {
-    const detail = blockedPlans
-      .map(({ issue, missing }) => `${issue.issueId}: ${missing.join(", ")}`)
-      .join("; ");
-    return {
-      findings: [],
-      insufficient: true,
-      insufficientReason:
-        `The mandatory pre-synthesis authority review is incomplete (${detail}). ` +
-        "This is a gap in this run, not a conclusion that authority does not exist. Continue approved fallback research before synthesis.",
-      refused: false,
-    };
-  }
+  // A gap on one issue must not erase independently supported work on another.
+  // The complete-matter release gate remains `hasCompleteIssueCoverage`; this
+  // only decides whether there is any responsible work the lawyer can read.
+  // Missing authority categories prevent a *complete* answer, but must not
+  // erase propositions that can be independently verified from retained
+  // sources. Synthesis is therefore allowed to draft only the supported
+  // portion; closed-universe citation and entailment verification below still
+  // decide what survives, while coverage disclosures identify every gap.
 
   const depth = memoDepthFor(coverage, sources);
 
@@ -2453,8 +2521,8 @@ export async function synthesise(
   const reply = await callModel({
     purpose: "synthesis",
     instructions: SYSTEM,
-    input: `Requested continuous-prose organisation:\n${organisation}\n\nMemo scope: this is a ${depth.tier} matter with ${depth.evidencedIssueCount} issue(s) supported by retained evidence, including ${depth.coveredIssueCount} independently covered issue(s), across ${depth.coveredJurisdictionCount} covered jurisdiction bucket(s) (${depth.coveredJurisdictions.join(", ") || "none"}). Write no more than ${depth.maxParagraphs} substantive paragraphs; fewer is correct whenever the evidence does not support a distinct analytical movement. ${depth.guidance}\nNever claim or target a page count. Never repeat findings or add unsupported propositions merely to make the memo longer.\n\nQuestion:\n${question}\n\nIssue coverage:\n${coverage
-      .map((issue) => `${issue.issueId}: ${issue.status} — ${issue.question}`)
+    input: `Requested continuous-prose organisation:\n${organisation}\n\nMemo scope: this is a ${depth.tier} matter with ${depth.evidencedIssueCount} issue(s) supported by retained evidence, including ${depth.coveredIssueCount} independently covered issue(s), across ${depth.coveredJurisdictionCount} covered jurisdiction bucket(s) (${depth.coveredJurisdictions.join(", ") || "none"}). Write no more than ${depth.maxParagraphs} substantive paragraphs; fewer is correct whenever the evidence does not support a distinct analytical movement. ${depth.guidance}\nNever claim or target a page count. Never repeat findings or add unsupported propositions merely to make the memo longer. Partial coverage is not a reason to return zero findings: whenever retained source text directly supports a material proposition, emit that proposition as a finding and analyse only that supported portion. Set insufficient true with no findings only when the retained evidence supports no responsive legal proposition at all. Unresolved categories and issues must limit the answer, not erase supported law.\n\nQuestion:\n${question}\n\nIssue coverage:\n${coverage
+      .map((issue) => `${issue.issueId}: ${issue.status}${issue.authorityPlan && !issue.authorityPlan.readyForSynthesis ? ` (partial coverage; missing ${authorityPlanMissingCategories(issue.authorityPlan).join(", ")}; draft only propositions directly supported by the evidence and do not present the issue as resolved)` : ""} — ${issue.question}`)
       .join("\n")}\n\nEvidence (the complete universe — cite by id):\n${evidenceBlock(sources, coverage)}`,
     maxOutputTokens: MAX_TOKENS,
     effort: EFFORT,
