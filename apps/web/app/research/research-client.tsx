@@ -275,6 +275,30 @@ function greetingFor(hours: number, firstName = ''): string {
   return withName('Burning the midnight oil')
 }
 
+/**
+ * What to call a research item in the list.
+ *
+ * The raw question is a paragraph — "Please research the Texas premises
+ * liability standard for a supermarket customer who slipped on water leaking
+ * from a refrigerated display…" — and truncating it to a sidebar width tells a
+ * reader nothing that distinguishes it from the next one. Synthesis already
+ * names the memo, and that name is exactly the short, specific title the list
+ * wants. Before a memo exists the plan's own understanding is the next best
+ * thing, and the question is the last resort.
+ */
+function runLabel(record: RunRecord): string {
+  const memoTitle = record.brief?.memo?.title?.trim() || record.survey?.memo?.title?.trim()
+  if (memoTitle) return memoTitle
+  const understanding = record.alignment?.understanding?.trim()
+  if (understanding) {
+    // First sentence only: the understanding is a paragraph explaining the
+    // matter, and its opening clause is the closest thing to a name.
+    const [firstSentence] = understanding.split(/(?<=[.?!])\s/)
+    if (firstSentence && firstSentence.length <= 90) return firstSentence
+  }
+  return record.question
+}
+
 /** Today / Yesterday / Earlier — the grouping that keeps a list legible past ten. */
 function groupRuns(runs: RunRecord[], now: number): [string, RunRecord[]][] {
   const startOfToday = new Date(now).setHours(0, 0, 0, 0)
@@ -1862,7 +1886,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                   }}
                   title={r.question}
                 >
-                  {r.question}
+                  {runLabel(r)}
                 </a>
               ))}
             </div>
