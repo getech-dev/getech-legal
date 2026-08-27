@@ -583,13 +583,33 @@ function orderByRelevance(
   forum = "",
   priorityPhrases: readonly string[] = [],
 ): LegalSource[] {
+  // Score the whole candidate set as ONE corpus.
+  //
+  // rankChunks is BM25, and BM25's idf is a property of the corpus, not of a
+  // document. Called per source — one chunk at a time — N is 1 and every term
+  // present resolves to log(1 + 0.5/1.5), the same 0.288 whether it is
+  // "constructive" or "texas". A term appearing in all forty-four Texas results
+  // discriminates nothing, yet counted exactly as much as the one that only the
+  // controlling decision uses. Length normalisation was inert for the same
+  // reason: lengths[i] / avgLength is always 1 when there is one document.
+  //
+  // Scoring them together restores both: rare terms outweigh ubiquitous ones,
+  // and a short case name is no longer penalised against a long excerpt.
+  const excerptScore = new Map<string, number>();
+  for (const chunk of rankChunks(
+    sources.map((source) => ({ sourceId: source.id, text: source.excerpt, start: 0 })),
+    rankingTerms,
+  )) excerptScore.set(chunk.sourceId, chunk.score);
+  const headingScore = new Map<string, number>();
+  for (const chunk of rankChunks(
+    sources.map((source) => ({ sourceId: source.id, text: `${source.title} ${source.citation ?? ""}`, start: 0 })),
+    rankingTerms,
+  )) headingScore.set(chunk.sourceId, chunk.score);
+
   const scored = sources.map((source, index) => {
     const usable = isSubstantive(source);
-    const [best] = rankChunks([{ sourceId: source.id, text: source.excerpt, start: 0 }], rankingTerms);
-    const [heading] = rankChunks(
-      [{ sourceId: source.id, text: `${source.title} ${source.citation ?? ""}`, start: 0 }],
-      rankingTerms,
-    );
+    const best = { score: excerptScore.get(source.id) ?? 0 };
+    const heading = { score: headingScore.get(source.id) ?? 0 };
     // Weight by system as well as by match. A source that survived the filter can
     // still be another system's law — `uk-wide` legislation in a Scottish matter,
     // or anything the classifier could not place — and it should sit below the
