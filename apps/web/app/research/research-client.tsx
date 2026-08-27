@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Copy,
   Check,
   Download,
   Info,
+  LogOut,
   Mic,
   Plus,
   RotateCw,
@@ -1795,13 +1798,34 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         )}
 
         {user && (
-          <div className="rs-me">
-            <span className="rs-avatar">{user.initials}</span>
-            <span>
-              <strong>{user.name}</strong>
-              <small>{user.role}</small>
-            </span>
-          </div>
+          <details className="rs-account">
+            <summary className="rs-me" aria-label={`Account: ${user.name}, ${user.role}`}>
+              <span className="rs-avatar">{user.initials}</span>
+              <span>
+                <strong>{user.name}</strong>
+                <small>{user.role}</small>
+              </span>
+              <ChevronUp size={13} aria-hidden="true" />
+            </summary>
+            <div className="rs-account-popover" aria-label="Account">
+              <div className="rs-account-heading">
+                <strong>{user.name}</strong>
+                <small>{user.role}</small>
+              </div>
+              <a className="rs-account-item" href="/workspace?engine=legal">
+                <ArrowLeft size={13} aria-hidden="true" />
+                Back to workspace
+              </a>
+              {/* A plain form POST so sign-out still works without JavaScript;
+                  the route checks the Origin header, which browsers send. */}
+              <form method="post" action="/api/auth/logout">
+                <button className="rs-account-item is-signout" type="submit">
+                  <LogOut size={13} aria-hidden="true" />
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </details>
         )}
       </aside>
 
