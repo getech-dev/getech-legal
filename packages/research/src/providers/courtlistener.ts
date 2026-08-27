@@ -7,6 +7,7 @@ import { createRollingWindowLimiter, humanWait, waitWithAbort } from "./rate-lim
 import { sharedRateBudget } from "./rate-budget-store";
 import { courtListenerRateLimitMetadata, mergePersistedCourtListenerCooldown, recordCourtListenerRateLimitObservation } from "./rate-limit-metadata";
 import { cachedOpinionText, rememberOpinionText } from "./opinion-text-cache";
+import { cachedSearch, rememberSearch } from "./search-cache";
 
 const BASE = "https://www.courtlistener.com/api/rest/v4";
 const TIMEOUT_MS = positiveInteger("COURTLISTENER_TIMEOUT_MS", 30_000);
@@ -540,6 +541,11 @@ function opinionNotes(r: SearchResult): SourceNote[] | undefined {
 }
 
 export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSignal): Promise<LegalSource[]> {
+  // Searches are where the account-wide allowance actually goes. This window is
+  // short by design — see search-cache.ts: a search is a view of a growing
+  // corpus, not an immutable document.
+  const reused = await cachedSearch<LegalSource>("courtlistener", query, limit);
+  if (reused) return reused;
   const url = `${BASE}/search/?type=o&order_by=score%20desc&q=${encodeURIComponent(query)}`;
   const res = await courtListenerFetch(url, {
     headers: headers(),
@@ -548,7 +554,7 @@ export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSi
   const data = (await res.json()) as { results?: SearchResult[] };
   const results = data.results ?? [];
 
-  return results.slice(0, limit).map((r, i) => {
+  const sources: LegalSource[] = results.slice(0, limit).map((r, i) => {
     const opinion = r.opinions?.find((candidate) => candidate.id) ?? r.opinions?.[0];
     const snippetOpinion = r.opinions?.find((candidate) => candidate.snippet);
     const snippet = stripHtml(snippetOpinion?.snippet || r.snippet || "").slice(0, 700);
@@ -579,6 +585,10 @@ export async function searchUsCaseLaw(query: string, limit = 8, signal?: AbortSi
     textCompleteness: snippet ? "snippet" : "metadata-only",
   });
   });
+  // Not awaited: the caller has its results, and a cache write must not delay
+  // or fail a search that already succeeded.
+  void rememberSearch("courtlistener", query, limit, sources).catch(() => {});
+  return sources;
 }
 
 /** Later opinions that cite one precise opinion id, through the guarded egress. */

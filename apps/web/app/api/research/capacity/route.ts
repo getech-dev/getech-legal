@@ -5,7 +5,8 @@ import {
   buildResearchCapacity,
   COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS,
 } from '@/lib/research/capacity'
-import { COURTLISTENER_DEFAULT_LIMITS } from '@getech/research/courtlistener-capacity'
+import { COURTLISTENER_DEFAULT_LIMITS, COURTLISTENER_WINDOW_MS } from '@getech/research/courtlistener-capacity'
+import { courtListenerAccountUsage } from '@getech/research/providers/courtlistener-usage'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,11 +57,29 @@ export async function GET(): Promise<Response> {
     const nowMs = Number(row.now_ms)
     const startsMs = (row.starts_ms as Array<string | number>).map(Number)
     const cooldownRow = cooldown.rows[0]
+    // What this deployment reserved locally is only part of the account's spend:
+    // the worker and production hold the same token. Measured 27 August 2026,
+    // the local table showed 126 requests for the day while CourtListener showed
+    // 300 of 300 and refused the next call. Ask CourtListener directly — that
+    // endpoint sits outside every limit it reports, so it answers even when the
+    // account is throttled — and express its remaining allowance as a limit the
+    // existing window machinery can work with: what we spent here, plus what the
+    // account actually has left. Falls back to the configured ceiling when the
+    // reading is unavailable.
+    const account = await courtListenerAccountUsage().catch(() => undefined)
+    const usedWithin = (windowMs: number) => startsMs.filter((startedAt) => nowMs - startedAt < windowMs).length
+    const accountWindow = (unit: string) => account?.windows.find((window) => window.rate.endsWith(`/${unit}`))
+    const effectiveLimit = (unit: 'hour' | 'day', windowMs: number, configured: number) => {
+      const remaining = accountWindow(unit)?.remaining
+      return typeof remaining === 'number' && Number.isFinite(remaining)
+        ? usedWithin(windowMs) + Math.max(0, remaining)
+        : configured
+    }
     const capacity = buildResearchCapacity({
       nowMs,
       startsMs,
-      hourLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_HOUR, COURTLISTENER_DEFAULT_LIMITS.hour),
-      dayLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_DAY, COURTLISTENER_DEFAULT_LIMITS.day),
+      hourLimit: effectiveLimit('hour', COURTLISTENER_WINDOW_MS.hour, positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_HOUR, COURTLISTENER_DEFAULT_LIMITS.hour)),
+      dayLimit: effectiveLimit('day', COURTLISTENER_WINDOW_MS.day, positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_DAY, COURTLISTENER_DEFAULT_LIMITS.day)),
       estimatedFullRunRequests: COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS,
       cooldown: cooldownRow
         ? { resetAtMs: Number(cooldownRow.reset_at_ms), detail: String(cooldownRow.detail) }
