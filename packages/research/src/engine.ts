@@ -1934,7 +1934,16 @@ export async function gatherEvidence(
     ...contextualBySystem,
     ...contextualCandidates.filter((source) => !contextualBySystem.some((picked) => picked.id === source.id)),
   ];
-  for (const source of contextualReserve.slice(0, Math.min(2, deepenBudget("courtlistener")))) {
+  // The contextual reserve used to take a flat two of these calls. On the free
+  // tier that is two of three, leaving ONE opinion text for every material issue
+  // in the plan — which is why a five-issue run came back with 42 of 44 sources
+  // holding nothing but a case name. Context is worth one call; the issues the
+  // lawyer actually asked about are worth the rest.
+  const contextualAllowance = Math.max(
+    1,
+    Math.min(2, deepenBudget("courtlistener") - issuesNeedingOpinionText.length),
+  );
+  for (const source of contextualReserve.slice(0, Math.min(contextualAllowance, deepenBudget("courtlistener")))) {
     chosen.push(source);
     chosenIds.add(source.id);
     perProvider.set("courtlistener", (perProvider.get("courtlistener") ?? 0) + 1);
