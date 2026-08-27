@@ -568,6 +568,14 @@ export function forumAuthorityBoost(source: LegalSource, forum: string): number 
  * This ordering decides what the model reads once the evidence cap bites, so it
  * is a retrieval decision, not a display one.
  */
+/**
+ * Keeps authority signal alive when there is no textual signal at all. Small
+ * enough that a real term match still dominates it, large enough that a
+ * thousand-times-cited state supreme court decision outranks an unrelated one
+ * when neither has text yet.
+ */
+const MATCH_FLOOR = 1;
+
 function orderByRelevance(
   sources: LegalSource[],
   rankingTerms: string[],
@@ -593,16 +601,21 @@ function orderByRelevance(
     const forumBoost = textualForumBoost * forumAuthorityBoost(source, forum);
     const headingText = `${source.title} ${source.citation ?? ""}`.toLowerCase();
     const exactHeading = priorityPhrases.some((phrase) => headingText.includes(phrase.toLowerCase()));
+    // A search result that has not been deepened carries no text to match, and a
+    // case name rarely shares words with the issue terms: "Keetch v. Kroger Co."
+    // against "premises constructive knowledge water" matches nothing. Both
+    // components are then zero, and zero multiplied by any authority weight is
+    // still zero — so the controlling decision and an unrelated one tie, and the
+    // order collapses to whatever sequence the repository happened to return.
+    // The floor keeps citation count, precedential status and court level
+    // meaningful in exactly the case where they are the only signal there is.
+    const textualMatch = (best?.score ?? 0) + 2 * (heading?.score ?? 0);
     return {
       source,
       index,
       usable,
       exactHeading,
-      score:
-        ((best?.score ?? 0) + 2 * (heading?.score ?? 0)) *
-        authorityBoost(source) *
-        system *
-        forumBoost,
+      score: (MATCH_FLOOR + textualMatch) * authorityBoost(source) * system * forumBoost,
     };
   });
   scored.sort((a, b) => {
