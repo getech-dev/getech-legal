@@ -651,10 +651,13 @@ const CONCEPTS: Concept[] = [
     // premises-liability concept retrieves the wrong state's cases. `allOf`
     // keeps it out of a California or New York matter.
     id: "texas-premises-liability",
+    // `allOf` is OR-ed with `triggers`, not AND-ed: a bare trigger fires the
+    // concept on its own. So every trigger here has to name Texas, or a
+    // California slip-and-fall would seed Texas authority. The general
+    // vocabulary belongs in allOf, where both words must appear.
     triggers: [
-      "premises liability", "slip and fall", "dangerous condition", "constructive notice",
-      "constructive knowledge", "actual knowledge", "refrigerated display", "water on the floor",
-      "invitee", "unreasonably dangerous condition",
+      "texas premises liability", "texas slip and fall", "texas invitee",
+      "texas constructive notice", "texas constructive knowledge",
     ],
     allOf: ["texas", "premises"],
     phrasings: [
@@ -812,10 +815,18 @@ const CONCEPTS: Concept[] = [
   },
   {
     id: "evidence-preservation-spoliation",
+    // These name the LOSS, not the evidence. "cctv", "surveillance video",
+    // "inspection records", "retention" and "authenticity" were triggers on
+    // their own, so a premises-liability plan that listed inspection and
+    // cleaning records among the evidence relevant to NOTICE activated
+    // spoliation and resolved four New York cases into a Texas slip-and-fall
+    // run — spending CourtListener identity calls the citation graph then had
+    // none of. Nothing was destroyed in that matter; records were simply
+    // relevant. "alteration" stays: it describes what happened to evidence.
     triggers: [
       "evidence preservation", "preserve evidence", "preservation-related", "spoliation",
-      "cctv", "surveillance video", "inspection records", "retention", "loss of evidence",
-      "alteration", "authenticity", "evidentiary consequences",
+      "loss of evidence", "alteration", "destruction of evidence", "failed to preserve",
+      "adverse inference",
     ],
     phrasings: [
       "spoliation duty to preserve evidence",
