@@ -647,6 +647,25 @@ const CONCEPTS: Concept[] = [
     phrasings: ["Texas spoliation framework duty to preserve", "Brookshire Brothers Aldridge spoliation"],
   },
   {
+    // Texas notice doctrine is specific enough that the generic
+    // premises-liability concept retrieves the wrong state's cases. `allOf`
+    // keeps it out of a California or New York matter.
+    id: "texas-premises-liability",
+    triggers: [
+      "premises liability", "slip and fall", "dangerous condition", "constructive notice",
+      "constructive knowledge", "actual knowledge", "refrigerated display", "water on the floor",
+      "invitee", "unreasonably dangerous condition",
+    ],
+    allOf: ["texas", "premises"],
+    phrasings: [
+      "actual or constructive knowledge of the condition",
+      "condition posed an unreasonable risk of harm",
+      "so long that it should have been discovered",
+      "method of display continual source of slippery material",
+      "time-notice rule constructive notice slip and fall",
+    ],
+  },
+  {
     id: "texas-proportionate-responsibility",
     triggers: ["texas proportionate responsibility", "texas comparative responsibility", "responsible third parties", "claimant negligence"],
     allOf: ["texas", "comparative responsibility"],

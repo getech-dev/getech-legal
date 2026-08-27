@@ -850,6 +850,19 @@ export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNam
       { citation: "Insolvency (Northern Ireland) Order 1989, art. 178", kind: "uk-legislation", instrument: "Insolvency (Northern Ireland) Order 1989", provision: "178" },
     );
   }
+  if (concepts.includes("texas-premises-liability")) {
+    // CourtListener search returns these by metadata readily, but the opinion
+    // text budget is small: without resolving them by identity the calls get
+    // spent on peripheral hits and nothing quotable reaches verification.
+    // Each citation below was checked against a published report before being
+    // seeded; nothing here is recalled from memory.
+    authorities.push(
+      { citation: "Keetch v. Kroger Co., 845 S.W.2d 262 (Tex. 1992)", kind: "us-case", caseName: "Keetch v. Kroger Co." },
+      { citation: "Corbin v. Safeway Stores, Inc., 648 S.W.2d 292 (Tex. 1983)", kind: "us-case", caseName: "Corbin v. Safeway Stores, Inc." },
+      { citation: "Wal-Mart Stores, Inc. v. Gonzalez, 968 S.W.2d 934 (Tex. 1998)", kind: "us-case", caseName: "Wal-Mart Stores, Inc. v. Gonzalez" },
+      { citation: "Wal-Mart Stores, Inc. v. Reece, 81 S.W.3d 812 (Tex. 2002)", kind: "us-case", caseName: "Wal-Mart Stores, Inc. v. Reece" },
+    );
+  }
   if (concepts.includes("texas-proportionate-responsibility")) {
     authorities.push(
       { citation: "Tex. Civil Practice and Remedies Code § 33.001", kind: "us-state" },
@@ -1413,6 +1426,39 @@ export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNam
   return authorities;
 }
 
+/**
+ * Terms that carry no retrieval signal in a legal index. An alignment issue is
+ * phrased as a question, and these are the interrogative scaffolding.
+ */
+const ISSUE_STOP_TERMS = new Set([
+  "under", "when", "does", "which", "what", "where", "applicable", "requested", "authorities",
+]);
+
+/**
+ * One issue, shaped for a case index rather than for a lawyer.
+ *
+ * Alignment issues are written to be read by a person: forty-word interrogative
+ * sentences. Sent verbatim they retrieve noise, most of it metadata with no
+ * opinion text to quote, so nothing survives verification and the memo comes
+ * back empty. Prefer the reviewed legal phrases, fall back to the ranking terms,
+ * and only use the sentence itself when the caller supplied its own query.
+ */
+function searchableIssue(unit: QueryUnit, quotePhrases: boolean): string {
+  if (unit.query !== unit.question) return unit.query;
+  const expanded = expandQuery(unit.question, ["us"]);
+  const legalPhrases = expanded.phrases.slice(0, 3);
+  if (legalPhrases.length > 0) {
+    return quotePhrases
+      ? `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`
+      : `(${legalPhrases.map((phrase) => `(${phrase})`).join(" OR ")})`;
+  }
+  const distilled = expanded.rankingTerms
+    .filter((term) => term.length > 3 && !ISSUE_STOP_TERMS.has(term.toLowerCase()))
+    .slice(0, 10)
+    .join(" ");
+  return distilled || unit.query;
+}
+
 export function providerQuery(
   provider: ProviderId,
   unit: QueryUnit,
@@ -1431,11 +1477,7 @@ export function providerQuery(
   if (!resolved) return unit.query;
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
     const stateCourts = [...new Set(forums.flatMap((entry) => entry.state ? (STATE_COURTS[entry.state] ?? []) : []))];
-    const expanded = expandQuery(unit.question, ["us"]);
-    const legalPhrases = expanded.phrases.slice(0, 3);
-    const issueQuery = unit.query === unit.question && legalPhrases.length > 0
-      ? `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`
-      : unit.query;
+    const issueQuery = searchableIssue(unit, true);
     return stateCourts.length
       ? `(${issueQuery}) AND (${stateCourts.map((id) => `court_id:${id}`).join(" OR ")})`
       : issueQuery;
@@ -1447,17 +1489,7 @@ export function providerQuery(
   // Alignment issues are written for a lawyer, not for an Elasticsearch case
   // index. On the first issue pass, replace the whole interrogative sentence
   // with the reviewed legal phrases discovered from that same issue.
-  const expanded = expandQuery(unit.question, ["us"]);
-  const legalPhrases = expanded.phrases.slice(0, 3);
-  const distilled = expanded.rankingTerms
-    .filter((term) => term.length > 3 && !/^(?:under|when|does|which|what|where|applicable|requested|authorities)$/i.test(term))
-    .slice(0, 10)
-    .join(" ");
-  const issueQuery = unit.query === unit.question
-    ? legalPhrases.length > 0
-      ? `(${legalPhrases.map((phrase) => `(${phrase})`).join(" OR ")})`
-      : distilled || unit.query
-    : unit.query;
+  const issueQuery = searchableIssue(unit, false);
   const ids = [...new Set([
     "scotus",
     ...forums.flatMap((entry) => [
