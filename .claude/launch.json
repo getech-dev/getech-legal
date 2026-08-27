@@ -4,25 +4,13 @@
     {
       "name": "web",
       "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "apps/web/node_modules/next/dist/bin/next",
-        "dev",
-        "apps/web",
-        "-p",
-        "3002"
-      ],
+      "runtimeArgs": ["scripts/next-local.mjs", "dev", "apps/web", "-p", "3002"],
       "port": 3002
     },
     {
       "name": "web-prod",
       "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "apps/web/node_modules/next/dist/bin/next",
-        "start",
-        "apps/web",
-        "-p",
-        "3002"
-      ],
+      "runtimeArgs": ["scripts/next-local.mjs", "start", "apps/web", "-p", "3002"],
       "port": 3002
     }
   ]
