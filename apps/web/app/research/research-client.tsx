@@ -218,6 +218,18 @@ function AssistantMessage({ text }: { text: string }) {
 }
 
 /** A failure on our side, phrased the same way as a server precondition. */
+const GO_AHEAD = [
+  'continue',
+  'proceed',
+  'begin',
+  'go ahead',
+  'do it',
+  'start',
+  'start the research',
+  'research it',
+  'carry on',
+]
+
 function problemFromClient(e: unknown): ResearchProblem {
   const message = e instanceof Error ? e.message : ''
   if (/proposed plan appeared to add a legal authority/i.test(message)) {
@@ -1029,8 +1041,21 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       ? question.trim().length >= 3
       : question.trim().length >= 1) && !busy
 
+  // This one does start paid work, so it stays deliberately narrow: the message
+  // must be nothing but a go-ahead. A long reply that happens to contain "go
+  // ahead" must never launch a run, and "yes, but change the jurisdiction first"
+  // is a correction, not a confirmation.
   function confirmsResearch(text: string): boolean {
-    return /^(?:yes(?:,?\s+(?:please\s+)?(?:continue|proceed|start))?|continue|go ahead|proceed|start(?:\s+the)?\s+research|please\s+(?:continue|proceed|start))(?:[.!])?$/i.test(text.trim())
+    const value = text.trim().toLowerCase().replace(/[.!]+$/, '')
+    if (!value || value.length > 40) return false
+    const opensWithYes = /^(?:yes|yeah|yep|yup|ok|okay|sure|alright|absolutely)\b/.test(value)
+    const rest = value
+      .replace(/^(?:yes|yeah|yep|yup|ok|okay|sure|alright|absolutely)\b/, '')
+      .replace(/\bplease\b/g, '')
+      .replace(/[\s,]+/g, ' ')
+      .trim()
+    if (!rest) return opensWithYes
+    return GO_AHEAD.includes(rest)
   }
 
   function retryActiveResearch(record: RunRecord) {

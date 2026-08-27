@@ -7,7 +7,12 @@ export type ConversationDecision = {
   researchInstruction: string | null;
 };
 
-/** Keep the paid research workflow behind an explicit user commission. */
+/**
+ * Whether a message reads as an explicit commission, on its own words alone.
+ *
+ * No longer gates escalation — the model judges that with the whole
+ * conversation in view. Kept as a conservative reference used by the checks.
+ */
 export function explicitlyCommissionsResearch(text: string): boolean {
   const value = text.trim();
   if (!value || /\b(?:do not|don't|dont|not yet|hold off|without)\s+(?:do(?:ing)?\s+)?research\b/i.test(value)) return false;
@@ -61,8 +66,13 @@ export async function continueResearchConversation(input: {
   const value = JSON.parse(text) as Partial<ConversationDecision>;
   const reply = typeof value.reply === "string" ? value.reply.trim() : "";
   if (!reply) throw new Error("The assistant returned an invalid conversational response.");
-  const latestUserMessage = [...input.conversation].reverse().find((turn) => turn.role === "user")?.text ?? "";
-  const researchReady = value.researchReady === true && explicitlyCommissionsResearch(latestUserMessage);
+  // The model decides this, not a pattern. It reads the whole conversation and
+  // knows that "yes, please research it" answering our own offer is a
+  // commission while "what research would help?" is not — a regex over the last
+  // message alone cannot, and used to veto genuine commissions that opened with
+  // "Yes," or "ok". Nothing is spent on this decision: it only produces a plan.
+  // The paid run still needs a separate confirmation against that plan.
+  const researchReady = value.researchReady === true;
   const researchInstruction = researchReady && typeof value.researchInstruction === "string"
     ? value.researchInstruction.trim()
     : null;
