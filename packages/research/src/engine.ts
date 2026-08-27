@@ -39,6 +39,7 @@ import { fetchNamedAuthorities, type ReviewedNamedAuthority } from "./targeted";
 import { callModel, modelFor } from "./model";
 import type { NamedAuthority } from "./alignment/types";
 import { contentWords, expandQuery, searchQueries } from "./expand";
+import { screenConcepts } from "./concept-screen";
 import { bestPassages, chunkDocument, rankChunks } from "./rank";
 import { isSubstantive, MIN_USABLE_EXCERPT } from "./evidence";
 import { searchUsCaseLaw, fetchOpinionText, courtListenerConnected, courtListenerErrorDetail } from "./providers/courtlistener";
@@ -333,12 +334,21 @@ function withTimeout<T>(
  * result is not an error — it is eleven sources silently carrying nothing but
  * their own case names, presented to a lawyer as retrieved authority.
  *
- * Three keeps one run inside the per-minute limit alongside the searches it has
- * already issued. It is deliberately low, and it is meant to be raised: a Free
- * Law Project membership or a commercial agreement lifts the ceiling, and
- * COURTLISTENER_DEEPEN_PER_RUN is how you spend it without touching this file.
+ * WHY THREE IS NO LONGER THE RIGHT NUMBER. That reasoning predates the rolling
+ * window limiter. Requests past the per-minute allowance are no longer refused:
+ * the limiter waits for the window to roll, and its queue cap (75s) is longer
+ * than the minute window itself (60.5s), so a per-minute block is always waited
+ * out rather than thrown. Only the hourly and daily windows can end a run early.
+ *
+ * So the binding constraint is the hour, not the minute. At 70 requests an hour
+ * against roughly 25 for a full run, reading eight opinions instead of three
+ * costs latency — one or two ~60s stalls while the minute window rolls — not
+ * refusals. A memo built on eight opinions rather than three is worth a minute.
+ *
+ * COURTLISTENER_DEEPEN_PER_RUN still overrides this for an account with a
+ * higher ceiling, and lowering it is the way back if the hourly budget is tight.
  */
-const COURTLISTENER_FREE_TIER_DEEPEN = 3;
+const COURTLISTENER_FREE_TIER_DEEPEN = 8;
 
 function deepenBudget(provider: ProviderId): number {
   if (provider !== "courtlistener") return MAX_DEEPEN;
@@ -728,6 +738,46 @@ async function classifyIssueSources(
   }));
   for (const [id, roles] of read) if (roles.length > 0) byId.set(id, roles);
   return byId;
+}
+
+/**
+ * A court belonging to a state that is not this matter's.
+ *
+ * `engagedBy` compares LEGAL SYSTEMS — us-state, us-fed, uk — so a New York
+ * decision and a Texas one are both "us-state" and both pass. That is right for
+ * the system filter and useless for a state-law matter: searches are already
+ * fielded to the forum's courts, but authority arriving through the citation
+ * graph or a concept seed is not, and a New York spoliation case reached a Texas
+ * slip-and-fall run that way.
+ *
+ * Only removes what it positively identifies as another known state's court.
+ * An unrecognised court id, a federal court, or SCOTUS is kept: out-of-state law
+ * can be genuinely persuasive, and this is a noise filter, not a claim about
+ * what may be cited.
+ */
+function foreignStateCourt(
+  source: LegalSource,
+  forumContext: string,
+  governing: readonly LegalSystem[],
+): boolean {
+  if (!governing.includes("us-state")) return false;
+  const [resolved] = resolveUsForums(forumContext);
+  const state = resolved?.state;
+  if (!state) return false;
+  const court = (source.providerCourtId ?? "").trim().toLowerCase();
+  if (!court) return false;
+  const own = new Set(
+    [
+      ...(STATE_COURTS[state] ?? []),
+      ...(FORUM_COURTS[state] ?? []),
+      resolved.circuit,
+      "scotus",
+    ].filter(Boolean),
+  );
+  if (own.has(court)) return false;
+  return Object.entries(STATE_COURTS).some(
+    ([name, courts]) => name !== state && courts.includes(court),
+  );
 }
 
 export function citationGraphSeeds(
@@ -1613,12 +1663,24 @@ export async function gatherEvidence(
   const expandedIssues = issues.map((issue) => ({ issue, expanded: expandQuery(issue.question, jurisdictions) }));
   const matterExpanded = expandQuery(question, jurisdictions);
 
-  const concepts = [
+  const detectedConcepts = [
     ...new Set([
       ...matterExpanded.concepts,
       ...expandedIssues.flatMap(({ expanded }) => expanded.concepts),
     ]),
   ];
+  // Keyword detection is literal and over-fires — see concept-screen.ts for the
+  // Texas run that resolved four New York spoliation decisions because its plan
+  // mentioned inspection records. One small call, before any retrieval, decides
+  // which detected doctrines are actually in play. It fails open: if the screen
+  // cannot run, every detected concept is kept.
+  const conceptScreen = await screenConcepts(
+    detectedConcepts,
+    question,
+    issues.map((issue) => issue.question),
+    signal,
+  );
+  const concepts = conceptScreen.kept;
   // A reviewed exact concept authority can be an indispensable dependency of a
   // matter governed principally by another system: e.g. Texas theft elements
   // in a federal immigration categorical analysis. Engage only the authority's
@@ -2061,9 +2123,13 @@ export async function gatherEvidence(
         maxCalls: 8,
       }, signal)
     : await expandCitationGraph([], {}, signal);
-  const graphOnSystem = governing.length > 0
-    ? citationGraph.sources.filter((source) => engagedBy(systemOf(source), governing))
-    : citationGraph.sources;
+  // The graph follows citations, which cross state lines freely. Screen out
+  // another state's courts as well as another legal system's.
+  const forumContext = `${plan?.forum ?? ""} ${question}`.trim();
+  const graphOnSystem = citationGraph.sources.filter((source) =>
+    (governing.length === 0 || engagedBy(systemOf(source), governing)) &&
+    !foreignStateCourt(source, forumContext, governing),
+  );
   const graphSeen = new Set(deepened.map((source) => source.id));
   const deepenedWithGraph = [
     ...deepened,
