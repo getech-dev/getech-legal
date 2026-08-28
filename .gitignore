@@ -16,3 +16,5 @@ apps/web/CLAUDE.md
 # Python bytecode
 scripts/__pycache__/
 **/__pycache__/
+
+.memo-check.docx
