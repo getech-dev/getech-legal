@@ -286,9 +286,36 @@ function greetingFor(hours: number, firstName = ''): string {
  * wants. Before a memo exists the plan's own understanding is the next best
  * thing, and the question is the last resort.
  */
+/** Words that carry no signal about what a matter is about. */
+const LABEL_STOP_WORDS = new Set([
+  'research', 'verified', 'findings', 'memo', 'memorandum', 'analysis', 'legal',
+  'law', 'question', 'issue', 'issues', 'please', 'prepare', 'covering', 'standard',
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'about', 'under', 'notice',
+])
+
+/** Does this title actually describe THIS matter, or could it head any memo? */
+function namesTheMatter(title: string, question: string): boolean {
+  const words = (text: string) =>
+    new Set(
+      text.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 3 && !LABEL_STOP_WORDS.has(word)),
+    )
+  const fromQuestion = words(question)
+  let shared = 0
+  for (const word of words(title)) if (fromQuestion.has(word)) shared += 1
+  return shared >= 2
+}
+
 function runLabel(record: RunRecord): string {
   const memoTitle = record.brief?.memo?.title?.trim() || record.survey?.memo?.title?.trim()
-  if (memoTitle) return memoTitle
+  // Synthesis does not always name the matter. It sometimes returns a generic
+  // heading — "Verified research findings" — which is a worse label than the
+  // question it replaces, because every item in the list would carry it. Accept
+  // the title only when it is demonstrably ABOUT this matter: it has to share
+  // real words with the question. Measured on two runs of the same question,
+  // one produced "Texas Premises-Liability Notice for Water Near a Refrigerated
+  // Display" and the other the generic heading; this separates them without
+  // maintaining a list of phrases to distrust.
+  if (memoTitle && namesTheMatter(memoTitle, record.question)) return memoTitle
   const understanding = record.alignment?.understanding?.trim()
   if (understanding) {
     // First sentence only: the understanding is a paragraph explaining the
