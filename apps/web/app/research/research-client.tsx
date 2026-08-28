@@ -1547,6 +1547,14 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         title,
         meta: memoMeta(brief),
         attributions: memoAttributions(brief),
+        caption: {
+          // Only what we actually know. There is no "TO" because nobody
+          // assigned this memo; the lawyer adds that in Word if they need it.
+          preparedBy: user ? `${user.name}, ${user.role}` : undefined,
+          date: new Date(brief.startedAt).toLocaleDateString(undefined, {
+            year: 'numeric', month: 'long', day: 'numeric',
+          }),
+        },
       })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -2150,17 +2158,42 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                               what the document is, so both render the same
                               standard sections when the run supplied them. */}
                           {memoSectionsOnScreen.length > 0
-                            ? memoSectionsOnScreen.map((section) => (
-                                <section key={section.kind}>
-                                  <h4 className="rs-memo-heading">{section.heading}</h4>
-                                  {section.lines.map((line, li) => (
-                                    <p key={`${section.kind}-l${li}`}>{presentResearchText(line)}</p>
-                                  ))}
-                                  {section.paragraphs.map((para, pi) =>
-                                    citedParagraph(para, `${section.kind}-p${pi}`),
-                                  )}
-                                </section>
-                              ))
+                            ? (() => {
+                                // In a conversation the answer matters more than
+                                // the full document. Question Presented and Brief
+                                // Answer stay open — that is what a partner reads
+                                // first — and the rest folds away rather than
+                                // burying the chat under a memorandum. Nothing is
+                                // hidden: the fold is open-able and the .docx
+                                // carries every section in full.
+                                const upFront = new Set(['question-presented', 'brief-answer'])
+                                const lead = memoSectionsOnScreen.filter((s) => upFront.has(s.kind))
+                                const rest = memoSectionsOnScreen.filter((s) => !upFront.has(s.kind))
+                                const renderSection = (section: (typeof memoSectionsOnScreen)[number]) => (
+                                  <section key={section.kind}>
+                                    <h4 className="rs-memo-heading">{section.heading}</h4>
+                                    {section.lines.map((line, li) => (
+                                      <p key={`${section.kind}-l${li}`}>{presentResearchText(line)}</p>
+                                    ))}
+                                    {section.paragraphs.map((para, pi) =>
+                                      citedParagraph(para, `${section.kind}-p${pi}`),
+                                    )}
+                                  </section>
+                                )
+                                return (
+                                  <>
+                                    {lead.map(renderSection)}
+                                    {rest.length > 0 && (
+                                      <details className="rs-memo-rest">
+                                        <summary>
+                                          {rest.map((section) => section.heading).join(' · ')}
+                                        </summary>
+                                        {rest.map(renderSection)}
+                                      </details>
+                                    )}
+                                  </>
+                                )
+                              })()
                             : memoParagraphs.map((para, pi) => citedParagraph(para, `p${pi}`))}
                         </div>
 

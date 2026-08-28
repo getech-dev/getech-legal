@@ -58,7 +58,13 @@ export function titleCase(raw: string): string {
 
 export async function buildMemoDocx(
   memo: PreparedMemo,
-  opts: { title: string; meta: string; attributions?: string[] },
+  opts: {
+    title: string;
+    meta: string;
+    attributions?: string[];
+    /** Caption fields. Omitted lines are simply not printed. */
+    caption?: { preparedFor?: string; preparedBy?: string; date?: string };
+  },
 ): Promise<Blob> {
   const { Document, Packer, Paragraph, TextRun, FootnoteReferenceRun, HeadingLevel } = await import("docx");
 
@@ -77,7 +83,30 @@ export async function buildMemoDocx(
     footnotes[note.n] = { children: [new Paragraph({ children })] };
   }
 
+  // The caption an office memorandum opens with. Only lines we actually know
+  // are printed: inventing a "TO:" for a memo nobody assigned would be worse
+  // than leaving it out, and a lawyer can add it in Word in two seconds.
+  const captionLine = (label: string, value: string) =>
+    new Paragraph({
+      spacing: { after: 20 },
+      children: [
+        new TextRun({ text: `${label}:	`, font: SERIF, size: PT(9.5), bold: true, color: "444444" }),
+        new TextRun({ text: value, font: SERIF, size: PT(9.5), color: "444444" }),
+      ],
+    });
+
   const body: InstanceType<typeof Paragraph>[] = [
+    new Paragraph({
+      spacing: { after: 120 },
+      children: [new TextRun({ text: "MEMORANDUM", font: SERIF, size: PT(9), bold: true, color: "666666" })],
+    }),
+  ];
+  if (opts.caption?.preparedFor) body.push(captionLine("TO", opts.caption.preparedFor));
+  if (opts.caption?.preparedBy) body.push(captionLine("FROM", opts.caption.preparedBy));
+  if (opts.caption?.date) body.push(captionLine("DATE", opts.caption.date));
+  body.push(captionLine("RE", titleCase(opts.title)));
+  body.push(
+    new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: "" })] }),
     // A real Title style, not bold text pretending to be one: Word's navigation
     // pane, a generated table of contents and a firm restyling to its own house
     // font all key off named styles, and direct formatting is invisible to them.
@@ -90,7 +119,7 @@ export async function buildMemoDocx(
       spacing: { after: 280 },
       children: [new TextRun({ text: opts.meta, font: SERIF, size: PT(9), color: "666666" })],
     }),
-  ];
+  );
 
   const citedParagraph = (paragraph: (typeof memo.paragraphs)[number]) => {
     const children: Array<InstanceType<typeof TextRun> | InstanceType<typeof FootnoteReferenceRun>> = [];

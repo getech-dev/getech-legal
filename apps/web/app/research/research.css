@@ -2570,3 +2570,26 @@ button.rs-sweepline:hover {
   color: var(--ink-3);
 }
 .rs-memo-body section:first-child .rs-memo-heading { margin-top: 4px; }
+
+/* The folded half of the memo in chat. A memorandum should not bury the
+   conversation it was asked for, so everything after the Brief Answer collapses
+   behind one line the reader can open. */
+.rs-memo-rest {
+  margin-top: 18px;
+  border-top: 1px solid var(--card-line-soft);
+  padding-top: 12px;
+}
+.rs-memo-rest > summary {
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.rs-memo-rest > summary::-webkit-details-marker { display: none; }
+.rs-memo-rest > summary::before { content: '▸ '; }
+.rs-memo-rest[open] > summary::before { content: '▾ '; }
+.rs-memo-rest > summary:hover { color: var(--ink); }
