@@ -17,9 +17,23 @@ function materiallyRepresents(existing: MemoProposition, finding: Finding): bool
   const target = propositionTokens(finding.text);
   if (target.size === 0) return false;
   const present = propositionTokens(existing.text);
+  if (present.size === 0) return false;
   let shared = 0;
   for (const token of target) if (present.has(token)) shared += 1;
-  return shared / target.size >= 0.75;
+  // Symmetric, not shared/target. The one-directional ratio punishes a finding
+  // for being WORDIER than the sentence already expressing the same rule: "the
+  // company's error when it lacked preservation policies or tools" scores 0.62
+  // against a draft that says the same thing in fewer words, and the duplicate
+  // is appended anyway. Measured across the fixtures, the symmetric score
+  // separates them cleanly — 0.67 and 0.83 for two statements of one rule,
+  // 0.33 for a genuinely distinct remedy — so 0.65 sits in a wide gap rather
+  // than being fitted to one example.
+  //
+  // The direction of error matters more than the number. Appending a slightly
+  // repetitive paragraph is untidy; suppressing an independently verified
+  // finding as "already represented" removes law a lawyer was relying on. The
+  // threshold stays high enough that only near-restatements are absorbed.
+  return (2 * shared) / (target.size + present.size) >= 0.65;
 }
 
 /**

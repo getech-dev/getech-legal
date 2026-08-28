@@ -222,7 +222,15 @@ export function validateAlignmentPlan(value: unknown): AlignmentPlan {
     schemaVersion: "alignment-v2",
     // Trimmed hard: this is a list label, and a model asked for eight words
     // will occasionally write a sentence. A trailing stop reads wrong in a list.
-    matterTitle: text(raw.matterTitle, "matterTitle", 90).replace(/[.\s]+$/, ""),
+    // A label, not a finding. If the model omits it the plan is still perfectly
+    // good research — every caller falls back to the understanding or the
+    // question — so rejecting the whole plan over a missing name would trade a
+    // complete piece of work for a cosmetic one. Trimmed hard because a model
+    // asked for eight words occasionally writes a sentence, and a trailing stop
+    // reads wrong in a list.
+    matterTitle: typeof raw.matterTitle === "string"
+      ? raw.matterTitle.trim().slice(0, 90).replace(/[.\s]+$/, "")
+      : "",
     understanding: text(raw.understanding, "understanding", 1_500),
     jurisdictions,
     governingSystems: governingSystems(raw.governingSystems, jurisdictions),

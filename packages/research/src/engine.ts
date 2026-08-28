@@ -1512,7 +1512,18 @@ export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNam
       { citation: "Wal-Mart Stores, Inc. v. Reece, 81 S.W.3d 812 (Tex. 2002)", kind: "us-case", caseName: "Wal-Mart Stores, Inc. v. Reece" },
     );
   }
-  return authorities;
+  // Lanes overlap: a Texas premises-and-spoliation matter activates both
+  // texas-premises-liability and texas-spoliation, and both seed Reece. Each
+  // duplicate would spend a second CourtListener identity resolution on a case
+  // already resolved, out of an allowance measured in tens per hour. First
+  // occurrence wins, so lane order still decides precedence.
+  const seen = new Set<string>();
+  return authorities.filter((authority) => {
+    const key = authority.citation.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**
@@ -1532,14 +1543,14 @@ const ISSUE_STOP_TERMS = new Set([
  * back empty. Prefer the reviewed legal phrases, fall back to the ranking terms,
  * and only use the sentence itself when the caller supplied its own query.
  */
-function searchableIssue(unit: QueryUnit, quotePhrases: boolean): string {
+function searchableIssue(unit: QueryUnit): string {
   if (unit.query !== unit.question) return unit.query;
   const expanded = expandQuery(unit.question, ["us"]);
   const legalPhrases = expanded.phrases.slice(0, 3);
+  // Quoted, so the index matches the phrase rather than its words scattered
+  // across an opinion. Both branches quote: a reviewed phrase is a phrase.
   if (legalPhrases.length > 0) {
-    return quotePhrases
-      ? `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`
-      : `(${legalPhrases.map((phrase) => `(${phrase})`).join(" OR ")})`;
+    return `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`;
   }
   const distilled = expanded.rankingTerms
     .filter((term) => term.length > 3 && !ISSUE_STOP_TERMS.has(term.toLowerCase()))
@@ -1556,6 +1567,11 @@ export function providerQuery(
   matterContext = "",
 ): string {
   if (provider !== "courtlistener") return unit.query;
+  // The matter-level context query is deliberately broad: it is what lets
+  // persuasive authority from outside the forum's own hierarchy survive at all.
+  // Narrowing it to the forum's courts would make every result on-hierarchy by
+  // construction and quietly remove the comparison the context query exists for.
+  if (unit.issueId === "issue-context") return unit.query;
   // This map is a federal hierarchy. A state-only matter must stay broad so
   // state courts can be retrieved and selected by the legal-system filter.
   // Advisory work often names the courts to compare in the confirmed issue
@@ -1566,7 +1582,7 @@ export function providerQuery(
   if (!resolved) return unit.query;
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
     const stateCourts = [...new Set(forums.flatMap((entry) => entry.state ? (STATE_COURTS[entry.state] ?? []) : []))];
-    const issueQuery = searchableIssue(unit, true);
+    const issueQuery = searchableIssue(unit);
     return stateCourts.length
       ? `(${issueQuery}) AND (${stateCourts.map((id) => `court_id:${id}`).join(" OR ")})`
       : issueQuery;
@@ -1578,7 +1594,7 @@ export function providerQuery(
   // Alignment issues are written for a lawyer, not for an Elasticsearch case
   // index. On the first issue pass, replace the whole interrogative sentence
   // with the reviewed legal phrases discovered from that same issue.
-  const issueQuery = searchableIssue(unit, false);
+  const issueQuery = searchableIssue(unit);
   const ids = [...new Set([
     "scotus",
     ...forums.flatMap((entry) => [

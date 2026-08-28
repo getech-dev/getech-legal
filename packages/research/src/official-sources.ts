@@ -75,8 +75,11 @@ export const OFFICIAL_SOURCE_ROUTES: readonly OfficialSourceRoute[] = [
     // to snippet or metadata-only text; a decision under roughly three months
     // old failing to resolve; or a run needing the official slip revision
     // history rather than the republished text.
+    // The measurement belongs in the disclosure a reader sees, not only in a
+    // comment a reader never opens: a deferral that cannot show its evidence
+    // reads as an excuse.
     detail:
-      "Supreme Court opinions are retrieved through CourtListener. This run did not separately compare the Court's official publication.",
+      "Supreme Court opinions are retrieved through CourtListener. Every Supreme Court anchor the pilot relies on returned full opinion text when measured on 2026-08-17. This run did not separately compare the Court's official publication.",
   },
   {
     material: "Federal and state court opinions",
@@ -153,6 +156,9 @@ export function officialSourceGaps(): OfficialSourceRoute[] {
 /** One line per gap, phrased so it cannot be read as a finding about the law. */
 export function officialSourceGapDisclosures(): string[] {
   return officialSourceGaps().map((route) =>
-    `${route.material}: ${route.detail} This describes source coverage, not the existence or effect of any authority.`,
+    // Spelled out rather than implied. A reader who meets a coverage gap must
+    // not be able to read it as a finding that no such authority exists — that
+    // is the single most damaging misreading this product can produce.
+    `${route.material}: ${route.detail} This describes source coverage. It is not evidence that the authority does not exist, and says nothing about its effect.`,
   );
 }

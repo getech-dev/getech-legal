@@ -958,13 +958,32 @@ export async function run(): Promise<void> {
   invariant(
     "Texas premises-spoliation questions retrieve notice and preservation authority",
     authoritiesForConcepts(texasSpoliation.concepts).map((authority) => authority.citation),
+    // This list grew because the lanes it exercises did. The check has always
+    // been named for notice AND preservation authority; it previously retrieved
+    // only preservation, because no premises-liability lane existed to supply
+    // the notice cases. Reece is seeded by both the spoliation and the premises
+    // lane and now appears once, deduplicated, rather than spending a second
+    // identity resolution on a case already resolved.
+    //
+    // The four New York and Second Circuit decisions come from the generic
+    // evidence-preservation lane, which is seeded with New York authority and
+    // is not jurisdiction-scoped. They are persuasive at best in a Texas matter,
+    // and scoping that lane the way texas-premises-liability is scoped is worth
+    // doing — but that is a change to what the lane means, not to this check.
     [
+      "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C., 93 A.D.3d 33 (1st Dep't 2012)",
+      "Shamash v. David Bocchi Inc., 2023 NY Slip Op 03213 (1st Dep't 2023)",
+      "Rossbach v. Montefiore Medical Center, 81 F.4th 124 (2d Cir. 2023)",
+      "Klipsch Group, Inc. v. ePRO E-Commerce Ltd., 880 F.3d 620 (2d Cir. 2018)",
+      "Keetch v. Kroger Co., 845 S.W.2d 262 (Tex. 1992)",
+      "Corbin v. Safeway Stores, Inc., 648 S.W.2d 292 (Tex. 1983)",
+      "Wal-Mart Stores, Inc. v. Gonzalez, 968 S.W.2d 934 (Tex. 1998)",
+      "Wal-Mart Stores, Inc. v. Reece, 81 S.W.3d 812 (Tex. 2002)",
       "Tex. Civil Practice and Remedies Code § 33.001",
       "Tex. Civil Practice and Remedies Code § 33.003",
       "Tex. Civil Practice and Remedies Code § 33.013",
       "Tex. Civil Practice and Remedies Code § 41.0105",
       "Brookshire Brothers, Ltd. v. Aldridge, 438 S.W.3d 9 (Tex. 2014)",
-      "Wal-Mart Stores, Inc. v. Reece, 81 S.W.3d 812 (Tex. 2002)",
     ],
   );
   const electronicPreservationAuthorities = authoritiesForConcepts([
