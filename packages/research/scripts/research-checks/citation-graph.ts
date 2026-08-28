@@ -4,6 +4,7 @@ import {
 } from "../../src/citation-graph";
 import { citationGraphSeeds } from "../../src/engine";
 import { appendCoverageDisclosures } from "../../src/coverage-disclosure";
+import { prepareMemo } from "../../src/citation";
 import type { LegalSource } from "../../src/types";
 import { group, invariant, invariantTrue } from "./harness";
 
@@ -187,4 +188,57 @@ export async function run(): Promise<void> {
     ((appendCoverageDisclosures({ title: "T", paragraphs: [] }, [], [], undefined, undefined, {
       ...fullTextCapped.receipt, deferred: [], seedsNotExpanded: 0,
     })?.paragraphs.flat()) ?? []).every((proposition) => !proposition.text.startsWith("Research budget limitation")));
+
+  group("A research limitation is never mistaken for the analysis");
+  // Sections were assigned from a paragraph COUNT, which cannot tell analysis
+  // from a limitation. appendCoverageDisclosures appends limitations LAST, so
+  // under IRAC and ILAC — where the last paragraph is the Conclusion — the
+  // memo's conclusion was the words "Research budget limitation in this run".
+  // Under CREAC it sat inside the Discussion, read as analysis.
+  const limitSource = {
+    id: "s1", provider: "courtlistener", jurisdiction: "us", type: "case",
+    title: "Keetch v. Kroger Co.", citation: "845 S.W.2d 262", court: "Tex.",
+    url: "https://example.invalid", excerpt: "t ".repeat(400), textCompleteness: "full",
+  } as unknown as LegalSource;
+  const analysed = (structure: "creac" | "irac" | "ilac") => {
+    const withLimits = appendCoverageDisclosures(
+      {
+        title: "T",
+        paragraphs: [
+          [{ text: "The answer, stated first.", sourceIds: ["s1"], issueId: "i1", propositionKind: "application" }],
+          [{ text: "The governing rule.", sourceIds: ["s1"], issueId: "i1", propositionKind: "governing-rule" }],
+        ],
+      },
+      [], [], undefined, "Texas", fullTextCapped.receipt,
+    )!;
+    const prepared = prepareMemo(withLimits, [limitSource], {
+      outputStructure: structure,
+      issues: [{ question: "Q", material: true }],
+    });
+    const textOf = (kind: string) => (prepared.sections.find((section) => section.kind === kind)?.paragraphIndices ?? [])
+      .map((index) => prepared.paragraphs[index]?.map((proposition) => proposition.text).join(" ") ?? "")
+      .join(" ");
+    return { prepared, textOf };
+  };
+  for (const structure of ["creac", "irac", "ilac"] as const) {
+    const { prepared, textOf } = analysed(structure);
+    invariantTrue(`${structure}: limitations get their own heading`,
+      prepared.sections.some((section) => section.kind === "research-limits"));
+    invariantTrue(`${structure}: no limitation is filed under Discussion`,
+      !/Research budget limitation/.test(textOf("discussion")));
+    invariantTrue(`${structure}: no limitation is presented as the answer`,
+      !/Research budget limitation/.test(textOf("brief-answer")) &&
+      !/Research budget limitation/.test(textOf("conclusion")));
+    invariantTrue(`${structure}: every paragraph still reaches exactly one section`,
+      prepared.sections.flatMap((section) => section.paragraphIndices).sort().join(",") ===
+        prepared.paragraphs.map((_, index) => index).join(","));
+  }
+  // A memo that is nothing BUT a limitation must not be headed "Brief Answer".
+  const statusOnly = prepareMemo(
+    appendCoverageDisclosures({ title: "Research status", paragraphs: [] }, [], [], undefined, "Texas", fullTextCapped.receipt)!,
+    [limitSource],
+    { outputStructure: "creac", issues: [{ question: "Q", material: true }] },
+  );
+  invariantTrue("a status-only memo claims no answer it does not have",
+    !statusOnly.sections.some((section) => section.kind === "brief-answer" || section.kind === "conclusion"));
 }

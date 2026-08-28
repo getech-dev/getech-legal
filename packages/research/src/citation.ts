@@ -52,7 +52,8 @@ export type MemoSectionKind =
   | "brief-answer"
   | "statement-of-facts"
   | "discussion"
-  | "conclusion";
+  | "conclusion"
+  | "research-limits";
 
 export type MemoSection = {
   kind: MemoSectionKind;
@@ -328,11 +329,26 @@ export function supraCite(s: LegalSource, note: number): CiteSegment[] {
  * than first, so no Brief Answer is claimed at all.
  */
 function memoSections(
-  paragraphCount: number,
+  paragraphs: readonly NumberedProposition[][],
   context: MemoContext | undefined,
 ): MemoSection[] {
-  if (!context || paragraphCount === 0) return [];
+  if (!context || paragraphs.length === 0) return [];
   const sections: MemoSection[] = [];
+
+  // Sections used to be assigned from a paragraph COUNT, which cannot tell
+  // analysis from a research limitation. `appendCoverageDisclosures` appends
+  // its limitations last, so under IRAC and ILAC — where the last paragraph is
+  // the Conclusion — the memo's conclusion was literally "Research budget
+  // limitation in this run: ...". Under CREAC it landed inside the Discussion,
+  // read as analysis. And a status-only memo, whose single paragraph is a
+  // limitation, was headed BRIEF ANSWER.
+  //
+  // A limitation is not analysis and is never a conclusion. Only substantive
+  // paragraphs are eligible to be one.
+  const isLimitation = (paragraph: readonly NumberedProposition[]) =>
+    paragraph.length > 0 && paragraph.every((proposition) => proposition.propositionKind === "uncertainty");
+  const substantive = paragraphs.map((_, index) => index).filter((index) => !isLimitation(paragraphs[index]));
+  const limitations = paragraphs.map((_, index) => index).filter((index) => isLimitation(paragraphs[index]));
 
   const questions = (context.issues ?? [])
     .filter((issue) => issue.material !== false)
@@ -347,11 +363,11 @@ function memoSections(
   // IRAC and ILAC close with it, so the last paragraph is the Conclusion and
   // there is no Brief Answer to claim without composing one — which this never
   // does. Both point at a paragraph that has already been verified.
-  const leadsWithConclusion = context.outputStructure === "creac" && paragraphCount > 1;
+  const leadsWithConclusion = context.outputStructure === "creac" && substantive.length > 1;
   const endsWithConclusion =
-    (context.outputStructure === "irac" || context.outputStructure === "ilac") && paragraphCount > 1;
+    (context.outputStructure === "irac" || context.outputStructure === "ilac") && substantive.length > 1;
   if (leadsWithConclusion) {
-    sections.push({ kind: "brief-answer", heading: "Brief Answer", lines: [], paragraphIndices: [0] });
+    sections.push({ kind: "brief-answer", heading: "Brief Answer", lines: [], paragraphIndices: [substantive[0]] });
   }
 
   const facts = (context.suppliedFacts ?? []).map((fact) => fact.text.trim()).filter(Boolean);
@@ -365,17 +381,20 @@ function memoSections(
     sections.push({ kind: "statement-of-facts", heading: "Statement of Facts", lines: [...facts, ...assumed], paragraphIndices: [] });
   }
 
-  const discussionFrom = leadsWithConclusion ? 1 : 0;
-  const discussionTo = endsWithConclusion ? paragraphCount - 1 : paragraphCount;
-  const discussion = Array.from(
-    { length: Math.max(0, discussionTo - discussionFrom) },
-    (_, i) => i + discussionFrom,
+  const discussion = substantive.slice(
+    leadsWithConclusion ? 1 : 0,
+    endsWithConclusion ? substantive.length - 1 : substantive.length,
   );
   if (discussion.length > 0) {
     sections.push({ kind: "discussion", heading: "Discussion", lines: [], paragraphIndices: discussion });
   }
   if (endsWithConclusion) {
-    sections.push({ kind: "conclusion", heading: "Conclusion", lines: [], paragraphIndices: [paragraphCount - 1] });
+    sections.push({ kind: "conclusion", heading: "Conclusion", lines: [], paragraphIndices: [substantive[substantive.length - 1]] });
+  }
+  // Last, under its own heading, so what the run could not establish is never
+  // mistaken for what it did.
+  if (limitations.length > 0) {
+    sections.push({ kind: "research-limits", heading: "Research Limits", lines: [], paragraphIndices: limitations });
   }
   return sections;
 }
@@ -413,7 +432,7 @@ export function prepareMemo(memo: Memo, sources: LegalSource[], context?: MemoCo
     title: memo.title,
     paragraphs,
     footnotes,
-    sections: memoSections(paragraphs.length, context),
+    sections: memoSections(paragraphs, context),
   };
 }
 
