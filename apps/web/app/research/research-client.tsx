@@ -1604,6 +1604,15 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const capacityCheckedAt = capacity?.checkedAt
     ? new Date(capacity.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
     : null
+  // CourtListener's reading is cached for about a minute inside the provider, so
+  // it can be older than checkedAt. Shown separately rather than letting one
+  // timestamp vouch for both.
+  const courtListenerObservedAt = courtListener?.observedAt
+    ? new Date(courtListener.observedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : null
+  const courtListenerTier = courtListener?.membership?.level
+    ? `${courtListener.membership.level.replace(/^CL Membership - /, '')}${courtListener.membership.active ? '' : ' (inactive)'}`
+    : null
   if (access !== 'granted') {
     return (
       <div className="rs-access-shell">
@@ -1656,12 +1665,22 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const runsRemaining = capacity?.workspace
     ? Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)
     : null
+  const capacityWaiting = scope.includes('us') && courtListener?.status === 'wait'
 
   const usagePanel = (
     <details className={`rs-usage ${contextUsage.nearLimit ? 'is-warning' : ''}`}>
-      <summary aria-label={`Usage and conversation context, ${contextUsage.percent}% used`}>
+      {/* The provider's capacity used to live only INSIDE a disclosure labelled
+          for conversation context, so the one question this panel can answer —
+          can I run this now — was behind a summary that never mentioned it. */}
+      <summary
+        aria-label={
+          `Usage and conversation context, ${contextUsage.percent}% used` +
+          (capacityWaiting ? '. US case law is waiting for capacity' : '')
+        }
+      >
         <Info size={14} aria-hidden="true" />
         <span>Context {contextUsage.percent}%</span>
+        {capacityWaiting && <span className="rs-usage-flag">US case law waiting</span>}
       </summary>
       <section className="rs-usage-popover" aria-label="Usage and conversation context">
         <div className="rs-usage-heading">
@@ -1683,9 +1702,49 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           <div><span>Evidence per run</span><b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</b></div>
           {scope.includes('us') && courtListener && (
             <div className={courtListener.status === 'ready' ? 'is-ready' : 'is-wait'}>
-              <span>CourtListener · US case law</span>
-              <b>{courtListener.status === 'ready' ? 'Ready' : `Available${courtListenerReadyAt ? ` ${courtListenerReadyAt}` : ' later'}`}</b>
-              <small>{courtListener.windows.map((window) => `${window.remaining}/${window.limit} in ${window.label}`).join(' · ')}</small>
+              <span>CourtListener · US case law{courtListenerTier ? ` · ${courtListenerTier}` : ''}</span>
+              <b>
+                {courtListener.status === 'ready'
+                  ? 'Ready'
+                  : courtListenerReadyAt
+                    ? `${courtListener.readyAtEstimated ? 'Expected' : 'Available'} ${courtListenerReadyAt}`
+                    : 'Waiting for capacity'}
+              </b>
+              {/* used of limit, not remaining of limit: a lawyer reading "60 of
+                  75 used this hour" cannot mistake it for untouched capacity. */}
+              <small>
+                {courtListener.windows
+                  .map((window) => `${window.used} of ${window.limit} used in ${window.label}`)
+                  .join(' · ')}
+              </small>
+              {courtListener.reading === 'local-estimate' && (
+                <small className="rs-usage-note is-warning">
+                  Estimated from this app&rsquo;s own requests — CourtListener could not be reached, so
+                  anything spent by background jobs is not counted here.
+                </small>
+              )}
+              {courtListener.reading === 'account' && courtListener.shared && (
+                <small className="rs-usage-note">
+                  Counted across the whole account, so background jobs draw on the same allowance.
+                  {courtListenerObservedAt ? ` Read from CourtListener ${courtListenerObservedAt}.` : ''}
+                </small>
+              )}
+              {courtListener.readyAtEstimated && (
+                <small className="rs-usage-note">
+                  That time is projected from this app&rsquo;s own requests ageing out of the window.
+                  Capacity may return sooner as other jobs&rsquo; requests age out too.
+                </small>
+              )}
+              {/* Only true of an account reading. On the local estimate the
+                  requests ARE the ones made here, so this wording would
+                  contradict the line above it. */}
+              {courtListener.readyAtUnknown && courtListener.reading === 'account' && !courtListener.cooldownDetail && (
+                <small className="rs-usage-note">
+                  No refill time can be given: the requests filling the window were not made here, so
+                  when they age out is not visible. Refresh to re-check.
+                </small>
+              )}
+              {courtListener.cooldownDetail && <small className="rs-usage-note">{courtListener.cooldownDetail}</small>}
             </div>
           )}
         </div>

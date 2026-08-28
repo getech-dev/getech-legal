@@ -5,7 +5,7 @@ import {
   buildResearchCapacity,
   COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS,
 } from '@/lib/research/capacity'
-import { COURTLISTENER_DEFAULT_LIMITS, COURTLISTENER_WINDOW_MS } from '@getech/research/courtlistener-capacity'
+import { COURTLISTENER_DEFAULT_LIMITS } from '@getech/research/courtlistener-capacity'
 import { courtListenerAccountUsage } from '@getech/research/providers/courtlistener-usage'
 
 export const dynamic = 'force-dynamic'
@@ -67,19 +67,32 @@ export async function GET(): Promise<Response> {
     // account actually has left. Falls back to the configured ceiling when the
     // reading is unavailable.
     const account = await courtListenerAccountUsage().catch(() => undefined)
-    const usedWithin = (windowMs: number) => startsMs.filter((startedAt) => nowMs - startedAt < windowMs).length
-    const accountWindow = (unit: string) => account?.windows.find((window) => window.rate.endsWith(`/${unit}`))
-    const effectiveLimit = (unit: 'hour' | 'day', windowMs: number, configured: number) => {
-      const remaining = accountWindow(unit)?.remaining
-      return typeof remaining === 'number' && Number.isFinite(remaining)
-        ? usedWithin(windowMs) + Math.max(0, remaining)
-        : configured
-    }
+    // Passed through as CourtListener reported it — used, limit and remaining
+    // together. An earlier version folded them into a single synthetic limit
+    // (local used + account remaining) and the screen then rendered "15/15 in 1
+    // hour" while the account sat at 60 of 75: the right numerator under the
+    // wrong denominator, which reads as full capacity at 80% spent.
+    const accountWindows = account?.windows
+      .map((window) => ({
+        unit: window.rate.endsWith('/hour') ? 'hour' as const : window.rate.endsWith('/day') ? 'day' as const : null,
+        used: window.used,
+        limit: window.limit,
+        remaining: window.remaining,
+      }))
+      .filter((window): window is { unit: 'hour' | 'day'; used: number; limit: number; remaining: number } =>
+        window.unit !== null && Number.isFinite(window.limit) && window.limit > 0)
     const capacity = buildResearchCapacity({
       nowMs,
       startsMs,
-      hourLimit: effectiveLimit('hour', COURTLISTENER_WINDOW_MS.hour, positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_HOUR, COURTLISTENER_DEFAULT_LIMITS.hour)),
-      dayLimit: effectiveLimit('day', COURTLISTENER_WINDOW_MS.day, positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_DAY, COURTLISTENER_DEFAULT_LIMITS.day)),
+      account: account && accountWindows && accountWindows.length > 0
+        ? {
+            windows: accountWindows,
+            membership: { level: account.membershipLevel, active: account.membershipActive },
+            observedAtUtc: account.observedAtUtc,
+          }
+        : null,
+      hourLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_HOUR, COURTLISTENER_DEFAULT_LIMITS.hour),
+      dayLimit: positiveLimit(process.env.COURTLISTENER_REQUESTS_PER_DAY, COURTLISTENER_DEFAULT_LIMITS.day),
       estimatedFullRunRequests: COURTLISTENER_ESTIMATED_FULL_RUN_REQUESTS,
       cooldown: cooldownRow
         ? { resetAtMs: Number(cooldownRow.reset_at_ms), detail: String(cooldownRow.detail) }

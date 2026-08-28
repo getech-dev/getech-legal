@@ -1089,6 +1089,35 @@
 .rs-usage-list b { color: var(--ink-2); font-size: 10.5px; font-weight: 600; text-align: right; }
 .rs-usage-list small { width: 100%; color: var(--ink-4); font-size: 9px; text-align: right; }
 .rs-usage-list .is-ready b { color: #376c49; }
+/* Explanatory lines under a metric: prose, so left-aligned and given leading,
+   unlike the right-aligned figure they sit beneath. Deliberately --ink-2 and
+   not the --ink-4 the sibling figures use: measured on white, ink-4 is 2.4:1
+   and ink-3 is 3.6:1, both under the 4.5:1 that 9px text needs, and these lines
+   now carry the reason capacity is gone rather than decorating a number. */
+/* Selector matches `.rs-usage-list small` on element count and beats it on
+   classes, so these win without !important. The one !important that was here
+   only worked because text-align was the single property it covered — colour
+   and size were silently losing to the sibling rule. */
+.rs-usage-list small.rs-usage-note {
+  margin-top: 5px;
+  color: var(--ink-2);
+  font-size: 9.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+.rs-usage-list small.rs-usage-note.is-warning { color: #8a552c; }
+/* Capacity signal on the closed summary, so "can I run this now" is answerable
+   without opening a disclosure labelled for conversation context. */
+.rs-usage-flag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #f6ead9;
+  color: #8a552c;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .rs-usage-list .is-wait b { color: #8a552c; }
 .rs-usage-footer { margin-top: 11px; }
 .rs-usage-footer small { font-size: 9px; }
