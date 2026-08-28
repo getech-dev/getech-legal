@@ -5,6 +5,68 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-28: concept seeds get a forum, and the VPS gets a cleaning schedule
+
+**Concept seeds are now scoped to the forum's state.** `authoritiesForConcepts`
+takes the same `forumContext` `foreignStateCourt` takes and drops seeds
+belonging to another state. Seeds DECLARE their state (`seedState`) rather than
+having it parsed out of the citation parenthetical.
+
+*Why:* seeds were the only retrieval path with no forum filter. Searches are
+fielded to the forum's courts and graph output is screened by
+`foreignStateCourt`; seeds are resolved by identity and land straight in the
+deepened set. A Texas premises-and-spoliation run therefore paid to resolve
+VOOM and Shamash, kept them as authority, and discarded any New York progeny
+they pulled. Texas spoliation is governed by *Brookshire Brothers*, already
+seeded by the `texas-spoliation` lane.
+
+*Rejected: tightening the concept screen instead.* The screen decides WHETHER a
+doctrine is researched and it was already right — spoliation genuinely is at
+issue when CCTV was overwritten. Nothing about the screen can decide whose law
+the lane supplies.
+
+*Rejected: deriving the state from the citation string.* Reading a reporter and
+court parenthetical is pattern-matching the one fact that decides whether the
+authority belongs in the matter at all.
+
+*Rejected: tagging every lane's seeds.* A state authority can be an
+indispensable dependency of a matter governed by another system (Texas theft
+elements inside a federal immigration categorical analysis). Only the generic
+preservation lane's two New York seeds are tagged.
+
+Federal seeds are never dropped: Rossbach and Klipsch read FRCP 37(e), a
+national rule. Scoping fails open with no resolvable forum, and there is an
+invariant for that. 13 seeds to 11 for the Texas matter; the freed calls return
+as sweep budget through `querySlotsForBudget`. 851 invariants, up from 847.
+
+**VPS cleanup is now scheduled.** `/root/getech-docker-gc.sh`, weekly at 04:45
+Sunday, logging to `/var/log/getech-docker-gc.log`. Keeps the 3 most recent
+images per application repository, prunes exited containers and build cache
+older than 7 days, and NEVER runs `docker image prune -a` (that would take
+Coolify's helper/realtime/sentinel images the moment none was running).
+Containers are pruned before images so `docker rmi`'s own refusal to touch a
+referenced image is a second safety net; `-f` is never used. First run reclaimed
+2.1 GB of containers and 208 exited containers.
+
+*Rejected: pruning images by age.* Coolify rolls back by redeploying an earlier
+tag, so an image is not dead weight merely because nothing runs it. Keep-N per
+repository IS the rollback window. Containers are different and go by age.
+
+**Registry pruned to 3.8 GB from 6.4 GB**, keeping the 10 most recent tags per
+repository. See [[ERRORS.md]] for the `--delete-untagged` failure this took a
+detour through. `REGISTRY_STORAGE_DELETE_ENABLED=true` is now set on the
+`getech-registry` container. Volume backup at
+`/root/getech-registry-data-backup-20260828.tar.gz` (6.4 GB) — it is the only
+route back to the 11 deleted tags, all of which are rebuildable from git, so it
+is a candidate for deletion once the window feels safe.
+
+**Root `.env.local` pointed at Neon until today.** Only `apps/web/.env.local`
+had been moved to localhost, so any script run from the repo root wrote to the
+marketing database — which is how `provider_rate_reservations` got there, and it
+happened again this session before being noticed. Root now points at localhost
+with the Neon URL commented, matching `apps/web`. The stray table is dropped and
+Neon is back to its original five tables.
+
 ## 2026-08-28: production migrated to 020, closing the advice-readiness gap
 
 **Applied 013, 018, 019 and 020 to production** (`getech_legal`, Postgres 17 in

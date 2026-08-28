@@ -1,5 +1,38 @@
 # ERRORS.md — approaches that failed, and what worked instead
 
+## `registry garbage-collect --delete-untagged` on OCI indexes (2026-08-28)
+
+**Didn't work.** Reclaiming the private registry volume (6.4 GB, 21
+`getech-legal` tags) by deleting the eleven oldest manifests via the API and
+then running `garbage-collect --delete-untagged`. The volume fell to 516 MB,
+which looked like a spectacular result and was in fact the failure.
+
+**How it surfaced.** Verification, not the tooling. Every one of the ten KEPT
+tags still listed and its index still resolved, but every child manifest under
+it returned 404 — the images were unpullable. Nothing in the GC output said so;
+it reported blob deletions and exited 0.
+
+**Why.** Every image here is an OCI index whose per-platform manifests are
+stored as ordinary revisions. registry 2.8.3 marks only what a tag points at as
+reachable and does not descend into an index, so `--delete-untagged` treats the
+children of a kept tag as garbage.
+
+**What worked instead.** Compute reachability explicitly: whitelist the digest
+each tag resolves to plus the child digests named inside those indexes, delete
+every other revision by digest through the API, then run PLAIN
+`garbage-collect`. Plain GC only frees blobs nothing references, so it needs no
+opinion about indexes. 75 revisions, 30 reachable, 45 deleted; volume 6.4 GB to
+3.8 GB with all tags intact.
+
+**Notes for next time.**
+- Take the tar of the volume BEFORE the destructive step. That backup is the
+  only reason this was a detour rather than an incident.
+- Verify by pulling. The first verification script tested a plain manifest's
+  layer digests as manifests and an attestation's `subject` digest as a blob,
+  and reported 15 broken children and 15 missing blobs that were all fine.
+  `docker pull` of each tag answers the actual question in one line.
+- A cleanup that frees far more than expected is a symptom, not a win.
+
 ## A cwd-relative env file under an npm workspace (2026-08-10)
 
 **Didn't work.** `loadEnvFile(".env.local")` in the research check scripts, with
