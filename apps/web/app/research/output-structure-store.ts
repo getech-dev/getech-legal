@@ -8,7 +8,7 @@ let cached: OutputStructure | null = null
 const listeners = new Set<() => void>()
 
 function normalise(value: unknown): OutputStructure {
-  return value === 'irac' || value === 'creac' ? value : DEFAULT
+  return value === 'irac' || value === 'ilac' || value === 'creac' ? value : DEFAULT
 }
 
 export function subscribeOutputStructure(onChange: () => void): () => void {
@@ -33,4 +33,5 @@ export function setOutputStructure(next: OutputStructure): void {
 export const OUTPUT_STRUCTURE_LABEL: Record<OutputStructure, string> = {
   creac: 'CREAC',
   irac: 'IRAC',
+  ilac: 'ILAC',
 }

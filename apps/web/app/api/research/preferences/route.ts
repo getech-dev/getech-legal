@@ -24,7 +24,7 @@ export async function PUT(request: Request): Promise<Response> {
   let body: { outputStructure?: unknown }
   try { body = await request.json() as { outputStructure?: unknown } }
   catch { return Response.json({ error: 'Invalid preference.' }, { status: 400 }) }
-  if (body.outputStructure !== 'creac' && body.outputStructure !== 'irac') {
+  if (body.outputStructure !== 'creac' && body.outputStructure !== 'irac' && body.outputStructure !== 'ilac') {
     return Response.json({ error: 'Invalid preference.' }, { status: 422 })
   }
   await database().query(

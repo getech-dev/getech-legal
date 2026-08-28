@@ -7,7 +7,7 @@
 // its structure, so a change to sections, styles or the caption is visible in
 // one command:
 //
-//   node_modules/.bin/tsx scripts/check-memo-document.mts
+//   node_modules/.bin/tsx scripts/check-memo-document.mts [creac|irac|ilac]
 //   python scripts/show-docx.py .memo-check.docx
 //
 // Expect: a MEMORANDUM caption, the Title style, and Heading1 on each of
@@ -32,8 +32,10 @@ const sources = [{
   textCompleteness: "full",
 } as never];
 
+const structure = (process.argv[2] as "creac" | "irac" | "ilac") ?? "creac";
+console.log("organisation:", structure);
 const prepared = prepareMemo(memo as never, sources as never, {
-  outputStructure: "creac",
+  outputStructure: structure,
   issues: [{ question: "Whether the store had constructive notice of the water." }],
   suppliedFacts: [{ text: "The customer slipped on water near a refrigerated display." }],
   assumptions: [{ text: "The store controlled the area." }],
@@ -44,7 +46,7 @@ async function main() {
 
 const blob = await buildMemoDocx(prepared, {
   title: memo.title,
-  meta: "CREAC continuous prose · Prepared August 28, 2026 · US sources",
+  meta: `${structure.toUpperCase()} continuous prose · Prepared August 28, 2026 · US sources`,
   caption: { preparedBy: "Ife Obijiofor, Pilot owner", date: "August 28, 2026" },
 });
   const bytes = Buffer.from(await blob.arrayBuffer());

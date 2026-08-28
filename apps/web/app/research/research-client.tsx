@@ -1776,6 +1776,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           >
             <option value="creac">CREAC memo</option>
             <option value="irac">IRAC memo</option>
+            <option value="ilac">ILAC memo</option>
           </select>
         </label>
         <span className="rs-composer-hint">

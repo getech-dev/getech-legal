@@ -128,7 +128,8 @@ export async function POST(req: Request): Promise<Response> {
 
   // Parse and validate before any repository traffic or paid-budget accounting.
   const question = typeof body.question === "string" ? body.question.trim() : "";
-  const outputStructure: OutputStructure = body.outputStructure === "irac" ? "irac" : "creac";
+  const outputStructure: OutputStructure =
+    body.outputStructure === "irac" || body.outputStructure === "ilac" ? body.outputStructure : "creac";
   if (question.length < 12 || question.length > MAX_QUESTION_CHARS) {
     return fail(
       PROBLEMS.invalidQuestion(

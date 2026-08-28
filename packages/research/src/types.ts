@@ -305,7 +305,12 @@ export type Memo = {
 };
 
 /** The continuous-prose reasoning order requested by the lawyer. */
-export type OutputStructure = "irac" | "creac";
+/**
+ * IRAC and ILAC both end with the conclusion; CREAC opens with it. ILAC's "Law"
+ * covers statute and case law together rather than a single rule, and is the
+ * form commonly expected in the UK.
+ */
+export type OutputStructure = "irac" | "ilac" | "creac";
 
 // What retrieval actually did, so the UI can show it rather than assert it.
 export type Retrieval = {

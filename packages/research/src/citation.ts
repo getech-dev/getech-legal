@@ -51,7 +51,8 @@ export type MemoSectionKind =
   | "question-presented"
   | "brief-answer"
   | "statement-of-facts"
-  | "discussion";
+  | "discussion"
+  | "conclusion";
 
 export type MemoSection = {
   kind: MemoSectionKind;
@@ -65,7 +66,7 @@ export type MemoSection = {
 
 /** What the run already knows, mapped onto the memo's standard sections. */
 export type MemoContext = {
-  outputStructure?: "irac" | "creac";
+  outputStructure?: "irac" | "ilac" | "creac";
   issues?: readonly { question: string; material?: boolean }[];
   suppliedFacts?: readonly { text: string; material?: boolean }[];
   assumptions?: readonly { text: string; material?: boolean }[];
@@ -341,8 +342,14 @@ function memoSections(
     sections.push({ kind: "question-presented", heading: "Question Presented", lines: questions, paragraphIndices: [] });
   }
 
-  // Only CREAC guarantees the conclusion comes first.
+  // Where the conclusion sits depends entirely on the organisation the lawyer
+  // asked for. CREAC opens with it, so the first paragraph IS the Brief Answer.
+  // IRAC and ILAC close with it, so the last paragraph is the Conclusion and
+  // there is no Brief Answer to claim without composing one — which this never
+  // does. Both point at a paragraph that has already been verified.
   const leadsWithConclusion = context.outputStructure === "creac" && paragraphCount > 1;
+  const endsWithConclusion =
+    (context.outputStructure === "irac" || context.outputStructure === "ilac") && paragraphCount > 1;
   if (leadsWithConclusion) {
     sections.push({ kind: "brief-answer", heading: "Brief Answer", lines: [], paragraphIndices: [0] });
   }
@@ -359,9 +366,16 @@ function memoSections(
   }
 
   const discussionFrom = leadsWithConclusion ? 1 : 0;
-  const discussion = Array.from({ length: paragraphCount - discussionFrom }, (_, i) => i + discussionFrom);
+  const discussionTo = endsWithConclusion ? paragraphCount - 1 : paragraphCount;
+  const discussion = Array.from(
+    { length: Math.max(0, discussionTo - discussionFrom) },
+    (_, i) => i + discussionFrom,
+  );
   if (discussion.length > 0) {
     sections.push({ kind: "discussion", heading: "Discussion", lines: [], paragraphIndices: discussion });
+  }
+  if (endsWithConclusion) {
+    sections.push({ kind: "conclusion", heading: "Conclusion", lines: [], paragraphIndices: [paragraphCount - 1] });
   }
   return sections;
 }

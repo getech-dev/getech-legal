@@ -2660,9 +2660,21 @@ export async function synthesise(
 
   const depth = memoDepthFor(coverage, sources);
 
-  const organisation = outputStructure === "irac"
-    ? "Use IRAC order in continuous prose: introduce the material issue, state the governing rule and authority, apply it to the stated facts and explicit unknowns, then give a qualified conclusion. Do not add visible IRAC headings or new propositions merely to fill a format."
-    : "Use CREAC order in continuous prose: lead each material analysis with a qualified conclusion, then state and explain the governing authority (including adverse limits), apply it to the stated facts and explicit unknowns, and close with the conditional conclusion or practical consequence. Do not add visible CREAC headings or new propositions merely to fill a format.";
+  // IRAC and ILAC both close with the conclusion; CREAC opens with it. That
+  // ordering is what lets the memo point at an existing verified paragraph for
+  // its Brief Answer or its Conclusion instead of composing a new one.
+  const ORGANISATION: Record<OutputStructure, string> = {
+    irac:
+      "Use IRAC order in continuous prose: introduce the material issue, state the governing rule and authority, apply it to the stated facts and explicit unknowns, then give a qualified conclusion. Do not add visible IRAC headings or new propositions merely to fill a format.",
+    // ILAC differs from IRAC in the second movement, not the shape: "Law" is the
+    // applicable law taken together — statute and case law — rather than a
+    // single distilled rule. It is the organisation commonly expected in the UK.
+    ilac:
+      "Use ILAC order in continuous prose: introduce the material issue, set out the applicable law taken together — statute and case law, with the relationship between them made explicit rather than reduced to one rule — apply it to the stated facts and explicit unknowns, then give a qualified conclusion. Do not add visible ILAC headings or new propositions merely to fill a format.",
+    creac:
+      "Use CREAC order in continuous prose: lead each material analysis with a qualified conclusion, then state and explain the governing authority (including adverse limits), apply it to the stated facts and explicit unknowns, and close with the conditional conclusion or practical consequence. Do not add visible CREAC headings or new propositions merely to fill a format.",
+  };
+  const organisation = ORGANISATION[outputStructure] ?? ORGANISATION.creac;
 
   const reply = await callModel({
     purpose: "synthesis",
