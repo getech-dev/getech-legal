@@ -74,6 +74,8 @@ export type AlignmentAmbiguity = {
 
 export type AlignmentPlan = {
   schemaVersion: "alignment-v2";
+  /** A corridor name for this matter. Short, specific, no trailing stop. */
+  matterTitle: string;
   understanding: string;
   jurisdictions: Jurisdiction[];
   /**

@@ -10,6 +10,7 @@ const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: [
+    "matterTitle",
     "understanding",
     "jurisdictions",
     "governingSystems",
@@ -27,6 +28,7 @@ const PLAN_SCHEMA = {
     "recommendation",
   ],
   properties: {
+    matterTitle: { type: "string" },
     understanding: { type: "string" },
     jurisdictions: {
       type: "array",
@@ -126,6 +128,8 @@ const PLAN_SCHEMA = {
 } as const;
 
 const INSTRUCTIONS = `You create a proposed legal research brief for a lawyer to confirm before research begins.
+
+Give the matter a short name in matterTitle: a noun phrase of at most eight words that identifies THIS matter, the way a partner would refer to it in a corridor — "Texas supermarket slip-and-fall notice", "Northstar preservation exposure". Name the subject, not the document: never "Legal research", "Research memorandum", "Verified findings" or any label that would fit another matter equally well. No trailing full stop.
 
 You are planning what to investigate, not stating the law. Never name a case, statute, regulation, rule, section, article, legal test, deadline, or legal requirement unless the user supplied it. A user's legal characterisation is an allegation or research lead, not an established fact.
 

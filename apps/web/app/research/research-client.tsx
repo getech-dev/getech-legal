@@ -306,6 +306,11 @@ function namesTheMatter(title: string, question: string): boolean {
 }
 
 function runLabel(record: RunRecord): string {
+  // Alignment names the matter in the same call that builds the plan, so this
+  // costs nothing and is written for exactly this purpose — unlike a memo title,
+  // which synthesis produces for a document and sometimes makes generic.
+  const matterTitle = record.alignment?.matterTitle?.trim()
+  if (matterTitle) return matterTitle
   const memoTitle = record.brief?.memo?.title?.trim() || record.survey?.memo?.title?.trim()
   // Synthesis does not always name the matter. It sometimes returns a generic
   // heading — "Verified research findings" — which is a worse label than the

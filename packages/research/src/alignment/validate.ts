@@ -220,6 +220,9 @@ export function validateAlignmentPlan(value: unknown): AlignmentPlan {
 
   const plan: AlignmentPlan = {
     schemaVersion: "alignment-v2",
+    // Trimmed hard: this is a list label, and a model asked for eight words
+    // will occasionally write a sentence. A trailing stop reads wrong in a list.
+    matterTitle: text(raw.matterTitle, "matterTitle", 90).replace(/[.\s]+$/, ""),
     understanding: text(raw.understanding, "understanding", 1_500),
     jurisdictions,
     governingSystems: governingSystems(raw.governingSystems, jurisdictions),
