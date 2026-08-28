@@ -185,6 +185,7 @@ function presentResearchText(value: string): string {
     .replace(/Unresolved research issue in this run\s*:\s*/gi, '')
     .replace(/Source-routing limitation in this run\s*:\s*/gi, '')
     .replace(/Repository limitation in this run\s*:\s*/gi, '')
+    .replace(/Research budget limitation in this run\s*:\s*/gi, '')
     .replace(/Retrieval status:\s*provider-failed\.\s*No conclusion is offered on the unresolved point\.?/gi, 'The available repositories did not support a reliable conclusion on this point.')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1494,6 +1495,13 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const memoLimitations = prepared?.paragraphs.filter((paragraph) =>
     paragraph.every((proposition) => proposition.propositionKind === 'uncertainty'),
   ) ?? []
+  // Authority the run FOUND and could not afford to read is a different kind of
+  // limit from "we looked and found nothing", and it is the one a reader would
+  // want to act on. Counted onto the summary so it is legible while the
+  // disclosure stays collapsed with the rest.
+  const budgetLimitedAuthorities = memoLimitations
+    .flat()
+    .filter((proposition) => /^Research budget limitation in this run/.test(proposition.text)).length
   const hasFindings = (brief?.findings.length ?? 0) > 0
   // A view that does not exist is never offered.
   const shownView: AnswerView = hasMemo && view === 'memo' ? 'memo' : hasFindings ? 'findings' : 'memo'
@@ -2264,7 +2272,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
                         {memoLimitations.length > 0 && (
                           <details className="rs-memo-limitations">
-                            <summary>Research limits and unresolved issues</summary>
+                            <summary>
+                              Research limits and unresolved issues
+                              {budgetLimitedAuthorities > 0 && ', including authority found but not read'}
+                            </summary>
                             <ul>
                               {memoLimitations.flat().map((proposition, index) => (
                                 <li key={`${index}-${proposition.text.slice(0, 32)}`}>

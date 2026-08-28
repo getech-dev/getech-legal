@@ -3,6 +3,7 @@ import {
   resetCitationGraphTextCache,
 } from "../../src/citation-graph";
 import { citationGraphSeeds } from "../../src/engine";
+import { appendCoverageDisclosures } from "../../src/coverage-disclosure";
 import type { LegalSource } from "../../src/types";
 import { group, invariant, invariantTrue } from "./harness";
 
@@ -112,4 +113,78 @@ export async function run(): Promise<void> {
     citationGraphSeeds([seldomCited, leading], ["us-state"])[0]?.id, "leading");
   invariant("an unconstrained matter is not narrowed by the system filter",
     citationGraphSeeds([federal], [])[0]?.id, "federal");
+
+  group("Authority found and not read is disclosed, never dropped");
+  // Both ceilings used to `break` and leave the remaining candidates textless
+  // and anonymous: still in `sources`, dropped downstream by isSubstantive,
+  // never mentioned. The run had paid a call to identify a real authority and
+  // then said nothing about it.
+  resetCitationGraphTextCache();
+  const many = ["cl-a", "cl-b", "cl-c", "cl-d"].map((id, i) => opinion(id, `${90 + i}`, ""));
+  const fullTextCapped = await expandCitationGraph([opinion("cl-seed", "11")], {
+    maxSeeds: 1, maxCitedPerSeed: 4, maxCitingPerSeed: 0, maxFullText: 1, maxCalls: 12,
+  }, undefined, {
+    cited: async () => many,
+    citing: async () => [],
+    fullText: async () => "full opinion text ".repeat(60),
+  });
+  invariant("the full-text cap still reads its allowance", fullTextCapped.receipt.fullTextResolved, 1);
+  invariant("everything past that cap is recorded, not dropped", fullTextCapped.receipt.deferred.length, 3);
+  invariantTrue("each deferred lead names the ceiling that stopped it",
+    fullTextCapped.receipt.deferred.every((lead) => lead.reason === "full-text-budget"));
+  invariantTrue("each deferred lead carries the provider's own citation",
+    fullTextCapped.receipt.deferred.every((lead) => (lead.citation ?? "").length > 0));
+  invariantTrue("each deferred lead names the authority that led to it",
+    fullTextCapped.receipt.deferred.every((lead) => lead.viaSourceId === "cl-seed"));
+
+  resetCitationGraphTextCache();
+  const callCapped = await expandCitationGraph([opinion("cl-seed2", "12")], {
+    maxSeeds: 1, maxCitedPerSeed: 4, maxCitingPerSeed: 0, maxFullText: 9, maxCalls: 3,
+  }, undefined, {
+    cited: async () => many,
+    citing: async () => [],
+    fullText: async () => "full opinion text ".repeat(60),
+  });
+  invariant("exhausting the call budget is still an observable stop", callCapped.receipt.stopReason, "call-budget");
+  invariantTrue("and what it stopped is named", callCapped.receipt.deferred.length > 0 &&
+    callCapped.receipt.deferred.every((lead) => lead.reason === "call-budget"));
+
+  resetCitationGraphTextCache();
+  const narrowed = await expandCitationGraph(
+    [opinion("cl-1", "11"), opinion("cl-2", "12"), opinion("cl-3", "13")],
+    { maxSeeds: 1, maxCitedPerSeed: 0, maxCitingPerSeed: 0, maxFullText: 0, maxCalls: 8 },
+    undefined,
+    { cited: async () => [], citing: async () => [], fullText: async () => "" },
+  );
+  invariant("seeds never expanded are counted", narrowed.receipt.seedsNotExpanded, 2);
+
+  // A lead is a lead. It must never become authority: no source ids, so it
+  // cannot be footnoted, cited, or fed to verification.
+  const disclosed = appendCoverageDisclosures(
+    { title: "T", paragraphs: [] },
+    [], [], undefined, undefined,
+    fullTextCapped.receipt,
+  );
+  const budgetLines = (disclosed?.paragraphs.flat() ?? [])
+    .filter((proposition) => proposition.text.startsWith("Research budget limitation"));
+  invariantTrue("the memo discloses the authority it could not read", budgetLines.length > 0);
+  invariantTrue("a deferred lead is never given a source id",
+    budgetLines.every((proposition) => proposition.sourceIds.length === 0));
+  invariantTrue("a deferred lead is never presented as a finding",
+    budgetLines.every((proposition) => proposition.propositionKind === "uncertainty"));
+  invariantTrue("the disclosure names the leads it found",
+    budgetLines.some((proposition) => proposition.text.includes("cl-b F.4th 1")));
+  invariantTrue("…and says plainly that they are not authority",
+    budgetLines.some((proposition) =>
+      proposition.text.includes("leads, not authority") &&
+      proposition.text.includes("nothing stated above rests on any of them")));
+  // The wording has to survive a plan upgrade. "MVP" would become false the day
+  // the account moves tier; the ceiling that actually ran out does not.
+  invariantTrue("the disclosure names the real constraint, not a stage of the product",
+    budgetLines.every((proposition) => !/MVP/i.test(proposition.text)) &&
+      budgetLines.some((proposition) => proposition.text.includes("CourtListener call allowance")));
+  invariantTrue("a run that read everything discloses no budget limitation",
+    ((appendCoverageDisclosures({ title: "T", paragraphs: [] }, [], [], undefined, undefined, {
+      ...fullTextCapped.receipt, deferred: [], seedsNotExpanded: 0,
+    })?.paragraphs.flat()) ?? []).every((proposition) => !proposition.text.startsWith("Research budget limitation")));
 }

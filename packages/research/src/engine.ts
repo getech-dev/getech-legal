@@ -2194,6 +2194,18 @@ export async function gatherEvidence(
     (governing.length === 0 || engagedBy(systemOf(source), governing)) &&
     !foreignStateCourt(source, forumContext, governing),
   );
+  // Deferred leads face the same forum screen as the sources beside them.
+  // Naming a New York decision as "worth reading with more budget" in a Texas
+  // memo would reintroduce, as a recommendation, exactly what the seed scoping
+  // above stops retrieving — and a lead a lawyer chases costs their time, not
+  // ours.
+  const deferredOnForum = (citationGraph.receipt.deferred ?? []).filter((lead) => {
+    const asSource = citationGraph.sources.find((source) => source.id === lead.sourceId);
+    if (!asSource) return true;
+    return (governing.length === 0 || engagedBy(systemOf(asSource), governing)) &&
+      !foreignStateCourt(asSource, forumContext, governing);
+  });
+  citationGraph.receipt.deferred = deferredOnForum;
   const graphSeen = new Set(deepened.map((source) => source.id));
   const deepenedWithGraph = [
     ...deepened,

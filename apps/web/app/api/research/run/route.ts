@@ -473,6 +473,10 @@ export async function POST(req: Request): Promise<Response> {
       sweeps,
       answeredIssueIds,
       evidenceScope.forum,
+      // Authority the run identified and could not afford to read. Disclosed
+      // rather than dropped: the alternative is a memo that reads as the whole
+      // of the available law while the run knows it is not.
+      retrieval.citationGraph,
     );
     const memoEntailmentDropped = memoPropositions
       .map((proposition, index) => ({

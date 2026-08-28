@@ -18,6 +18,31 @@ export type CitationGraphStopReason =
   | "provider-failed"
   | "aborted";
 
+/**
+ * An authority this run found and could not afford to read.
+ *
+ * Every field here comes from what the PROVIDER returned for a real record —
+ * its own document id, case name and citation. Nothing is inferred from the
+ * text of another opinion, because a citation seen inside a decision has not
+ * been confirmed to exist as cited, and a legal memo is the last place to
+ * print one that has not.
+ *
+ * These are leads. They are deliberately kept out of `sources` so they cannot
+ * reach the evidence set, the footnotes or verification; the only thing they
+ * are allowed to do is be disclosed.
+ */
+export type DeferredAuthority = {
+  sourceId: string;
+  citation?: string;
+  title?: string;
+  court?: string;
+  /** The retrieved authority whose citations led here. */
+  viaSourceId: string;
+  relation: CitationGraphEdge["relation"];
+  /** Which ceiling stopped it: the per-run call budget or the full-text cap. */
+  reason: "call-budget" | "full-text-budget";
+};
+
 export type CitationGraphReceipt = {
   version: "citation-graph-v1";
   seeds: string[];
@@ -28,6 +53,16 @@ export type CitationGraphReceipt = {
   deduplicated: number;
   fullTextResolved: number;
   stopReason: CitationGraphStopReason;
+  /** Identified, never read. Named in the memo as leads, never as authority. */
+  deferred: DeferredAuthority[];
+  /**
+   * Eligible seeds the run never expanded because maxSeeds was reached.
+   *
+   * `slice(0, maxSeeds)` used to drop these with no record at all, so a run
+   * that examined two of nine reviewed anchors looked identical to one that
+   * examined everything there was.
+   */
+  seedsNotExpanded: number;
   detail?: string;
 };
 
@@ -95,7 +130,8 @@ export async function expandCitationGraph(
   },
 ): Promise<CitationGraphResult> {
   const limits = { ...DEFAULTS, ...options };
-  const seeds = input.filter(eligible).slice(0, limits.maxSeeds);
+  const eligibleSeeds = input.filter(eligible);
+  const seeds = eligibleSeeds.slice(0, limits.maxSeeds);
   const receipt: CitationGraphReceipt = {
     version: "citation-graph-v1",
     seeds: seeds.map((source) => source.id),
@@ -106,6 +142,8 @@ export async function expandCitationGraph(
     deduplicated: 0,
     fullTextResolved: 0,
     stopReason: seeds.length === 0 ? "no-eligible-seeds" : "complete",
+    deferred: [],
+    seedsNotExpanded: Math.max(0, eligibleSeeds.length - seeds.length),
   };
   if (seeds.length === 0) return { sources: [], receipt };
 
@@ -142,8 +180,33 @@ export async function expandCitationGraph(
       for (const source of citing) add(seed, source, "cited-by");
     }
 
-    for (const source of candidates) {
-      if (receipt.fullTextResolved >= limits.maxFullText) break;
+    // A ceiling reached here used to `break`, leaving every remaining candidate
+    // textless and anonymous: it stayed in `sources`, failed isSubstantive
+    // downstream, and disappeared. The run had found a real authority, paid a
+    // call to identify it, and then said nothing about it. Each one is now
+    // recorded with the ceiling that stopped it, so the memo can say what it
+    // would have read with more budget.
+    const defer = (source: LegalSource, reason: DeferredAuthority["reason"]): void => {
+      const edge = receipt.edges.find((candidate) =>
+        candidate.toSourceId === source.id || candidate.fromSourceId === source.id);
+      receipt.deferred.push({
+        sourceId: source.id,
+        citation: source.citation,
+        title: source.title,
+        court: source.court,
+        viaSourceId: edge
+          ? (edge.relation === "cites" ? edge.fromSourceId : edge.toSourceId)
+          : "",
+        relation: edge?.relation ?? "cites",
+        reason,
+      });
+    };
+
+    for (const [index, source] of candidates.entries()) {
+      if (receipt.fullTextResolved >= limits.maxFullText) {
+        for (const rest of candidates.slice(index)) defer(rest, "full-text-budget");
+        break;
+      }
       const key = fullTextKey(source);
       if (!key) continue;
       let text = textCache.get(key);
@@ -152,12 +215,15 @@ export async function expandCitationGraph(
       } else {
         if (receipt.calls >= limits.maxCalls) {
           receipt.stopReason = "call-budget";
+          for (const rest of candidates.slice(index)) defer(rest, "call-budget");
           break;
         }
         text = await adapters.fullText(source.id, signal, source.providerDocumentId);
         receipt.calls += 1;
         textCache.set(key, text);
       }
+      // Read and found too thin to quote. Not deferred: nothing more would be
+      // learned by reading it again with a larger budget.
       if (text.trim().length <= 700) continue;
       source.excerpt = text;
       source.textCompleteness = "full";

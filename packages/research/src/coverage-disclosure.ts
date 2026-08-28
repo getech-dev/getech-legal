@@ -1,4 +1,5 @@
 import type { Finding, IssueCoverage, Memo, MemoProposition, Sweep } from "./types";
+import type { CitationGraphReceipt } from "./citation-graph";
 import { isDegraded } from "./types";
 import { officialSourceGapDisclosures } from "./official-sources";
 import { stateRegulationGap } from "./state-regulation-coverage";
@@ -104,12 +105,86 @@ export function appendMissingVerifiedFindings(
  * This prevents partial coverage from silently deleting an issue from the
  * lawyer-facing memo while preserving the rule that uncited law is never stated.
  */
+/** At most this many leads are named. A list nobody reads discloses nothing. */
+const MAX_NAMED_LEADS = 6;
+
+/**
+ * Authority this run found, could not afford to read, and must not hide.
+ *
+ * The engine's existing disclosures all answer "we looked and found nothing".
+ * This answers a different and, until now, silent case: we looked, we FOUND
+ * something, and a provider ceiling stopped us reading it. Saying nothing lets
+ * a lawyer read the memo as the whole of the available law when the run itself
+ * knows otherwise.
+ *
+ * Every name here came back from the provider as a record of its own — its
+ * document id, case name and citation. Nothing is lifted out of the text of
+ * another opinion: a citation seen inside a decision has not been confirmed to
+ * exist as cited, and a memo is the last place to print one that has not.
+ *
+ * The wording names the ceiling that actually ran out rather than saying "MVP",
+ * so it stays true on a larger plan instead of quietly becoming a lie.
+ */
+function budgetDeferredDisclosures(graph: CitationGraphReceipt | undefined): MemoProposition[] {
+  if (!graph) return [];
+  const leads = graph.deferred ?? [];
+  const named = leads
+    .filter((lead) => (lead.citation ?? lead.title ?? "").trim().length > 0)
+    .slice(0, MAX_NAMED_LEADS);
+  const unexpanded = graph.seedsNotExpanded ?? 0;
+  if (leads.length === 0 && unexpanded === 0) return [];
+
+  const out: MemoProposition[] = [];
+  if (named.length > 0) {
+    const list = named
+      .map((lead) => {
+        const label = (lead.citation ?? lead.title ?? "").trim();
+        return lead.relation === "cited-by" ? `${label} (cites authority read here)` : label;
+      })
+      .join("; ");
+    const unnamed = leads.length - named.length;
+    out.push({
+      text:
+        `Research budget limitation in this run: ${leads.length} further ${leads.length === 1 ? "authority was" : "authorities were"} ` +
+        `identified through the citations of the decisions read here and could not be retrieved, because this run reached its CourtListener ` +
+        `call allowance. ${named.length === 1 ? "It is" : "They are"}: ${list}` +
+        `${unnamed > 0 ? `, and ${unnamed} more not named here` : ""}. ` +
+        `These are leads, not authority: their text was not retrieved, none was verified, and nothing stated above rests on any of them. ` +
+        `A lawyer should read them directly before relying on them. This is a limit of the current plan, not a finding about the law.`,
+      sourceIds: [],
+      propositionKind: "uncertainty",
+    });
+  } else if (leads.length > 0) {
+    out.push({
+      text:
+        `Research budget limitation in this run: ${leads.length} further ${leads.length === 1 ? "authority" : "authorities"} cited by the ` +
+        `decisions read here ${leads.length === 1 ? "was" : "were"} identified and could not be retrieved within this run's CourtListener call ` +
+        `allowance, and the provider returned too little detail to name ${leads.length === 1 ? "it" : "them"}. ` +
+        `Treat the analysis as narrower than the available law, not as the whole of it.`,
+      sourceIds: [],
+      propositionKind: "uncertainty",
+    });
+  }
+  if (unexpanded > 0) {
+    out.push({
+      text:
+        `Research budget limitation in this run: ${unexpanded} further retrieved ${unexpanded === 1 ? "authority was" : "authorities were"} ` +
+        `eligible to have ${unexpanded === 1 ? "its" : "their"} citations followed and ${unexpanded === 1 ? "was" : "were"} not, because this ` +
+        `run's citation-following budget was already spent. Later decisions applying or distinguishing them were therefore not searched for.`,
+      sourceIds: [],
+      propositionKind: "uncertainty",
+    });
+  }
+  return out;
+}
+
 export function appendCoverageDisclosures(
   memo: Memo | undefined | null,
   coverage: readonly IssueCoverage[],
   sweeps: readonly Sweep[],
   answeredIssueIds?: ReadonlySet<string>,
   forum?: string,
+  citationGraph?: CitationGraphReceipt,
 ): Memo | undefined {
   const limitations: MemoProposition[] = coverage
     .filter((issue) => issue.status !== "covered" || (answeredIssueIds && !answeredIssueIds.has(issue.issueId)))
@@ -175,6 +250,8 @@ export function appendCoverageDisclosures(
       propositionKind: "uncertainty",
     });
   }
+
+  limitations.push(...budgetDeferredDisclosures(citationGraph));
 
   if (limitations.length === 0) return memo ?? undefined;
   // A provider failure can leave no verified legal proposition at all. That
