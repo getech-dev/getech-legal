@@ -5,6 +5,54 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-28 — CourtListener economics, caching, and the memo's real shape
+
+**The account is Tier 1 and active** (300/day, 75/hour, 10/min), confirmed from
+`/api/rest/v4/api-usage/`. An earlier reading of the public docs inferred the free
+default and was wrong; that endpoint is authoritative and sits outside every limit
+it reports, so it answers even while throttled. **The daily window is ROLLING, not
+a midnight reset** — measured 00:38 to 01:08, twenty slots aged back in thirty
+minutes.
+
+**Local reservation counting is blind to the rest of the account.** Measured
+27 August: `provider_rate_reservations` held 126 requests for the day while
+CourtListener reported 300 of 300 and refused the next call. The worker and
+production share one token. The capacity route now expresses the account's real
+remaining allowance instead of its own tally, so the app stops promising a lawyer
+capacity another container already spent.
+
+**Two caches, deliberately different.** Opinion text (018) never expires — a
+published opinion is immutable. Searches (019) expire in ninety minutes — a search
+is a view of a corpus that grows, and a decision handed down this afternoon must
+reach tomorrow's memo. *Measured: the same question cost 22 requests cold and 14
+warm, a 36% saving, with 15 opinion-cache hits and 5 search-cache hits.*
+
+*Rejected: putting the cache in R2.* R2 saves storage cost, not CourtListener cost;
+the call saving is what matters and Postgres already delivers it. Revisit when the
+cached corpus outgrows Postgres, not before.
+
+**Search returns twenty results per call and we were keeping eight.** Verified
+against the live API. The twelve discarded were already paid for. Also verified:
+search carries no full-text field at any page size, and `/opinions/?cluster__in=`
+is rejected outright, so two calls per named authority is CourtListener's design.
+
+**The memo's shape was wrong, and my first judgement about it was too.** I argued
+it should stay undivided because its structure is described as continuous prose.
+Checked against CUNY Law, Texas Southern, Bloomberg Law and Clio: a law office
+memorandum is sectioned — Question Presented, Brief Answer, Statement of Facts,
+Discussion — and CREAC is the reasoning order INSIDE the Discussion. What we had
+was the Discussion alone. Every section is now assembled from verified run data;
+nothing is written to fill a heading, and the Brief Answer points at an existing
+verified paragraph rather than composing a new conclusion outside the gate.
+
+**Synthesis is not a dependable source of a title.** The same question produced
+"Texas Premises-Liability Notice for Water Near a Refrigerated Display" on one run
+and the generic "Verified research findings" on another. A sidebar label now
+accepts a synthesised title only when it shares real words with the question.
+Reliable short titles need a title generated deliberately — that is still to build.
+
+---
+
 ## 2026-08-27 — Why a research run returned an empty memo: three retrieval defects
 
 **A Texas premises-liability run surveyed 14 authorities and verified nothing.**
