@@ -1,5 +1,29 @@
 # ERRORS.md — approaches that failed, and what worked instead
 
+## Burning the CourtListener day allowance on the check suite (2026-08-28)
+
+**Didn't work.** Re-running `npm run check:research` to compare observed-check
+counts while also trying to hold budget back for a live end-to-end run. The
+suite contains live retrieval checks that call CourtListener, so each full run
+spends real allowance from the same 300/day the product uses. Four comparison
+runs plus production and worker traffic took the day window from 110 to 27, and
+the live run then started with 27 left, came back `partial` with 8 sources
+carrying text instead of 15, and synthesis correctly declined to write a memo.
+
+**How it surfaced.** Not as an error. The run completed, reported honestly, and
+produced nothing to test — which is the engine behaving correctly and the
+experiment being worthless.
+
+**What worked instead.** Wait on BOTH windows before starting a live run, not
+just the hourly one: the hour refills in minutes and the day does not. And
+treat `check:research` as something that costs provider budget — use the
+targeted checks or reason from the invariants when the point is a code
+comparison rather than a live measurement.
+
+**Note for next time.** The account is shared with production and the worker, so
+budget can vanish while you are not spending any. Read the usage endpoint before
+committing to a live run, and prefer one well-timed run to three cheap attempts.
+
 ## `registry garbage-collect --delete-untagged` on OCI indexes (2026-08-28)
 
 **Didn't work.** Reclaiming the private registry volume (6.4 GB, 21
