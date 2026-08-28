@@ -107,6 +107,33 @@ export function appendMissingVerifiedFindings(
  */
 /** At most this many leads are named. A list nobody reads discloses nothing. */
 const MAX_NAMED_LEADS = 6;
+/** And no single lead may run away with the paragraph. */
+const MAX_LEAD_LABEL = 90;
+
+/**
+ * How one lead is written so a lawyer can actually go and find it.
+ *
+ * Measured on a live Texas run, the raw provider fields gave three bad labels
+ * in five: two bare reporter cites with no case name ("574 S.W.2d 65"), and one
+ * 300-character caption listing every party, next friend and d/b/a, which alone
+ * was longer than the sentence containing it.
+ *
+ * So: name and citation together when both exist, because either alone is a
+ * worse lead than the pair; and a cap, trimmed at a word boundary, because a
+ * disclosure nobody finishes reading is not a disclosure.
+ */
+function leadLabel(lead: { citation?: string; title?: string }): string {
+  const citation = (lead.citation ?? "").trim();
+  const title = (lead.title ?? "").trim();
+  // A citation that already carries the case name needs no help.
+  const combined = citation && title && !citation.toLowerCase().includes(title.toLowerCase().slice(0, 12))
+    ? `${title}, ${citation}`
+    : citation || title;
+  if (combined.length <= MAX_LEAD_LABEL) return combined;
+  const cut = combined.slice(0, MAX_LEAD_LABEL);
+  const boundary = cut.lastIndexOf(" ");
+  return `${(boundary > 40 ? cut.slice(0, boundary) : cut).replace(/[,;:\s]+$/, "")}…`;
+}
 
 /**
  * Authority this run found, could not afford to read, and must not hide.
@@ -129,7 +156,7 @@ function budgetDeferredDisclosures(graph: CitationGraphReceipt | undefined): Mem
   if (!graph) return [];
   const leads = graph.deferred ?? [];
   const named = leads
-    .filter((lead) => (lead.citation ?? lead.title ?? "").trim().length > 0)
+    .filter((lead) => leadLabel(lead).length > 0)
     .slice(0, MAX_NAMED_LEADS);
   const unexpanded = graph.seedsNotExpanded ?? 0;
   if (leads.length === 0 && unexpanded === 0) return [];
@@ -138,7 +165,9 @@ function budgetDeferredDisclosures(graph: CitationGraphReceipt | undefined): Mem
   if (named.length > 0) {
     const list = named
       .map((lead) => {
-        const label = (lead.citation ?? lead.title ?? "").trim();
+        const label = leadLabel(lead);
+        // Which direction the citation runs is the difference between a later
+        // decision applying the authority read here and one it relied on.
         return lead.relation === "cited-by" ? `${label} (cites authority read here)` : label;
       })
       .join("; ");

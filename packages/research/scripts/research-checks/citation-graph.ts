@@ -241,4 +241,37 @@ export async function run(): Promise<void> {
   );
   invariantTrue("a status-only memo claims no answer it does not have",
     !statusOnly.sections.some((section) => section.kind === "brief-answer" || section.kind === "conclusion"));
+
+  group("A lead has to be findable, and cannot run away with the paragraph");
+  // The raw provider fields, measured on a live Texas run, gave three bad
+  // labels in five: two bare reporter cites with no case name, and a
+  // 300-character caption listing every party, next friend and d/b/a.
+  const labelled = appendCoverageDisclosures(
+    { title: "T", paragraphs: [] }, [], [], undefined, "Texas",
+    {
+      ...fullTextCapped.receipt,
+      seedsNotExpanded: 0,
+      deferred: [
+        { sourceId: "n1", citation: "574 S.W.2d 65", title: "Corbin v. Safeway Stores", viaSourceId: "s", relation: "cites", reason: "full-text-budget" },
+        { sourceId: "n2", citation: "845 S.W.2d 262", title: "Keetch v. Kroger Co.", viaSourceId: "s", relation: "cited-by", reason: "full-text-budget" },
+        { sourceId: "n3", title: "Michael Fasel, as Next Friend and Parent of B.F., a Minor Child v. Airborne Sports NRH, LLC D/B/A Airborne Sports and Williams Entertainment Group, LLC, D/B/A Lewisville Fun, Airborne Sports, LLC, Airborne Lewisville, Golden Axe Lewisville, and Labyrinth Lewisville", viaSourceId: "s", relation: "cited-by", reason: "full-text-budget" },
+      ],
+    },
+  );
+  const labelLine = (labelled?.paragraphs.flat() ?? [])
+    .find((proposition) => /^Research budget limitation/.test(proposition.text))?.text ?? "";
+  invariantTrue("a bare reporter cite is given its case name",
+    labelLine.includes("Corbin v. Safeway Stores, 574 S.W.2d 65"));
+  invariantTrue("a citation is never repeated once it already carries the name",
+    !/Keetch v\. Kroger Co\., Keetch/.test(labelLine));
+  // Split the LIST, not the sentence: the preamble contains no semicolon but is
+  // longer than any lead, and counting it made this fail against correct output.
+  const leadParts = (labelLine.split("They are: ")[1] ?? "").split(". These are leads")[0].split("; ");
+  invariantTrue("no single lead runs longer than the sentence around it",
+    leadParts.length === 3 &&
+      leadParts.every((part) => part.replace(/ \(cites authority read here\)$/, "").length <= 92));
+  invariantTrue("a truncated caption is marked as truncated, not silently cut",
+    labelLine.includes("…"));
+  invariantTrue("the direction of citation is still stated",
+    labelLine.includes("(cites authority read here)"));
 }
