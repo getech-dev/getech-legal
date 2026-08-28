@@ -965,11 +965,11 @@ export async function run(): Promise<void> {
     // lane and now appears once, deduplicated, rather than spending a second
     // identity resolution on a case already resolved.
     //
-    // The four New York and Second Circuit decisions come from the generic
-    // evidence-preservation lane, which is seeded with New York authority and
-    // is not jurisdiction-scoped. They are persuasive at best in a Texas matter,
-    // and scoping that lane the way texas-premises-liability is scoped is worth
-    // doing — but that is a change to what the lane means, not to this check.
+    // Called WITHOUT a forum, which is the fail-open path: nothing is scoped
+    // away, so the four New York and Second Circuit decisions from the generic
+    // preservation lane are all still here. The scoped behaviour is the next
+    // check; this one exists to prove that a run whose forum cannot be read
+    // loses no authority.
     [
       "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C., 93 A.D.3d 33 (1st Dep't 2012)",
       "Shamash v. David Bocchi Inc., 2023 NY Slip Op 03213 (1st Dep't 2023)",
@@ -986,6 +986,37 @@ export async function run(): Promise<void> {
       "Brookshire Brothers, Ltd. v. Aldridge, 438 S.W.3d 9 (Tex. 2014)",
     ],
   );
+  // Same concepts, now told where the matter is. The generic lane's New York
+  // seeds are declared as New York authority and drop out; the Second Circuit
+  // pair reads FRCP 37(e), a national rule, and stays. Two identity
+  // resolutions saved, and two Appellate Division cases kept out of a Texas
+  // memo they were never authority for.
+  const texasScoped = authoritiesForConcepts(
+    texasSpoliation.concepts,
+    "Texas district court. Research Texas premises liability, spoliation after CCTV was overwritten, and comparative responsibility.",
+  ).map((authority) => authority.citation);
+  invariantTrue(
+    "a Texas forum drops the generic lane's New York preservation seeds",
+    !texasScoped.some((citation) => citation.includes("VOOM")) &&
+      !texasScoped.some((citation) => citation.includes("Shamash")),
+  );
+  invariantTrue(
+    "…and keeps the Second Circuit's reading of the federal preservation rule",
+    texasScoped.some((citation) => citation.includes("Rossbach")) &&
+      texasScoped.some((citation) => citation.includes("Klipsch")),
+  );
+  invariantTrue(
+    "…and keeps every Texas authority the matter actually turns on",
+    ["Keetch", "Corbin", "Gonzalez", "Reece", "Brookshire"].every((name) =>
+      texasScoped.some((citation) => citation.includes(name)),
+    ),
+  );
+  invariant(
+    "scoping costs exactly the two out-of-state seeds, not a general narrowing",
+    authoritiesForConcepts(texasSpoliation.concepts).length - texasScoped.length,
+    2,
+  );
+
   const electronicPreservationAuthorities = authoritiesForConcepts([
     "electronic-evidence-preservation",
     "evidence-preservation-spoliation",

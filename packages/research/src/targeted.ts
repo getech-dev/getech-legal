@@ -47,6 +47,16 @@ export type TargetedResult = {
 export type ReviewedNamedAuthority = NamedAuthority & {
   authorityRoles?: AuthorityCategory[];
   authorityRoleReview?: LegalSource["authorityRoleReview"];
+  /**
+   * The state whose own courts decided this, when the seed is state authority.
+   *
+   * Declared rather than derived. A citation string carries the court in a
+   * parenthetical, and reading it back out means pattern-matching reporters —
+   * which is guessing about the one fact that decides whether the authority
+   * belongs in the matter at all. Federal seeds leave this unset and are never
+   * filtered by forum: a circuit reading of a national rule travels.
+   */
+  seedState?: string;
 };
 
 const JURISDICTION_OF: Record<NamedAuthority["kind"], Jurisdiction | null> = {

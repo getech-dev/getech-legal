@@ -895,7 +895,19 @@ function reviewedAuthority(
   };
 }
 
-export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNamedAuthority[] {
+/**
+ * The reviewed authority a set of doctrines depends on, scoped to the forum.
+ *
+ * `forumContext` is the matter's forum and question, the same string
+ * `foreignStateCourt` is given. It is optional and the scoping FAILS OPEN: with
+ * no forum named, every seed is returned. A lane losing its authority because
+ * the forum could not be read would be a far worse failure than a persuasive
+ * out-of-state case surviving into the memo.
+ */
+export function authoritiesForConcepts(
+  concepts: readonly string[],
+  forumContext = "",
+): ReviewedNamedAuthority[] {
   const authorities: ReviewedNamedAuthority[] = [];
   if (concepts.includes("electronic-evidence-preservation") || concepts.includes("evidence-preservation-spoliation")) {
     // Search metadata repeatedly finds these authorities but the free-tier
@@ -904,8 +916,17 @@ export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNam
     // their actual text rather than spending all three calls on peripheral
     // uses of words such as "control" or "preservation".
     authorities.push(
-      { citation: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C., 93 A.D.3d 33 (1st Dep't 2012)", kind: "us-case", caseName: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C." },
-      { citation: "Shamash v. David Bocchi Inc., 2023 NY Slip Op 03213 (1st Dep't 2023)", kind: "us-case", caseName: "Shamash v. David Bocchi Inc." },
+      // The two Appellate Division cases are New York's own preservation
+      // standard — VOOM is New York adopting Zubulake. They are declared as New
+      // York authority so a matter in another state does not spend calls
+      // resolving them: Texas spoliation is governed by Brookshire Brothers,
+      // which the texas-spoliation lane already seeds, and a Texas court does
+      // not reach for the First Department.
+      { citation: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C., 93 A.D.3d 33 (1st Dep't 2012)", kind: "us-case", caseName: "VOOM HD Holdings LLC v. EchoStar Satellite L.L.C.", seedState: "new york" },
+      { citation: "Shamash v. David Bocchi Inc., 2023 NY Slip Op 03213 (1st Dep't 2023)", kind: "us-case", caseName: "Shamash v. David Bocchi Inc.", seedState: "new york" },
+      // Deliberately NOT state-tagged. Both read FRCP 37(e), a national rule, so
+      // they are on point in federal court anywhere — the same reason
+      // foreignStateCourt() screens other states' courts and keeps federal ones.
       { citation: "Rossbach v. Montefiore Medical Center, 81 F.4th 124 (2d Cir. 2023)", kind: "us-case", caseName: "Rossbach v. Montefiore Medical Center" },
       { citation: "Klipsch Group, Inc. v. ePRO E-Commerce Ltd., 880 F.3d 620 (2d Cir. 2018)", kind: "us-case", caseName: "Klipsch Group v. ePRO E-Commerce" },
     );
@@ -1517,8 +1538,26 @@ export function authoritiesForConcepts(concepts: readonly string[]): ReviewedNam
   // duplicate would spend a second CourtListener identity resolution on a case
   // already resolved, out of an allowance measured in tens per hour. First
   // occurrence wins, so lane order still decides precedence.
+  //
+  // Drop another state's own authority before anything is resolved. Searches are
+  // already fielded to the forum's courts and graph results are screened by
+  // foreignStateCourt(), but concept seeds were neither: they are resolved by
+  // IDENTITY and land straight in the deepened set, so four New York and Second
+  // Circuit decisions reached a Texas slip-and-fall memo as authority while any
+  // New York progeny they pulled was thrown away downstream. Paid for twice,
+  // and the wrong half kept.
+  //
+  // Only seeds that declare a state are eligible, and only when the forum names
+  // a different one. Everything unlabelled — federal, statutory, unknown —
+  // survives untouched.
+  const [forum] = resolveUsForums(forumContext);
+  const forumState = forum?.state;
+  const onForum = forumState
+    ? authorities.filter((authority) => !authority.seedState || authority.seedState === forumState)
+    : authorities;
+
   const seen = new Set<string>();
-  return authorities.filter((authority) => {
+  return onForum.filter((authority) => {
     const key = authority.citation.trim().toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -1707,7 +1746,10 @@ export async function gatherEvidence(
   // matter governed principally by another system: e.g. Texas theft elements
   // in a federal immigration categorical analysis. Engage only the authority's
   // own system, not all incidental cross-system search hits.
-  const conceptAuthorities = authoritiesForConcepts(concepts);
+  // Computed here rather than at the graph filter below, because the seeds are
+  // resolved long before the graph runs and are exactly what needs scoping.
+  const forumContext = `${plan?.forum ?? ""} ${question}`.trim();
+  const conceptAuthorities = authoritiesForConcepts(concepts, forumContext);
   const dependencySystems: LegalSystem[] = conceptAuthorities.some((authority) => authority.kind === "us-state")
     ? ["us-state"]
     : [];
@@ -2146,8 +2188,8 @@ export async function gatherEvidence(
       }, signal)
     : await expandCitationGraph([], {}, signal);
   // The graph follows citations, which cross state lines freely. Screen out
-  // another state's courts as well as another legal system's.
-  const forumContext = `${plan?.forum ?? ""} ${question}`.trim();
+  // another state's courts as well as another legal system's. Same forumContext
+  // the concept seeds were scoped with, so both apply one view of the forum.
   const graphOnSystem = citationGraph.sources.filter((source) =>
     (governing.length === 0 || engagedBy(systemOf(source), governing)) &&
     !foreignStateCourt(source, forumContext, governing),
