@@ -5,6 +5,38 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-28: production migrated to 020, closing the advice-readiness gap
+
+**Applied 013, 018, 019 and 020 to production** (`getech_legal`, Postgres 17 in
+container `8847643fc6d1` on the InterServer VPS, reached over SSH with
+`~/.ssh/id_ed25519_getech_dev`). Each ran under `ON_ERROR_STOP=1
+--single-transaction`. Public tables went from 27 to 37: 013 contributed its
+eight tables, seven columns and `approve_advice_artifact`; 018 and 019 their
+cache tables; 020 widened the output-structure CHECK to include `ilac`.
+`pilot_users` still 3 and `pilot_research_history` still 17 afterwards, so
+nothing was disturbed. A rolled-back `update ... set
+research_output_structure='ilac'` proved the new constraint accepts all three
+forms in place, rather than only on paper.
+
+*Why now:* 020 was the urgent one. The deployed app offers ILAC in the UI and
+016 had pinned the column to `('creac','irac')`, so a lawyer choosing ILAC in
+production would have been refused by the database rather than by validation.
+018 and 019 were dead weight until applied: both cache modules fail open, so
+production had been running with no CourtListener cache at all since 11:10Z.
+
+*Backup taken first:* `/root/getech_legal_schema_pre_013_018_019_020.sql`
+(56K, schema only). **Schema only was deliberate.** The database is 7.6 GB, and
+a DDL-only change puts the schema at risk, not the rows; a full dump would have
+cost an hour guarding something these migrations never touch.
+
+*Rejected: restarting the web container after migrating.* Both caches catch
+their own errors per call and hold no "table missing" state, so the running
+container picks the tables up on its next query. A restart would have dropped
+live sessions to buy nothing.
+
+**Prod and local are now at the same migration level for the first time since
+013.** The gap recorded in the 2026-08-27 entry below is closed.
+
 ## 2026-08-28 — CourtListener economics, caching, and the memo's real shape
 
 **The account is Tier 1 and active** (300/day, 75/hour, 10/min), confirmed from
