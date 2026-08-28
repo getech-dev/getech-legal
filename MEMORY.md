@@ -5,6 +5,56 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-28: the memo discloses authority it found and could not afford to read
+
+**Decided: a run that identifies authority and cannot retrieve it must say so,
+naming what it found.** Every disclosure the engine had answered "we looked and
+found nothing"; there was no way to state the second case, and its silence was
+total. Measured on the Houston premises matter: Rosas and Daenen appear inside
+eight and five of the sixty cached opinions, cited by decisions the run read,
+and neither was ever promoted to a source.
+
+*Why the concept screen was not the answer.* It decides WHETHER a doctrine is
+researched and was already right. Nothing about it decides whose law the lane
+supplies or what the graph can afford to read.
+
+*Rejected: naming citations extracted from opinion text.* It is the only version
+that would have caught Spates, which appears in no retrieved text at all. A
+citation seen inside a decision has not been confirmed to exist as cited, and
+verifying it is exactly what there is no budget for, so it argues against
+itself. Only records the PROVIDER returned may be named.
+
+*Rejected: counts without names.* Honest, and abstract enough that nobody acts
+on it.
+
+A lead is not authority, structurally: deferred leads never enter `sources`, so
+they cannot reach the evidence set, footnotes or verification, and the
+disclosure carries no source ids. They face the same forum screen as sources.
+The wording names the ceiling that ran out (this run's CourtListener call
+allowance) and an invariant forbids the word "MVP", which would become false the
+day the account changes tier while the sentence stays in the memo.
+
+**Two defects this uncovered, both fixed.**
+
+*Sections were assigned from a paragraph COUNT.* Limitations are appended last,
+so under IRAC and ILAC the memo's CONCLUSION was the sentence "Research budget
+limitation in this run"; under CREAC it sat inside DISCUSSION; and a
+status-only memo was headed BRIEF ANSWER, claiming an answer the run had failed
+to reach. Only substantive paragraphs are now eligible, and limitations get a
+RESEARCH LIMITS heading. Predates the disclosure, but disclosures were rare
+enough to hide it.
+
+*Lead labels were unusable.* `citation ?? title` handed a lawyer "574 S.W.2d 65"
+while the provider had the case name in the other field, and one label was a
+300-character caption. Name and citation are written together, capped at 90 with
+a visible ellipsis.
+
+**Proven on a live run**, not only on fixtures: 5 leads named and legible
+(including Collora v. Navarro and Adam Dante Corporation v. Sharpe, recovered
+from bare reporter cites), 11 seeds recorded as never expanded, no lead
+carrying a source id, none reaching the footnotes. 884 invariants, up from 851
+at the start of the day.
+
 ## 2026-08-28: concept seeds get a forum, and the VPS gets a cleaning schedule
 
 **Concept seeds are now scoped to the forum's state.** `authoritiesForConcepts`
