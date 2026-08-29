@@ -5,6 +5,32 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-29 (late): statutes and regulations are retrieved and not used
+
+**Measured across two matters, and this is the coverage bottleneck.**
+
+Fifth Circuit Daubert: 56 sources (35 cases, 19 statutes, 2 regulations), 18
+recorded findings citing **6 distinct sources** — 3 statutes and 3 cases. Fifty
+of the fifty-six supported nothing.
+
+FLSA administrative exemption: 61 sources (16 cases, 25 statutes, 20
+regulations), 5 findings citing **one distinct source**, a single case. None of
+the 45 statute or regulation documents supported a finding — on a question whose
+answer lives in 29 C.F.R. § 541.200 et seq.
+
+*So the constraint is conversion, not retrieval.* The engine finds statutes and
+regulations perfectly well and then almost never turns them into a verified
+proposition. That explains why raising the deepen budget from 8 to 16 moved
+findings 17 to 18: more reading does not help when the reading that already
+happened is not being used.
+
+**Next thing to measure, not guess:** why regulation and statute text fails the
+verification path where case text passes. Candidates worth checking in order —
+whether `isSubstantive` treats section text as thin, whether the ranker scores
+statutory prose below judicial prose, and whether the verifier's span matching
+expects the sentence shapes of an opinion. Do NOT change the deepen budget
+again; it is not the lever.
+
 ## 2026-08-29: coverage is not gated by the deepen budget, measured
 
 **Measured on one matter (Fifth Circuit Daubert), three runs:**
