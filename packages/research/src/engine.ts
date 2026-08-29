@@ -1618,10 +1618,20 @@ function searchableIssue(unit: QueryUnit, matterContext = ""): string {
   // The MATTER is read as well as the issue. A plan can restate one issue
   // without the doctrine's name while the matter says it plainly, and until now
   // nothing downstream could recover it: this function saw the issue alone.
-  const named = (covered: readonly string[]): string[] =>
-    [...new Set([...namedDoctrines(unit.question), ...namedDoctrines(matterContext)])]
+  // Corroborated against the matter when there is one. A conjoined term
+  // narrows hard, so it has to be a word the lawyer actually used rather than
+  // any capitalised token an issue happens to contain: a false positive would
+  // cost the whole issue's retrieval instead of one alternative in an OR.
+  const fromMatter = namedDoctrines(matterContext);
+  const named = (covered: readonly string[]): string[] => {
+    const fromIssue = namedDoctrines(unit.question);
+    const corroborated = matterContext.trim()
+      ? fromIssue.filter((word) => fromMatter.some((other) => other.toLowerCase() === word.toLowerCase()))
+      : fromIssue;
+    return [...new Set([...corroborated, ...fromMatter])]
       .filter((word) => !covered.some((phrase) => phrase.toLowerCase().includes(word.toLowerCase())))
       .slice(0, 2);
+  };
   // Quoted, so the index matches the phrase rather than its words scattered
   // across an opinion. Both branches quote: a reviewed phrase is a phrase.
   if (legalPhrases.length > 0) {
@@ -1633,11 +1643,19 @@ function searchableIssue(unit: QueryUnit, matterContext = ""): string {
     // the doctrine, and nothing was verified. The name is OR'd back in rather
     // than replacing the phrases, because the phrases are still what match a
     // court stating the test.
-    const terms = [
-      ...legalPhrases.map((phrase) => `"${phrase}"`),
-      ...named(legalPhrases).map((word) => `"${word}"`),
-    ];
-    return `(${terms.join(" OR ")})`;
+    const phraseGroup = `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`;
+    const doctrine = named(legalPhrases);
+    if (doctrine.length === 0) return phraseGroup;
+    // AND, not OR. OR was measured and it fails: the lexicon's phrases for an
+    // injunction question are "serious question to be tried", "irreparable
+    // harm" and "balance of convenience", and "irreparable harm" alone matches
+    // most injunction opinions New York has ever produced. With the doctrine as
+    // a fourth alternative the generic three decide the result set — the live
+    // run returned a health-insurance co-payment appeal and a housing-authority
+    // bid dispute, and verified nothing. Conjoined, the same phrases find a
+    // court stating the test IN a case about this doctrine, which is the thing
+    // actually being asked for.
+    return `${phraseGroup} AND (${doctrine.map((word) => `"${word}"`).join(" OR ")})`;
   }
   const distilled = expanded.rankingTerms
     .filter((term) => term.length > 3 && !ISSUE_STOP_TERMS.has(term.toLowerCase()))
@@ -1950,7 +1968,27 @@ export async function gatherEvidence(
       // controlling terms until peripheral cases won. The shared limiter now
       // coordinates the account safely, so each confirmed issue gets its own
       // scoped case-law search just like every other provider.
-      const providerUnits = queryUnits;
+      // Deduplicated AGAIN, here, on the string the provider will actually see.
+      // mergeDuplicateQueries runs on unit.query, but providerQuery rewrites it
+      // afterwards — distilling to phrases, conjoining a doctrine, appending the
+      // court filter — and distinct issues routinely converge on one identical
+      // string. Measured on a live New York run: three of five slots carried the
+      // same query, so two CourtListener calls bought nothing. Provenance is
+      // preserved the same way the earlier pass preserves it, by unioning the
+      // issue ids, so a result still answers every issue that asked for it.
+      const providerUnits = [...queryUnits
+        .reduce((byQuery, unit) => {
+          const key = providerQuery(def.provider, unit, plan?.forum, governing, question)
+            .trim().replace(/\s+/g, " ").toLowerCase();
+          const existing = byQuery.get(key);
+          if (existing) {
+            existing.issueIds = [...new Set([...issueIdsOf(existing), ...issueIdsOf(unit)])];
+          } else {
+            byQuery.set(key, { ...unit, issueIds: issueIdsOf(unit) });
+          }
+          return byQuery;
+        }, new Map<string, QueryUnit>())
+        .values()];
       const settledQueries = await withTimeout(
         Promise.allSettled(providerUnits.map((unit) => def.run(
           providerQuery(def.provider, unit, plan?.forum, governing, question),
