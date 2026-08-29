@@ -44,7 +44,7 @@ import { bestPassages, chunkDocument, rankChunks } from "./rank";
 import { isSubstantive, MIN_USABLE_EXCERPT } from "./evidence";
 import { searchUsCaseLaw, fetchOpinionText, courtListenerConnected, courtListenerErrorDetail } from "./providers/courtlistener";
 import { courtListenerRateLimitMetadata } from "./providers/rate-limit-metadata";
-import { searchUsRegulations, ecfrConnected } from "./providers/ecfr";
+import { searchUsRegulations, fetchCfrProvision, ecfrConnected } from "./providers/ecfr";
 import { searchUsFederalRules, federalRegisterConnected } from "./providers/federalregister";
 import { searchUsStatutes, fetchGranuleText, govinfoConnected } from "./providers/govinfo";
 import {
@@ -250,6 +250,20 @@ export function searchableProviders(): ProviderStatus[] {
 const DEEPENERS: Partial<Record<ProviderId, (source: LegalSource, signal?: AbortSignal) => Promise<string>>> = {
   courtlistener: (source, signal) => fetchOpinionText(source.id, signal, source.providerDocumentId),
   govinfo: (source) => fetchGranuleText(source.id),
+  // eCFR was missing from this map while fetchCfrProvision sat unused in the
+  // provider. Its search returns a ~280-character blurb, and a blurb cannot
+  // ground a proposition, so every regulation the sweep found arrived
+  // unverifiable. Measured on an FLSA exemption run once the statute query
+  // started working: 29 CFR 541.200, .202, .203, .602 and .700 all retrieved —
+  // the whole governing set — and 0 findings verified, on excerpts of 279 to
+  // 292 characters. eCFR is a free government API with no account limiter, so
+  // reading the section costs latency and nothing else.
+  ecfr: async (source, signal) => {
+    const match = /^(\d{1,2}) C\.F\.R\. § (\S+)$/.exec((source.citation ?? "").trim());
+    if (!match) return source.excerpt ?? "";
+    const full = await fetchCfrProvision(match[1], match[2], signal);
+    return full?.excerpt || source.excerpt || "";
+  },
 };
 
 /** No single repository may hold the whole survey hostage. EUR-Lex measured 34.8s. */
