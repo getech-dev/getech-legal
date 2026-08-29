@@ -962,10 +962,19 @@ export async function run(): Promise<void> {
     material: true,
     searchQuery: '"differential etiology" AND (Daubert OR "Rule 702")',
   }], 1, ["us"]);
-  invariant("the authored query is the one issued",
-    authored[0]?.query, '"differential etiology" AND (Daubert OR "Rule 702")');
+  invariantTrue("the case index gets the authored query",
+    providerQuery("courtlistener", authored[0]!, "Fifth Circuit", ["us-fed"], "")
+      .includes('"differential etiology" AND (Daubert OR "Rule 702")'));
   invariantTrue("…and it still gets the forum's court filter",
     /court_id:ca5/.test(providerQuery("courtlistener", authored[0]!, "Fifth Circuit", ["us-fed"], "")));
+  // Written for a case index, and only a case index. Sent verbatim to eCFR on a
+  // live run it answered HTTP 400, and the Federal Register returned nothing,
+  // where the same issue as prose had returned results before.
+  invariant("a statute repository gets prose, not boolean syntax",
+    providerQuery("ecfr", authored[0]!, "Fifth Circuit", ["us-fed"], ""),
+    "How has the Fifth Circuit evaluated differential etiology under Daubert?");
+  invariantTrue("…and a regulation repository likewise",
+    !providerQuery("federalregister", authored[0]!, "Fifth Circuit", ["us-fed"], "").includes('"'));
 
   const distilledOnly = allocateIssueQueries([{
     id: "issue-1",

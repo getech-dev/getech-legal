@@ -859,7 +859,23 @@ export type RetrievalIssue = {
   searchQuery?: string;
 };
 
-type QueryUnit = { issueId: string; issueIds?: string[]; question: string; query: string };
+type QueryUnit = {
+  issueId: string;
+  issueIds?: string[];
+  question: string;
+  query: string;
+  /**
+   * Alignment's query, written for the CASE INDEX and only usable there.
+   *
+   * It is boolean and phrase-quoted because that is what CourtListener accepts.
+   * Sent verbatim to the statute and regulation repositories it is not a query
+   * at all: measured on a live Daubert run, eCFR answered HTTP 400 and the
+   * Federal Register returned nothing, where the same issue as prose had
+   * previously returned results. Kept beside `query` rather than replacing it
+   * so each provider gets the form it understands.
+   */
+  authored?: string;
+};
 
 function issueIdsOf(unit: QueryUnit): string[] {
   return unit.issueIds ?? [unit.issueId];
@@ -1626,6 +1642,9 @@ function namedDoctrines(question: string): string[] {
 }
 
 function searchableIssue(unit: QueryUnit, matterContext = ""): string {
+  // Alignment wrote this one knowing what the index is and what it accepts.
+  // Distillation below is the reconstruction attempted when it did not.
+  if (unit.authored) return unit.authored;
   if (unit.query !== unit.question) return unit.query;
   const expanded = expandQuery(unit.question, ["us"]);
   const legalPhrases = expanded.phrases.slice(0, 3);
@@ -1693,6 +1712,8 @@ export function providerQuery(
   governing: readonly LegalSystem[] = [],
   matterContext = "",
 ): string {
+  // Statute and regulation repositories take prose, not boolean syntax, so they
+  // never see the authored query.
   if (provider !== "courtlistener") return unit.query;
   // The matter-level context query is deliberately broad: it is what lets
   // persuasive authority from outside the forum's own hierarchy survive at all.
@@ -1772,11 +1793,7 @@ export function allocateIssueQueries(
   // model got too narrow is not the run's only attempt.
   const candidates = issues.map((issue) => {
     const distilled = searchQueries(expandQuery(issue.question, jurisdictions), MAX_QUERIES_PER_ISSUE);
-    const authored = issue.searchQuery?.trim();
-    return {
-      issue,
-      queries: authored ? [authored, ...distilled].slice(0, MAX_QUERIES_PER_ISSUE) : distilled,
-    };
+    return { issue, queries: distilled, authored: issue.searchQuery?.trim() || undefined };
   });
   const units: QueryUnit[] = [];
   for (let round = 0; round < MAX_QUERIES_PER_ISSUE && units.length < querySlots; round++) {
@@ -1784,7 +1801,15 @@ export function allocateIssueQueries(
     for (const candidate of pass) {
       const query = candidate.queries[round];
       if (!query || units.length >= querySlots) continue;
-      units.push({ issueId: candidate.issue.id, question: candidate.issue.question, query });
+      units.push({
+        issueId: candidate.issue.id,
+        question: candidate.issue.question,
+        query,
+        // Only the first phrasing carries it: the authored query is one query,
+        // not a family of them, and the distilled phrasings behind it are what
+        // give the issue a second and third attempt.
+        authored: round === 0 ? candidate.authored : undefined,
+      });
     }
   }
   return units;
