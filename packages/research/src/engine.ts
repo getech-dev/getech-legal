@@ -1594,7 +1594,15 @@ const ISSUE_STOP_TERMS = new Set([
  */
 const NOT_A_DOCTRINE = new Set([
   "new", "york", "texas", "california", "delaware", "florida", "illinois",
-  "appellate", "division", "supreme", "court", "department", "departments",
+  "appellate", "division", "supreme", "court", "courts", "department", "departments",
+  // Courts and their ordinals. Measured on a Fifth Circuit Daubert question:
+  // "Fifth Circuit" and "Federal" were prepended to the query as though they
+  // were doctrines, while the query was ALREADY fielded to court_id:ca5. That
+  // is redundant at best, and at worst it favours opinions that MENTION the
+  // Fifth Circuit over opinions handed down BY it.
+  "federal", "circuit", "district", "chancery", "first", "second", "third",
+  "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh",
+  "state", "states", "united",
   "what", "when", "how", "which", "who", "under", "does", "must", "may",
 ]);
 
