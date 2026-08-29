@@ -5,6 +5,35 @@ Never contradict an entry here without flagging it first.
 
 ---
 
+## 2026-08-29: coverage is not gated by the deepen budget, measured
+
+**Measured on one matter (Fifth Circuit Daubert), three runs:**
+
+| change | surveyed | verified |
+|---|---|---|
+| baseline, distilled queries | 109 | 20 |
+| model-authored queries | 73 | 18 |
+| authored queries + deepen 8 to 16 | 56 | 21 |
+
+**Model-authored queries improved PRECISION, not coverage.** A third fewer
+sources surveyed for the same verified count. They also fixed real errors: eCFR
+had been answering HTTP 400 to boolean syntax and the Federal Register returning
+nothing, because the authored query was being sent to every repository instead
+of only the case index.
+
+**Raising the deepen budget did NOT do what I predicted.** The funnel at deepen
+8 read 66 found / 19 with text / 17 verified, and the ~90% text-to-verified
+conversion made "each extra opinion read is worth one more finding" look
+obvious. It is not: doubling the budget to 16 moved the record's findings from
+17 to 18. The prediction was ~30.
+
+*So the binding constraint is still unidentified.* It is NOT the synthesis cap
+(MAX_EVIDENCE_SOURCES is 40 against 56 sources, 18 of them with text), and not
+the deepen budget. The next thing to measure is how many deepen calls actually
+run per issue and why the count of sources carrying text stays near 18 across
+very different budgets. `COURTLISTENER_DEEPEN_PER_RUN=16` is set locally as an
+experiment; the shipped default stays 8 until there is evidence for changing it.
+
 ## 2026-08-28: the memo discloses authority it found and could not afford to read
 
 **Decided: a run that identifies authority and cannot retrieve it must say so,
