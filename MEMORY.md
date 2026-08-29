@@ -4,251 +4,35 @@ Newest first. Format: what was decided / why / what was rejected and why.
 Never contradict an entry here without flagging it first.
 
 ---
+## 2026-08-29 (late): the statute sweep does not find the governing law
 
-## 2026-08-29 (late): statutes and regulations are retrieved and not used
+**CORRECTS the entry that stood here for an hour.** I wrote that statutes and
+regulations are "retrieved well and almost never converted into findings", and
+called it a verification problem. Ife asked whether searching would find better.
+It would: the premise was wrong.
 
-**Measured across two matters, and this is the coverage bottleneck.**
+The FLSA administrative-exemption run returned 45 statute and regulation
+documents. Reading them: `14 U.S.C. § 102` (Coast Guard), `49 U.S.C. § 1138`
+(aviation), `44 U.S.C. § 3555` (federal information security), `22 U.S.C.
+§ 277d-24` (international boundary commission), `15 U.S.C. § 262` (standards),
+and assorted Public Laws and Federal Register notices. **Zero mention part 541.**
+Neither 29 C.F.R. § 541.200 nor 29 U.S.C. § 213(a)(1) was retrieved at all.
 
-Fifth Circuit Daubert: 56 sources (35 cases, 19 statutes, 2 regulations), 18
-recorded findings citing **6 distinct sources** — 3 statutes and 3 cases. Fifty
-of the fifty-six supported nothing.
+So the findings cited no regulation because the governing regulation was never
+found. It is a RETRIEVAL failure on the statute and regulation lanes, not a
+conversion failure, and the low citation rate was the symptom I mistook for the
+disease.
 
-FLSA administrative exemption: 61 sources (16 cases, 25 statutes, 20
-regulations), 5 findings citing **one distinct source**, a single case. None of
-the 45 statute or regulation documents supported a finding — on a question whose
-answer lives in 29 C.F.R. § 541.200 et seq.
+*Likely cause, to verify first thing:* the model-authored query goes only to
+CourtListener. govinfo, eCFR and the Federal Register receive the issue as
+PROSE — full interrogative sentences — and return noise ranked by whatever those
+APIs do with a question. The alignment briefing even tells the model "statutes
+and regulations go to separate repositories that take the same string", which is
+no longer true of the authored query and was never true of their query language.
 
-*So the constraint is conversion, not retrieval.* The engine finds statutes and
-regulations perfectly well and then almost never turns them into a verified
-proposition. That explains why raising the deepen budget from 8 to 16 moved
-findings 17 to 18: more reading does not help when the reading that already
-happened is not being used.
-
-**Next thing to measure, not guess:** why regulation and statute text fails the
-verification path where case text passes. Candidates worth checking in order —
-whether `isSubstantive` treats section text as thin, whether the ranker scores
-statutory prose below judicial prose, and whether the verifier's span matching
-expects the sentence shapes of an opinion. Do NOT change the deepen budget
-again; it is not the lever.
-
-## 2026-08-29: coverage is not gated by the deepen budget, measured
-
-**Measured on one matter (Fifth Circuit Daubert), three runs:**
-
-| change | surveyed | verified |
-|---|---|---|
-| baseline, distilled queries | 109 | 20 |
-| model-authored queries | 73 | 18 |
-| authored queries + deepen 8 to 16 | 56 | 21 |
-
-**Model-authored queries improved PRECISION, not coverage.** A third fewer
-sources surveyed for the same verified count. They also fixed real errors: eCFR
-had been answering HTTP 400 to boolean syntax and the Federal Register returning
-nothing, because the authored query was being sent to every repository instead
-of only the case index.
-
-**Raising the deepen budget did NOT do what I predicted.** The funnel at deepen
-8 read 66 found / 19 with text / 17 verified, and the ~90% text-to-verified
-conversion made "each extra opinion read is worth one more finding" look
-obvious. It is not: doubling the budget to 16 moved the record's findings from
-17 to 18. The prediction was ~30.
-
-*So the binding constraint is still unidentified.* It is NOT the synthesis cap
-(MAX_EVIDENCE_SOURCES is 40 against 56 sources, 18 of them with text), and not
-the deepen budget. The next thing to measure is how many deepen calls actually
-run per issue and why the count of sources carrying text stays near 18 across
-very different budgets. `COURTLISTENER_DEEPEN_PER_RUN=16` is set locally as an
-experiment; the shipped default stays 8 until there is evidence for changing it.
-
-## 2026-08-28: the memo discloses authority it found and could not afford to read
-
-**Decided: a run that identifies authority and cannot retrieve it must say so,
-naming what it found.** Every disclosure the engine had answered "we looked and
-found nothing"; there was no way to state the second case, and its silence was
-total. Measured on the Houston premises matter: Rosas and Daenen appear inside
-eight and five of the sixty cached opinions, cited by decisions the run read,
-and neither was ever promoted to a source.
-
-*Why the concept screen was not the answer.* It decides WHETHER a doctrine is
-researched and was already right. Nothing about it decides whose law the lane
-supplies or what the graph can afford to read.
-
-*Rejected: naming citations extracted from opinion text.* It is the only version
-that would have caught Spates, which appears in no retrieved text at all. A
-citation seen inside a decision has not been confirmed to exist as cited, and
-verifying it is exactly what there is no budget for, so it argues against
-itself. Only records the PROVIDER returned may be named.
-
-*Rejected: counts without names.* Honest, and abstract enough that nobody acts
-on it.
-
-A lead is not authority, structurally: deferred leads never enter `sources`, so
-they cannot reach the evidence set, footnotes or verification, and the
-disclosure carries no source ids. They face the same forum screen as sources.
-The wording names the ceiling that ran out (this run's CourtListener call
-allowance) and an invariant forbids the word "MVP", which would become false the
-day the account changes tier while the sentence stays in the memo.
-
-**Two defects this uncovered, both fixed.**
-
-*Sections were assigned from a paragraph COUNT.* Limitations are appended last,
-so under IRAC and ILAC the memo's CONCLUSION was the sentence "Research budget
-limitation in this run"; under CREAC it sat inside DISCUSSION; and a
-status-only memo was headed BRIEF ANSWER, claiming an answer the run had failed
-to reach. Only substantive paragraphs are now eligible, and limitations get a
-RESEARCH LIMITS heading. Predates the disclosure, but disclosures were rare
-enough to hide it.
-
-*Lead labels were unusable.* `citation ?? title` handed a lawyer "574 S.W.2d 65"
-while the provider had the case name in the other field, and one label was a
-300-character caption. Name and citation are written together, capped at 90 with
-a visible ellipsis.
-
-**Proven on a live run**, not only on fixtures: 5 leads named and legible
-(including Collora v. Navarro and Adam Dante Corporation v. Sharpe, recovered
-from bare reporter cites), 11 seeds recorded as never expanded, no lead
-carrying a source id, none reaching the footnotes. 884 invariants, up from 851
-at the start of the day.
-
-## 2026-08-28: concept seeds get a forum, and the VPS gets a cleaning schedule
-
-**Concept seeds are now scoped to the forum's state.** `authoritiesForConcepts`
-takes the same `forumContext` `foreignStateCourt` takes and drops seeds
-belonging to another state. Seeds DECLARE their state (`seedState`) rather than
-having it parsed out of the citation parenthetical.
-
-*Why:* seeds were the only retrieval path with no forum filter. Searches are
-fielded to the forum's courts and graph output is screened by
-`foreignStateCourt`; seeds are resolved by identity and land straight in the
-deepened set. A Texas premises-and-spoliation run therefore paid to resolve
-VOOM and Shamash, kept them as authority, and discarded any New York progeny
-they pulled. Texas spoliation is governed by *Brookshire Brothers*, already
-seeded by the `texas-spoliation` lane.
-
-*Rejected: tightening the concept screen instead.* The screen decides WHETHER a
-doctrine is researched and it was already right — spoliation genuinely is at
-issue when CCTV was overwritten. Nothing about the screen can decide whose law
-the lane supplies.
-
-*Rejected: deriving the state from the citation string.* Reading a reporter and
-court parenthetical is pattern-matching the one fact that decides whether the
-authority belongs in the matter at all.
-
-*Rejected: tagging every lane's seeds.* A state authority can be an
-indispensable dependency of a matter governed by another system (Texas theft
-elements inside a federal immigration categorical analysis). Only the generic
-preservation lane's two New York seeds are tagged.
-
-Federal seeds are never dropped: Rossbach and Klipsch read FRCP 37(e), a
-national rule. Scoping fails open with no resolvable forum, and there is an
-invariant for that. 13 seeds to 11 for the Texas matter; the freed calls return
-as sweep budget through `querySlotsForBudget`. 851 invariants, up from 847.
-
-**VPS cleanup is now scheduled.** `/root/getech-docker-gc.sh`, weekly at 04:45
-Sunday, logging to `/var/log/getech-docker-gc.log`. Keeps the 3 most recent
-images per application repository, prunes exited containers and build cache
-older than 7 days, and NEVER runs `docker image prune -a` (that would take
-Coolify's helper/realtime/sentinel images the moment none was running).
-Containers are pruned before images so `docker rmi`'s own refusal to touch a
-referenced image is a second safety net; `-f` is never used. First run reclaimed
-2.1 GB of containers and 208 exited containers.
-
-*Rejected: pruning images by age.* Coolify rolls back by redeploying an earlier
-tag, so an image is not dead weight merely because nothing runs it. Keep-N per
-repository IS the rollback window. Containers are different and go by age.
-
-**Registry pruned to 3.8 GB from 6.4 GB**, keeping the 10 most recent tags per
-repository. See [[ERRORS.md]] for the `--delete-untagged` failure this took a
-detour through. `REGISTRY_STORAGE_DELETE_ENABLED=true` is now set on the
-`getech-registry` container. Volume backup at
-`/root/getech-registry-data-backup-20260828.tar.gz` (6.4 GB) — it is the only
-route back to the 11 deleted tags, all of which are rebuildable from git, so it
-is a candidate for deletion once the window feels safe.
-
-**Root `.env.local` pointed at Neon until today.** Only `apps/web/.env.local`
-had been moved to localhost, so any script run from the repo root wrote to the
-marketing database — which is how `provider_rate_reservations` got there, and it
-happened again this session before being noticed. Root now points at localhost
-with the Neon URL commented, matching `apps/web`. The stray table is dropped and
-Neon is back to its original five tables.
-
-## 2026-08-28: production migrated to 020, closing the advice-readiness gap
-
-**Applied 013, 018, 019 and 020 to production** (`getech_legal`, Postgres 17 in
-container `8847643fc6d1` on the InterServer VPS, reached over SSH with
-`~/.ssh/id_ed25519_getech_dev`). Each ran under `ON_ERROR_STOP=1
---single-transaction`. Public tables went from 27 to 37: 013 contributed its
-eight tables, seven columns and `approve_advice_artifact`; 018 and 019 their
-cache tables; 020 widened the output-structure CHECK to include `ilac`.
-`pilot_users` still 3 and `pilot_research_history` still 17 afterwards, so
-nothing was disturbed. A rolled-back `update ... set
-research_output_structure='ilac'` proved the new constraint accepts all three
-forms in place, rather than only on paper.
-
-*Why now:* 020 was the urgent one. The deployed app offers ILAC in the UI and
-016 had pinned the column to `('creac','irac')`, so a lawyer choosing ILAC in
-production would have been refused by the database rather than by validation.
-018 and 019 were dead weight until applied: both cache modules fail open, so
-production had been running with no CourtListener cache at all since 11:10Z.
-
-*Backup taken first:* `/root/getech_legal_schema_pre_013_018_019_020.sql`
-(56K, schema only). **Schema only was deliberate.** The database is 7.6 GB, and
-a DDL-only change puts the schema at risk, not the rows; a full dump would have
-cost an hour guarding something these migrations never touch.
-
-*Rejected: restarting the web container after migrating.* Both caches catch
-their own errors per call and hold no "table missing" state, so the running
-container picks the tables up on its next query. A restart would have dropped
-live sessions to buy nothing.
-
-**Prod and local are now at the same migration level for the first time since
-013.** The gap recorded in the 2026-08-27 entry below is closed.
-
-## 2026-08-28 — CourtListener economics, caching, and the memo's real shape
-
-**The account is Tier 1 and active** (300/day, 75/hour, 10/min), confirmed from
-`/api/rest/v4/api-usage/`. An earlier reading of the public docs inferred the free
-default and was wrong; that endpoint is authoritative and sits outside every limit
-it reports, so it answers even while throttled. **The daily window is ROLLING, not
-a midnight reset** — measured 00:38 to 01:08, twenty slots aged back in thirty
-minutes.
-
-**Local reservation counting is blind to the rest of the account.** Measured
-27 August: `provider_rate_reservations` held 126 requests for the day while
-CourtListener reported 300 of 300 and refused the next call. The worker and
-production share one token. The capacity route now expresses the account's real
-remaining allowance instead of its own tally, so the app stops promising a lawyer
-capacity another container already spent.
-
-**Two caches, deliberately different.** Opinion text (018) never expires — a
-published opinion is immutable. Searches (019) expire in ninety minutes — a search
-is a view of a corpus that grows, and a decision handed down this afternoon must
-reach tomorrow's memo. *Measured: the same question cost 22 requests cold and 14
-warm, a 36% saving, with 15 opinion-cache hits and 5 search-cache hits.*
-
-*Rejected: putting the cache in R2.* R2 saves storage cost, not CourtListener cost;
-the call saving is what matters and Postgres already delivers it. Revisit when the
-cached corpus outgrows Postgres, not before.
-
-**Search returns twenty results per call and we were keeping eight.** Verified
-against the live API. The twelve discarded were already paid for. Also verified:
-search carries no full-text field at any page size, and `/opinions/?cluster__in=`
-is rejected outright, so two calls per named authority is CourtListener's design.
-
-**The memo's shape was wrong, and my first judgement about it was too.** I argued
-it should stay undivided because its structure is described as continuous prose.
-Checked against CUNY Law, Texas Southern, Bloomberg Law and Clio: a law office
-memorandum is sectioned — Question Presented, Brief Answer, Statement of Facts,
-Discussion — and CREAC is the reasoning order INSIDE the Discussion. What we had
-was the Discussion alone. Every section is now assembled from verified run data;
-nothing is written to fill a heading, and the Brief Answer points at an existing
-verified paragraph rather than composing a new conclusion outside the gate.
-
-**Synthesis is not a dependable source of a title.** The same question produced
-"Texas Premises-Liability Notice for Water Near a Refrigerated Display" on one run
-and the generic "Verified research findings" on another. A sidebar label now
-accepts a synthesised title only when it shares real words with the question.
-Reliable short titles need a title generated deliberately — that is still to build.
+*Do not repeat:* diagnosing a conversion rate without reading the documents
+being converted. One look at the citations settled in seconds what an hour of
+funnel arithmetic got backwards.
 
 ---
 
