@@ -274,4 +274,32 @@ export async function run(): Promise<void> {
     labelLine.includes("…"));
   invariantTrue("the direction of citation is still stated",
     labelLine.includes("(cites authority read here)"));
+
+  group("A memo shell still names its matter");
+  // "Verified research findings" and "Research status and unresolved issues"
+  // fit every matter equally, which is what makes them useless as titles. On a
+  // Delaware veil-piercing run the first was the heading on the memo and the
+  // .docx while the plan had already named the matter and was using that name
+  // in the sidebar.
+  const namedShell = appendCoverageDisclosures(
+    null, [], [], undefined, "Delaware", fullTextCapped.receipt, "Delaware LLC veil-piercing exposure",
+  );
+  invariant("a status-only memo takes the name alignment gave the matter",
+    namedShell?.title, "Delaware LLC veil-piercing exposure");
+  const unnamedShell = appendCoverageDisclosures(
+    null, [], [], undefined, "Delaware", fullTextCapped.receipt,
+  );
+  invariant("…and falls back when alignment named nothing",
+    unnamedShell?.title, "Research status and unresolved issues");
+  invariant("a blank name is not a name",
+    appendCoverageDisclosures(null, [], [], undefined, "Delaware", fullTextCapped.receipt, "   ")?.title,
+    "Research status and unresolved issues");
+  // A drafted memo keeps its own title: synthesis named the document, and that
+  // is more specific than the matter label.
+  invariant("a memo that already has a title keeps it",
+    appendCoverageDisclosures(
+      { title: "Yellowstone Timing", paragraphs: [] }, [], [], undefined, "New York",
+      fullTextCapped.receipt, "Some other matter name",
+    )?.title,
+    "Yellowstone Timing");
 }

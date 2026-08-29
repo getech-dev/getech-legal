@@ -462,7 +462,7 @@ export async function POST(req: Request): Promise<Response> {
     // Retain only the draft title in this fallback; its unverified paragraphs do
     // not re-enter the response.
     const backfillBase = verifiedMemo ?? (synthesis.memo ? { ...synthesis.memo, paragraphs: [] } : undefined);
-    const completeMemo = appendMissingVerifiedFindings(backfillBase, retained.findings);
+    const completeMemo = appendMissingVerifiedFindings(backfillBase, retained.findings, alignment?.matterTitle);
     const answeredIssueIds = new Set([
       ...retained.findings.map((finding) => finding.issueId).filter((id): id is string => Boolean(id)),
       ...(completeMemo?.paragraphs.flat().map((proposition) => proposition.issueId).filter((id): id is string => Boolean(id)) ?? []),
@@ -477,6 +477,7 @@ export async function POST(req: Request): Promise<Response> {
       // rather than dropped: the alternative is a memo that reads as the whole
       // of the available law while the run knows it is not.
       retrieval.citationGraph,
+      alignment?.matterTitle,
     );
     const memoEntailmentDropped = memoPropositions
       .map((proposition, index) => ({

@@ -46,6 +46,7 @@ function materiallyRepresents(existing: MemoProposition, finding: Finding): bool
 export function appendMissingVerifiedFindings(
   memo: Memo | undefined | null,
   findings: readonly Finding[],
+  matterTitle?: string,
 ): Memo | undefined {
   if (!memo && findings.length === 0) return undefined;
   // The synthesis model may responsibly decline to draft a memo shell when
@@ -53,7 +54,15 @@ export function appendMissingVerifiedFindings(
   // disappear merely because that optional shell is absent. Start a neutral
   // shell and backfill only the bounded, high-impact categories below; the
   // coverage disclosure then identifies everything the run did not resolve.
-  const base = memo ?? { title: "Verified research findings", paragraphs: [] };
+  // Named by alignment when synthesis declined to name it. "Verified research
+  // findings" fits every matter equally, which is what makes it useless as a
+  // title: on a Delaware veil-piercing run it was the heading on the memo and
+  // on the .docx, while the plan had already produced a real name for the
+  // matter and was using it in the sidebar. Alignment writes matterTitle for
+  // exactly this purpose, in the same call that builds the plan, so it costs
+  // nothing to prefer it here.
+  const shellTitle = matterTitle?.trim() || "Verified research findings";
+  const base = memo ?? { title: shellTitle, paragraphs: [] };
   const surviving = base.paragraphs.flat();
   // Backfill only high-impact categories whose disappearance changes the
   // practical answer. A missing governing rule is just as consequential as a
@@ -214,6 +223,7 @@ export function appendCoverageDisclosures(
   answeredIssueIds?: ReadonlySet<string>,
   forum?: string,
   citationGraph?: CitationGraphReceipt,
+  matterTitle?: string,
 ): Memo | undefined {
   const limitations: MemoProposition[] = coverage
     .filter((issue) => issue.status !== "covered" || (answeredIssueIds && !answeredIssueIds.has(issue.issueId)))
@@ -288,6 +298,11 @@ export function appendCoverageDisclosures(
   // has no place to show the repository failure or the mandatory final caveat.
   // The shell deliberately contains no substantive proposition and no source
   // ids, so it cannot convert missing evidence into asserted law.
-  const base = memo ?? { title: "Research status and unresolved issues", paragraphs: [] };
+  // Same reasoning as the shell in appendMissingVerifiedFindings: a status-only
+  // memo still concerns a specific matter, and alignment has already named it.
+  const base = memo ?? {
+    title: matterTitle?.trim() || "Research status and unresolved issues",
+    paragraphs: [],
+  };
   return { ...base, paragraphs: [...base.paragraphs, limitations] };
 }
