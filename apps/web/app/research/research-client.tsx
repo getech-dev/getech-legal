@@ -35,7 +35,7 @@ import type { NumberedProposition } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
 import type { RunRecord } from './runs-store'
-import type { AlignmentAction, AlignmentPlan, AlignmentTurnResponse, ResearchConversationMessage } from '@getech/research/alignment/types'
+import type { AlignmentPlan, AlignmentTurnResponse, ResearchConversationMessage } from '@getech/research/alignment/types'
 import type { LegalSystem } from '@getech/research/legal-system'
 import {
   getClock,
@@ -220,18 +220,6 @@ function AssistantMessage({ text }: { text: string }) {
 }
 
 /** A failure on our side, phrased the same way as a server precondition. */
-const GO_AHEAD = [
-  'continue',
-  'proceed',
-  'begin',
-  'go ahead',
-  'do it',
-  'start',
-  'start the research',
-  'research it',
-  'carry on',
-]
-
 function problemFromClient(e: unknown): ResearchProblem {
   const message = e instanceof Error ? e.message : ''
   if (/proposed plan appeared to add a legal authority/i.test(message)) {
@@ -452,11 +440,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const [saving, setSaving] = useState(false)
   const [alignment, setAlignment] = useState<AlignmentPlan | null>(null)
   const [pendingQuestion, setPendingQuestion] = useState('')
-  const [pendingInstruction, setPendingInstruction] = useState('')
   const [pendingFollowUps, setPendingFollowUps] = useState<string[]>([])
   const [assistantReplies, setAssistantReplies] = useState<string[]>([])
   const [approvalToken, setApprovalToken] = useState<string | null>(null)
-  const [alignmentAction, setAlignmentAction] = useState<AlignmentAction | null>(null)
   const [pendingRecordId, setPendingRecordId] = useState<string | null>(null)
   const [pendingRecordAt, setPendingRecordAt] = useState<number | null>(null)
   const [historyLoaded, setHistoryLoaded] = useState(false)
@@ -711,11 +697,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setQuestion('')
     setAlignment(null)
     setPendingQuestion('')
-    setPendingInstruction('')
     setPendingFollowUps([])
     setAssistantReplies([])
     setApprovalToken(null)
-    setAlignmentAction(null)
     setPendingRecordId(null)
     setPendingRecordAt(null)
     setAttachments([])
@@ -802,11 +786,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       }
     }
     setPendingQuestion(submittedQuestion)
-    setPendingInstruction(instruction)
     setQuestion('')
     setAlignment(null)
     setApprovalToken(null)
-    setAlignmentAction(null)
     setStage('aligning')
     setProblem(null)
     const continuingCompletedRun = Boolean(active?.survey || active?.brief)
@@ -859,7 +841,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       const nextReplies = [...conversationReplies, data.message.text]
       setAssistantReplies(nextReplies)
       setApprovalToken(data.approvalToken ?? null)
-      setAlignmentAction(data.action)
       const alignedRecord: RunRecord = { ...pendingRecord, revision: nextRevision(), alignment: data.plan, assistantReplies: nextReplies, alignmentAction: data.action }
       persist([alignedRecord, ...runs.filter((item) => item.id !== meta.id)])
       saveRecord(alignedRecord)
@@ -1004,13 +985,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       setPendingRecordId(record.id)
       setPendingRecordAt(record.at)
       setPendingQuestion(record.question)
-      setPendingInstruction(record.followUps?.length
-        ? `${record.question}\n\nAdditional context from the user:\n${record.followUps.join('\n')}`
-        : record.question)
       setPendingFollowUps(record.followUps ?? [])
       setAssistantReplies(record.assistantReplies ?? [])
       setApprovalToken(null)
-      setAlignmentAction(record.alignmentAction ?? null)
       setAlignment(record.alignment ?? null)
       setOutputStructure(record.outputStructure ?? outputStructure)
       setStage('idle')
@@ -1039,11 +1016,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           setQuestion('')
           setAlignment(null)
           setPendingQuestion('')
-          setPendingInstruction('')
           setPendingFollowUps([])
           setAssistantReplies([])
           setApprovalToken(null)
-          setAlignmentAction(null)
           setPendingRecordId(null)
           setPendingRecordAt(null)
           setAttachments([])
@@ -1060,13 +1035,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         setPendingRecordId(record.id)
         setPendingRecordAt(record.at)
         setPendingQuestion(record.question)
-        setPendingInstruction(record.followUps?.length
-          ? `${record.question}\n\nAdditional context from the user:\n${record.followUps.join('\n')}`
-          : record.question)
         setPendingFollowUps(record.followUps ?? [])
         setAssistantReplies(record.assistantReplies ?? [])
         setApprovalToken(null)
-        setAlignmentAction(record.alignmentAction ?? null)
         setAlignment(record.alignment ?? null)
         setOutputStructure(record.outputStructure ?? outputStructure)
         setStage('idle')
@@ -1103,19 +1074,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   // must be nothing but a go-ahead. A long reply that happens to contain "go
   // ahead" must never launch a run, and "yes, but change the jurisdiction first"
   // is a correction, not a confirmation.
-  function confirmsResearch(text: string): boolean {
-    const value = text.trim().toLowerCase().replace(/[.!]+$/, '')
-    if (!value || value.length > 40) return false
-    const opensWithYes = /^(?:yes|yeah|yep|yup|ok|okay|sure|alright|absolutely)\b/.test(value)
-    const rest = value
-      .replace(/^(?:yes|yeah|yep|yup|ok|okay|sure|alright|absolutely)\b/, '')
-      .replace(/\bplease\b/g, '')
-      .replace(/[\s,]+/g, ' ')
-      .trim()
-    if (!rest) return opensWithYes
-    return GO_AHEAD.includes(rest)
-  }
-
   function retryActiveResearch(record: RunRecord) {
     if (!record.alignment) {
       void ask(record.question)
@@ -1217,6 +1175,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
           void alignQuestion(data.researchInstruction, matter, followUps, false, replies, currentActive.alignment, currentActive.id)
           return
         }
+        // Falls through: no plan is pending on a completed run, so a reply that
+        // does not commission research is simply an answer about the memo.
       } else {
         const meta = pendingRecordId && pendingRecordAt ? { id: pendingRecordId, at: pendingRecordAt } : newRecordMeta()
         const originalMatter = pendingQuestion || message
@@ -1234,17 +1194,25 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         setPendingRecordId(meta.id)
         setPendingRecordAt(meta.at)
         setPendingQuestion(originalMatter)
-        setPendingInstruction(data.researchInstruction ?? originalMatter)
         setPendingFollowUps(followUps)
         setAssistantReplies(replies)
         setResearchUrl(meta.id)
         persist([record, ...runs.filter((item) => item.id !== meta.id)])
         saveRecord(record)
         if (data.researchReady && data.researchInstruction) {
-          // Reuse the preflight record created in this same tick. React state
-          // has not committed pendingRecordId yet, and creating a second meta
-          // here leaves an orphan duplicate in account history.
-          void alignQuestion(data.researchInstruction, originalMatter, followUps, false, replies, undefined, undefined, meta)
+          // Launch once a plan is already on screen. The lawyer has seen it and
+          // has now said something the model reads as commissioning the work,
+          // so re-rendering the same plan and asking again is the loop this
+          // replaced. Alignment still runs — a reply may refine the plan as
+          // well as approve it — and it still stops on action "clarify", so
+          // launching is gated on a plan that does not need more from them.
+          //
+          // With no plan yet, nothing has been approved: show it and wait.
+          const planAlreadyShown = Boolean(alignment)
+          void alignQuestion(
+            data.researchInstruction, originalMatter, followUps, planAlreadyShown,
+            replies, planAlreadyShown ? alignment ?? undefined : undefined, undefined, meta,
+          )
           return
         }
       }
@@ -1267,28 +1235,17 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     const next = question.trim()
     if (!next) return
     if (pendingQuestion && alignment) {
-      const followUps = [...pendingFollowUps, next]
-      if (alignmentAction !== 'clarify' && confirmsResearch(next)) {
-        setPendingFollowUps(followUps)
-        setQuestion('')
-        if (approvalToken) {
-          void ask(
-            pendingInstruction || pendingQuestion,
-            alignment,
-            attachmentIds,
-            followUps,
-            approvalToken,
-            assistantReplies,
-          )
-        } else {
-          // Approval tokens are deliberately short-lived and are not persisted.
-          // A plain-language confirmation after a reload should refresh the
-          // approval and continue, not expose a workflow button or reinterpret
-          // “Yes, continue” as a new legal question.
-          void alignQuestion(pendingInstruction || pendingQuestion, pendingQuestion, pendingFollowUps, true)
-        }
-        return
-      }
+      // Every reply goes to the model. A word list used to decide here whether
+      // the answer meant "go", and it did not recognise "Yes, begin the
+      // research." — which strips to "begin the research", while the list held
+      // "begin" and "start the research". The reply was then treated as a new
+      // legal question, producing another plan and another "would you like me
+      // to begin?", with no way out of the loop.
+      //
+      // That list arrived in the same commit that removed the server-side
+      // pattern veto on researchReady, so the matching moved from the server to
+      // the browser rather than going away. The model already reports whether
+      // research has been commissioned; nothing here should overrule it.
       void continueConversation(next)
       return
     }
@@ -1319,11 +1276,9 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     setProblem(null)
     setQuestion(pendingQuestion)
     setPendingQuestion('')
-    setPendingInstruction('')
     setPendingFollowUps([])
     setAssistantReplies([])
     setApprovalToken(null)
-    setAlignmentAction(null)
     requestAnimationFrame(() => askRef.current?.focus())
   }
 
