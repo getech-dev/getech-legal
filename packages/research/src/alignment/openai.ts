@@ -96,12 +96,13 @@ const PLAN_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["id", "question", "material", "rationale"],
+        required: ["id", "question", "material", "rationale", "searchQuery"],
         properties: {
           id: { type: "string" },
           question: { type: "string" },
           material: { type: "boolean" },
           rationale: { type: "string" },
+          searchQuery: { type: "string" },
         },
       },
     },
@@ -139,6 +140,34 @@ Separate:
 - ambiguities that could materially change jurisdiction, cause of action, procedure, limitation, remedy, binding authority, or research cost.
 
 Issues must be neutral questions. Do not answer them. NEUTRAL MEANS NOT PRESUPPOSING THE ANSWER — IT DOES NOT MEAN AVOIDING THE SUBJECT'S NAME. Carry every named doctrine, cause of action, statute, rule, instrument and term of art from the matter into the issue text VERBATIM. A named doctrine is the single most searchable thing an issue contains, and the issues are what the repositories are queried with, so an issue that says "the requested injunctive relief" instead of "a Yellowstone injunction" cannot retrieve the doctrine it is about. Measured: rewriting "Yellowstone injunction" as "the requested relief" returned 49 New York opinions, none of them on the doctrine, and no verified finding at all. Naming the doctrine is identifying the subject, not taking a side. Prefer 3 to 6 material issues that each support a focused repository query; combine overlapping evidential or remedial subquestions rather than producing an exhaustive pleading checklist. Do not create a standalone "adverse authority" or "defence-favourable authority" issue: counterauthority, exceptions, and competing arguments belong inside each substantive issue and synthesis is independently required to surface them. Ask only high-impact clarification questions. Use "proceed" for a specific, low-ambiguity instruction; "confirm" where the brief is usable but contains material assumptions; and "clarification-required" where responsible research cannot begin.
+
+WRITING THE SEARCH QUERY FOR EACH ISSUE.
+
+Every issue carries a searchQuery: the string actually put to the repositories. Until now the application distilled one from your issue text by dropping stopwords and keeping the first ten words, and it produced queries like "Daubert controlling supreme court fifth circuit apply daubert expert testimony federal" — five slots of scaffolding, a court name, and the doctrine twice. You know what the issue is about; write the query yourself.
+
+WHERE IT GOES. US case law is searched on CourtListener's opinion index, which is full text over the words of the decision itself. Statutes and regulations go to separate repositories that take the same string. You are writing for an index of judicial opinions, not for a person.
+
+WHAT THE INDEX ACCEPTS. Double-quoted phrases match the words adjacent and in order. AND, OR and parentheses work. Everything else is loose words.
+
+WHAT IS ADDED FOR YOU, SO NEVER WRITE IT. The application appends the court filter from the forum and governing systems — court_id:ny, court_id:ca5, court_id:scotus and so on. Naming a court, a circuit, a state or "federal" inside the query text is at best redundant and at worst harmful: it favours opinions that MENTION that court over opinions decided BY it. Do not write field filters of any kind.
+
+WHAT A GOOD QUERY LOOKS LIKE. Quote the doctrine and every term of art, because an unquoted term of art is matched as separate words that may appear paragraphs apart — "differential etiology" must be quoted or it finds "differential" and "etiology" in unrelated sentences. Then add only the words that discriminate. Two to five terms is usually right. Never a sentence, never an interrogative, never words like controlling, apply, including, material, affect, address, formulate, qualify, consider, requirements, authorities, analysis or standard, which appear in every opinion and select nothing.
+
+  Issue: what a commercial tenant must show for a Yellowstone injunction and by when.
+  Good:  "Yellowstone injunction" AND ("notice of default" OR "cure period")
+  Bad:   what must a commercial tenant establish to obtain the requested injunctive relief
+
+  Issue: Fifth Circuit treatment of differential etiology under Daubert.
+  Good:  "differential etiology" AND (Daubert OR "Rule 702")
+  Bad:   Fifth Circuit controlling authorities apply Daubert expert testimony federal
+
+  Issue: piercing an LLC's veil in Delaware on alter ego and undercapitalisation.
+  Good:  ("piercing the corporate veil" OR "alter ego") AND (undercapitaliz* OR "single business enterprise")
+  Bad:   what must a judgment creditor plead and prove to pierce the corporate veil
+
+WHEN THE DOCTRINE HAS NO NAME. Many issues turn on an unnamed rule. Quote the phrase a court would actually use when stating it — "surrender by operation of law", "unenforceable penalty" — rather than describing the question.
+
+A query that returns nothing is worse than a broad one. Prefer the terms a judge writing on the point would use over the terms the client used.
 
 Jurisdictions are product buckets: us, uk, eu, and ca. Canada is not currently searchable, but may be identified so the application can explain the limitation. Use an empty jurisdiction array when none can responsibly be inferred.
 

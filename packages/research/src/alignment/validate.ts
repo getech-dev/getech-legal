@@ -152,6 +152,36 @@ function facts(value: unknown, origin: AlignmentFact["origin"]): AlignmentFact[]
   );
 }
 
+/**
+ * The model's query for one issue, or "" when it did not give a usable one.
+ *
+ * FAILS OPEN in every direction. A missing, empty, non-string or absurdly long
+ * value returns "", and the engine then distils the issue text as it always
+ * did. A model that cannot write a query must cost the run a worse query, never
+ * the issue.
+ *
+ * Field filters are stripped rather than rejected. The application appends the
+ * court filter itself from the forum and governing systems, so a court_id the
+ * model wrote as well would either duplicate that or fight it, and a filter on
+ * a field this index does not have would return nothing at all. Silently
+ * dropping the filter leaves a query that still searches for the right words.
+ */
+function searchQuery(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const cleaned = value
+    .replace(/[a-z_]+:\s*\S+/gi, " ")
+    .replace(/\s+(?:AND|OR)\s*$/i, "")
+    .replace(/^\s*(?:AND|OR)\s+/i, "")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  // An unbalanced quote or bracket would be sent verbatim and match nothing.
+  const balanced = (cleaned.match(/"/g)?.length ?? 0) % 2 === 0 &&
+    (cleaned.match(/\(/g)?.length ?? 0) === (cleaned.match(/\)/g)?.length ?? 0);
+  if (!balanced) return "";
+  return cleaned.length >= 3 && cleaned.length <= 400 ? cleaned : "";
+}
+
 function issues(value: unknown): AlignmentIssue[] {
   if (!Array.isArray(value)) return [];
   const parsed = idsUnique(
@@ -162,6 +192,7 @@ function issues(value: unknown): AlignmentIssue[] {
         question: `${text(item.question, "issue question", 499).replace(/\?+$/, "")}?`,
         material: item.material !== false,
         rationale: text(item.rationale, "issue rationale", 500),
+        searchQuery: searchQuery(item.searchQuery),
       };
     }),
     "issue",

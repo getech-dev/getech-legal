@@ -63,6 +63,17 @@ export type AlignmentIssue = {
   question: string;
   material: boolean;
   rationale: string;
+  /**
+   * The query to put to the case index for this issue, written by the model.
+   *
+   * Empty when alignment did not supply one, which is not an error: the engine
+   * falls back to distilling the issue text itself. That fallback is the path
+   * that produced "Daubert controlling supreme court fifth circuit apply
+   * daubert expert testimony federal" — half of it scaffolding, half of it a
+   * court name the query was already filtered to — which is why a model that
+   * knows what the index is gets first refusal.
+   */
+  searchQuery?: string;
 };
 
 export type AlignmentAmbiguity = {

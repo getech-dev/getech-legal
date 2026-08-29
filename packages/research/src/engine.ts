@@ -851,7 +851,13 @@ function routedQueries(
 
 const MAX_QUERIES_PER_ISSUE = 3;
 
-export type RetrievalIssue = { id: string; question: string; material?: boolean };
+export type RetrievalIssue = {
+  id: string;
+  question: string;
+  material?: boolean;
+  /** The query alignment wrote for this issue. Empty means "distil it yourself". */
+  searchQuery?: string;
+};
 
 type QueryUnit = { issueId: string; issueIds?: string[]; question: string; query: string };
 
@@ -1759,10 +1765,19 @@ export function allocateIssueQueries(
   querySlots: number,
   jurisdictions: readonly Jurisdiction[] = [],
 ): QueryUnit[] {
-  const candidates = issues.map((issue) => ({
-    issue,
-    queries: searchQueries(expandQuery(issue.question, jurisdictions), MAX_QUERIES_PER_ISSUE),
-  }));
+  // Alignment's own query leads, when it wrote one. It knows what the issue is
+  // about and has been told what the index accepts; distillation is a
+  // reconstruction of that from the issue's prose and is only as good as a
+  // stopword list. The distilled phrasings still follow it, so a query the
+  // model got too narrow is not the run's only attempt.
+  const candidates = issues.map((issue) => {
+    const distilled = searchQueries(expandQuery(issue.question, jurisdictions), MAX_QUERIES_PER_ISSUE);
+    const authored = issue.searchQuery?.trim();
+    return {
+      issue,
+      queries: authored ? [authored, ...distilled].slice(0, MAX_QUERIES_PER_ISSUE) : distilled,
+    };
+  });
   const units: QueryUnit[] = [];
   for (let round = 0; round < MAX_QUERIES_PER_ISSUE && units.length < querySlots; round++) {
     const pass = round === 0 ? candidates : [...candidates].reverse();

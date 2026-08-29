@@ -949,6 +949,61 @@ export async function run(): Promise<void> {
       "Davis v. United States, 512 U.S. 452 (1994)",
     ],
   );
+  group("The model writes the query; distillation is the fallback");
+  // Distillation reconstructs a query from the issue's prose with a stopword
+  // list, and on a Fifth Circuit Daubert issue it produced "Daubert controlling
+  // supreme court fifth circuit apply daubert expert testimony federal": five
+  // slots of scaffolding, a court name the query was already filtered to, and
+  // the doctrine twice. Alignment knows what the issue is about and has been
+  // told what the index accepts, so its query leads.
+  const authored = allocateIssueQueries([{
+    id: "issue-1",
+    question: "How has the Fifth Circuit evaluated differential etiology under Daubert?",
+    material: true,
+    searchQuery: '"differential etiology" AND (Daubert OR "Rule 702")',
+  }], 1, ["us"]);
+  invariant("the authored query is the one issued",
+    authored[0]?.query, '"differential etiology" AND (Daubert OR "Rule 702")');
+  invariantTrue("…and it still gets the forum's court filter",
+    /court_id:ca5/.test(providerQuery("courtlistener", authored[0]!, "Fifth Circuit", ["us-fed"], "")));
+
+  const distilledOnly = allocateIssueQueries([{
+    id: "issue-1",
+    question: "How has the Fifth Circuit evaluated differential etiology under Daubert?",
+    material: true,
+  }], 1, ["us"]);
+  invariantTrue("no authored query means the run still searches",
+    (distilledOnly[0]?.query ?? "").length > 0);
+
+  // Everything the model can get wrong must cost a worse query, never the issue.
+  const failsOpen = (raw: unknown, why: string) => {
+    const plan = validateAlignmentPlan({
+      matterTitle: "T", understanding: "u", jurisdictions: ["us"], governingSystems: ["us-fed"],
+      forum: null, suppliedFacts: [], assumptions: [], namedAuthorities: [],
+      proposedIssues: [{ id: "issue-1", question: "Q?", material: true, rationale: "r", searchQuery: raw }],
+      exclusions: [], ambiguities: [], recommendation: "proceed",
+    });
+    invariant(why, plan.proposedIssues[0]?.searchQuery, "");
+  };
+  failsOpen(undefined, "a missing query falls back to distillation");
+  failsOpen(42, "a non-string query falls back");
+  failsOpen('"unbalanced AND Daubert', "an unbalanced quote falls back rather than matching nothing");
+  failsOpen('(Daubert AND "Rule 702"', "an unbalanced bracket falls back");
+
+  // The application appends the court filter itself, so a filter the model
+  // wrote as well would duplicate it or fight it.
+  const stripped = validateAlignmentPlan({
+    matterTitle: "T", understanding: "u", jurisdictions: ["us"], governingSystems: ["us-fed"],
+    forum: null, suppliedFacts: [], assumptions: [], namedAuthorities: [],
+    proposedIssues: [{
+      id: "issue-1", question: "Q?", material: true, rationale: "r",
+      searchQuery: 'court_id:ca5 AND "differential etiology"',
+    }],
+    exclusions: [], ambiguities: [], recommendation: "proceed",
+  }).proposedIssues[0]?.searchQuery;
+  invariantTrue("a field filter the model wrote is stripped, not obeyed",
+    !/court_id/.test(stripped ?? "") && /"differential etiology"/.test(stripped ?? ""));
+
   group("A named doctrine reaches the repository");
   // Measured on a live New York run: the plan rewrote "Yellowstone injunction"
   // as "the requested injunctive relief", the phrase lexicon supplied the
