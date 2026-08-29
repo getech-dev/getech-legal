@@ -26,9 +26,24 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
+/** Seven days. A lawyer working a matter over a week should not meet a login. */
+const DEFAULT_SESSION_HOURS = 24 * 7
+/**
+ * Thirty days, and the ceiling exists on purpose.
+ *
+ * The old ceiling was 24 hours, so PILOT_SESSION_HOURS=168 silently became 24
+ * and the setting looked applied while nothing changed. A cap that quietly
+ * overrides configuration is worse than a lower cap that refuses it, so this
+ * one is far enough above the default to be a real backstop rather than a
+ * surprise — a session is still a bearer credential and must expire.
+ */
+const MAX_SESSION_HOURS = 24 * 30
+
 function sessionHours(): number {
-  const configured = Number(process.env.PILOT_SESSION_HOURS ?? 8)
-  return Number.isFinite(configured) ? Math.min(24, Math.max(1, configured)) : 8
+  const configured = Number(process.env.PILOT_SESSION_HOURS ?? DEFAULT_SESSION_HOURS)
+  return Number.isFinite(configured)
+    ? Math.min(MAX_SESSION_HOURS, Math.max(1, configured))
+    : DEFAULT_SESSION_HOURS
 }
 
 export async function createSession(userId: string): Promise<void> {
