@@ -970,6 +970,23 @@ export async function run(): Promise<void> {
   // Written for a case index, and only a case index. Sent verbatim to eCFR on a
   // live run it answered HTTP 400, and the Federal Register returned nothing,
   // where the same issue as prose had returned results before.
+  // Each index gets the query written for it. govinfo ORs its terms, so the
+  // FLSA run's prose returned the Coast Guard's organisation statute among 45
+  // results and nothing from 29 CFR part 541.
+  const routed = allocateIssueQueries([{
+    id: "issue-1",
+    question: "What does the administrative exemption require?",
+    material: true,
+    searchQuery: '"administrative exemption" AND "salary basis"',
+    statuteQuery: "29 CFR 541.200",
+  }], 1, ["us"])[0]!;
+  invariantTrue("the case index gets the case query",
+    providerQuery("courtlistener", routed, "", ["us-fed"], "").includes('"administrative exemption"'));
+  invariant("govinfo gets the statute query, not the case one",
+    providerQuery("govinfo", routed, "", ["us-fed"], ""), "29 CFR 541.200");
+  invariant("eCFR likewise", providerQuery("ecfr", routed, "", ["us-fed"], ""), "29 CFR 541.200");
+  invariant("and the Federal Register", providerQuery("federalregister", routed, "", ["us-fed"], ""), "29 CFR 541.200");
+
   invariant("a statute repository gets prose, not boolean syntax",
     providerQuery("ecfr", authored[0]!, "Fifth Circuit", ["us-fed"], ""),
     "How has the Fifth Circuit evaluated differential etiology under Daubert?");

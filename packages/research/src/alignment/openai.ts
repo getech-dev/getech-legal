@@ -96,13 +96,14 @@ const PLAN_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["id", "question", "material", "rationale", "searchQuery"],
+        required: ["id", "question", "material", "rationale", "searchQuery", "statuteQuery"],
         properties: {
           id: { type: "string" },
           question: { type: "string" },
           material: { type: "boolean" },
           rationale: { type: "string" },
           searchQuery: { type: "string" },
+          statuteQuery: { type: "string" },
         },
       },
     },
@@ -168,6 +169,22 @@ WHAT A GOOD QUERY LOOKS LIKE. Quote the doctrine and every term of art, because 
 WHEN THE DOCTRINE HAS NO NAME. Many issues turn on an unnamed rule. Quote the phrase a court would actually use when stating it — "surrender by operation of law", "unenforceable penalty" — rather than describing the question.
 
 A query that returns nothing is worse than a broad one. Prefer the terms a judge writing on the point would use over the terms the client used.
+
+AND A SECOND QUERY FOR THE STATUTE AND REGULATION REPOSITORIES.
+
+Every issue also carries a statuteQuery. These are different indexes with different appetites and the case query is wrong for them.
+
+  govinfo (the US Code, Public Laws, Statutes at Large) ORs every term it is given. Hand it a sentence and it matches any document sharing one ordinary word with your question. Measured on a Fair Labor Standards Act exemption run: the issue prose returned 45 statute and regulation results, none about the exemption, including the Coast Guard's organisation statute and an aviation-insurance provision.
+  eCFR and the Federal Register take a plain full-text string, not booleans.
+
+So statuteQuery is SHORT — two to six words, no operators, no quotes, no question mark, no sentence. Write what a lawyer would type into a code index:
+
+  the citation itself when the matter names or implies one: 29 CFR 541.200 · 11 USC 365 · 29 USC 213
+  otherwise the statutory term of art: administrative exemption salary basis · rejection unexpired lease · proportionate responsibility
+
+Prefer the citation. A part or section number is the highest-signal thing these indexes hold, and the Code's own vocabulary beats the client's — it says "reject" where a client says "disclaim", "exempt employee" where a client says "salaried".
+
+Give the section number even when you are not certain of the subsection: 29 CFR 541 is a good query and 29 CFR 541.200(a)(3) is a guess. NEVER invent a citation to fill the field — if the matter turns on no identifiable provision, use the term of art instead, and if it is purely case law, return an empty string rather than a made-up section.
 
 Jurisdictions are product buckets: us, uk, eu, and ca. Canada is not currently searchable, but may be identified so the application can explain the limitation. Use an empty jurisdiction array when none can responsibly be inferred.
 

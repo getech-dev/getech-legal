@@ -182,6 +182,30 @@ function searchQuery(value: unknown): string {
   return cleaned.length >= 3 && cleaned.length <= 400 ? cleaned : "";
 }
 
+/**
+ * The statute-index query: short, unquoted, no operators.
+ *
+ * govinfo ORs its terms, so length is the enemy — every extra word widens the
+ * match. Anything sentence-shaped, or carrying the boolean syntax the case
+ * index wants, is rejected back to "" and the issue prose is used instead. That
+ * is no worse than the behaviour this replaces.
+ */
+function statuteQuery(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const cleaned = value
+    .replace(/[a-z_]+:\s*\S+/gi, " ")
+    .replace(/["()]/g, " ")
+    .replace(/(?:^| )(?:AND|OR|NOT)(?= |$)/g, " ")
+    .replace(/[?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  // Ten words is already generous for an index that ORs them.
+  const words = cleaned.split(" ");
+  if (words.length > 10) return "";
+  return cleaned.length >= 3 && cleaned.length <= 120 ? cleaned : "";
+}
+
 function issues(value: unknown): AlignmentIssue[] {
   if (!Array.isArray(value)) return [];
   const parsed = idsUnique(
@@ -193,6 +217,7 @@ function issues(value: unknown): AlignmentIssue[] {
         material: item.material !== false,
         rationale: text(item.rationale, "issue rationale", 500),
         searchQuery: searchQuery(item.searchQuery),
+        statuteQuery: statuteQuery(item.statuteQuery),
       };
     }),
     "issue",

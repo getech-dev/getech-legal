@@ -74,6 +74,16 @@ export type AlignmentIssue = {
    * knows what the index is gets first refusal.
    */
   searchQuery?: string;
+  /**
+   * The query for the STATUTE and REGULATION repositories, which want something
+   * different again: govinfo ORs every term it is given, so a sentence there
+   * matches any document sharing one common word. Measured on an FLSA run —
+   * 45 statute and regulation results, none of them about the exemption, and
+   * `14 U.S.C. § 102` (Coast Guard) among them.
+   *
+   * Empty falls back to the issue prose, which is what produced that result.
+   */
+  statuteQuery?: string;
 };
 
 export type AlignmentAmbiguity = {

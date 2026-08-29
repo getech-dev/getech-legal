@@ -857,6 +857,8 @@ export type RetrievalIssue = {
   material?: boolean;
   /** The query alignment wrote for this issue. Empty means "distil it yourself". */
   searchQuery?: string;
+  /** The short, unquoted query for the statute and regulation indexes. */
+  statuteQuery?: string;
 };
 
 type QueryUnit = {
@@ -875,6 +877,8 @@ type QueryUnit = {
    * so each provider gets the form it understands.
    */
   authored?: string;
+  /** Alignment's query for the statute and regulation indexes. */
+  authoredStatute?: string;
 };
 
 function issueIdsOf(unit: QueryUnit): string[] {
@@ -1712,9 +1716,13 @@ export function providerQuery(
   governing: readonly LegalSystem[] = [],
   matterContext = "",
 ): string {
-  // Statute and regulation repositories take prose, not boolean syntax, so they
-  // never see the authored query.
-  if (provider !== "courtlistener") return unit.query;
+  // The statute and regulation indexes get their OWN query, not the case one and
+  // not the issue prose. govinfo ORs every term it is handed, so a sentence
+  // matches any document sharing one ordinary word: measured on an FLSA
+  // exemption run, the prose returned the Coast Guard's organisation statute and
+  // an aviation-insurance provision among 45 results, and not one line of the
+  // regulation the question was actually about.
+  if (provider !== "courtlistener") return unit.authoredStatute || unit.query;
   // The matter-level context query is deliberately broad: it is what lets
   // persuasive authority from outside the forum's own hierarchy survive at all.
   // Narrowing it to the forum's courts would make every result on-hierarchy by
@@ -1727,7 +1735,12 @@ export function providerQuery(
   // explicit court references still define the retrieval hierarchy.
   const forums = resolveUsForums(`${forum} ${unit.question} ${matterContext}`.trim());
   const resolved = forums[0];
-  if (!resolved) return unit.query;
+  // No forum to field the query to, which is not a reason to throw away the
+  // query itself. This returned the raw issue prose and skipped searchableIssue
+  // entirely, so on any matter without a recognised US forum the model's
+  // authored query was written, validated, carried all the way here, and then
+  // silently dropped.
+  if (!resolved) return searchableIssue(unit, matterContext);
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
     const stateCourts = [...new Set(forums.flatMap((entry) => entry.state ? (STATE_COURTS[entry.state] ?? []) : []))];
     const issueQuery = searchableIssue(unit, matterContext);
@@ -1793,7 +1806,12 @@ export function allocateIssueQueries(
   // model got too narrow is not the run's only attempt.
   const candidates = issues.map((issue) => {
     const distilled = searchQueries(expandQuery(issue.question, jurisdictions), MAX_QUERIES_PER_ISSUE);
-    return { issue, queries: distilled, authored: issue.searchQuery?.trim() || undefined };
+    return {
+      issue,
+      queries: distilled,
+      authored: issue.searchQuery?.trim() || undefined,
+      authoredStatute: issue.statuteQuery?.trim() || undefined,
+    };
   });
   const units: QueryUnit[] = [];
   for (let round = 0; round < MAX_QUERIES_PER_ISSUE && units.length < querySlots; round++) {
@@ -1809,6 +1827,7 @@ export function allocateIssueQueries(
         // not a family of them, and the distilled phrasings behind it are what
         // give the issue a second and third attempt.
         authored: round === 0 ? candidate.authored : undefined,
+        authoredStatute: round === 0 ? candidate.authoredStatute : undefined,
       });
     }
   }
