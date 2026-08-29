@@ -112,8 +112,67 @@ export async function requireSession(): Promise<PilotSession> {
 
 export async function requireApiSession(): Promise<PilotSession | Response> {
   const session = await readSession()
-  if (!session) return Response.json({ error: 'Sign in to continue.' }, { status: 401 })
-  return session
+  if (session) return session
+  const local = await localDevSession()
+  if (local) return local
+  return Response.json({ error: 'Sign in to continue.' }, { status: 401 })
+}
+
+/**
+ * The single seeded identity a local instance runs as when auth is switched off.
+ *
+ * PILOT_AUTH_ENABLED=false was only ever half-honoured. Four routes read the
+ * flag and carried on; history and preferences required a session regardless
+ * and answered 401. A local instance therefore ran research fine and saved
+ * nothing, so every reload lost the conversation — which is not "auth disabled",
+ * it is auth disabled in some places. Those two routes are RIGHT to need an
+ * identity: every query they run is scoped by workspace_id and user_id, and
+ * there is no history without a user to own it. So the flag supplies one.
+ *
+ * TWO CONDITIONS, BOTH REQUIRED, AND NEITHER IS TRUE IN PRODUCTION. The flag
+ * must be explicitly off, and the build must not be a production build. In
+ * production PILOT_AUTH_ENABLED is 'true', so the first alone would do; the
+ * second exists so that a misconfigured deployment cannot reach this at all.
+ *
+ * The identity is the oldest active user of the workspace, not an invented one:
+ * a fabricated user id would write history rows that no real sign-in can ever
+ * read back, which looks like data loss the next time auth is on.
+ */
+async function localDevSession(): Promise<PilotSession | null> {
+  if (process.env.PILOT_AUTH_ENABLED === 'true') return null
+  if (process.env.NODE_ENV === 'production') return null
+  try {
+    const result = await database().query(
+      `select u.id as user_id, u.username, u.display_name, u.role,
+              w.id as workspace_id, w.slug as workspace_slug, w.storage_slug,
+              w.display_name as workspace_name, w.module_legal, w.module_admin,
+              w.daily_research_limit
+         from pilot_users u
+         join pilot_workspaces w on w.id = u.workspace_id
+        where u.status = 'active' and w.status in ('trial', 'active')
+        order by u.created_at
+        limit 1`,
+    )
+    const row = result.rows[0]
+    if (!row) return null
+    return {
+      sessionId: 'local-dev',
+      userId: row.user_id,
+      username: row.username,
+      displayName: row.display_name,
+      role: row.role,
+      workspaceId: row.workspace_id,
+      workspaceSlug: row.workspace_slug,
+      storageSlug: row.storage_slug,
+      workspaceName: row.workspace_name,
+      legalEnabled: row.module_legal,
+      adminEnabled: row.module_admin,
+      dailyResearchLimit: row.daily_research_limit,
+    }
+  } catch {
+    // No database, no local identity. The caller still gets its 401.
+    return null
+  }
 }
 
 export async function deleteSession(): Promise<void> {
