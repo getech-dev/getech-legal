@@ -1582,20 +1582,76 @@ const ISSUE_STOP_TERMS = new Set([
  * back empty. Prefer the reviewed legal phrases, fall back to the ranking terms,
  * and only use the sentence itself when the caller supplied its own query.
  */
-function searchableIssue(unit: QueryUnit): string {
+/**
+ * Named doctrines, as a lawyer writes them: Yellowstone, Zubulake, Daubert.
+ *
+ * Mid-sentence capitalisation is what separates the name of a doctrine from the
+ * vocabulary around it, and that name is the highest-signal term an issue holds
+ * — a lawyer researching Yellowstone relief searches "Yellowstone", not
+ * "irreparable harm". The first word is skipped because every sentence
+ * capitalises it, and jurisdictions are skipped because the sweep already
+ * fields its queries to the forum's courts.
+ */
+const NOT_A_DOCTRINE = new Set([
+  "new", "york", "texas", "california", "delaware", "florida", "illinois",
+  "appellate", "division", "supreme", "court", "department", "departments",
+  "what", "when", "how", "which", "who", "under", "does", "must", "may",
+]);
+
+function namedDoctrines(question: string): string[] {
+  const words = question.split(/\s+/);
+  const found: string[] = [];
+  for (const [index, raw] of words.entries()) {
+    if (index === 0) continue;
+    const word = raw.replace(/[^A-Za-z'-]/g, "");
+    if (word.length < 4 || !/^[A-Z][a-z]/.test(word)) continue;
+    if (NOT_A_DOCTRINE.has(word.toLowerCase())) continue;
+    if (!found.includes(word)) found.push(word);
+  }
+  return found.slice(0, 2);
+}
+
+function searchableIssue(unit: QueryUnit, matterContext = ""): string {
   if (unit.query !== unit.question) return unit.query;
   const expanded = expandQuery(unit.question, ["us"]);
   const legalPhrases = expanded.phrases.slice(0, 3);
+  // The MATTER is read as well as the issue. A plan can restate one issue
+  // without the doctrine's name while the matter says it plainly, and until now
+  // nothing downstream could recover it: this function saw the issue alone.
+  const named = (covered: readonly string[]): string[] =>
+    [...new Set([...namedDoctrines(unit.question), ...namedDoctrines(matterContext)])]
+      .filter((word) => !covered.some((phrase) => phrase.toLowerCase().includes(word.toLowerCase())))
+      .slice(0, 2);
   // Quoted, so the index matches the phrase rather than its words scattered
   // across an opinion. Both branches quote: a reviewed phrase is a phrase.
   if (legalPhrases.length > 0) {
-    return `(${legalPhrases.map((phrase) => `"${phrase}"`).join(" OR ")})`;
+    // The phrase list comes from a curated vocabulary, so a doctrine it does
+    // not know is invisible to it. Measured on a New York Yellowstone question:
+    // the phrases were "serious question to be tried", "irreparable harm" and
+    // "balance of convenience" — the generic injunction standard — and the word
+    // "Yellowstone" never reached CourtListener. 49 opinions came back, none on
+    // the doctrine, and nothing was verified. The name is OR'd back in rather
+    // than replacing the phrases, because the phrases are still what match a
+    // court stating the test.
+    const terms = [
+      ...legalPhrases.map((phrase) => `"${phrase}"`),
+      ...named(legalPhrases).map((word) => `"${word}"`),
+    ];
+    return `(${terms.join(" OR ")})`;
   }
   const distilled = expanded.rankingTerms
     .filter((term) => term.length > 3 && !ISSUE_STOP_TERMS.has(term.toLowerCase()))
     .slice(0, 10)
     .join(" ");
-  return distilled || unit.query;
+  // BOTH branches recover the doctrine, for the same reason both branches quote
+  // their phrases: the fallback runs precisely when the lexicon recognised
+  // nothing, which is exactly when an unrecognised doctrine is most likely to
+  // be the whole point of the issue. Prepended, so it leads the term list.
+  const recovered = named([]).filter(
+    (word) => !new RegExp(`\b${word}\b`, "i").test(distilled),
+  );
+  const withName = [...recovered, distilled].filter(Boolean).join(" ");
+  return withName || unit.query;
 }
 
 export function providerQuery(
@@ -1621,7 +1677,7 @@ export function providerQuery(
   if (!resolved) return unit.query;
   if (governing.includes("us-state") && !governing.includes("us-fed")) {
     const stateCourts = [...new Set(forums.flatMap((entry) => entry.state ? (STATE_COURTS[entry.state] ?? []) : []))];
-    const issueQuery = searchableIssue(unit);
+    const issueQuery = searchableIssue(unit, matterContext);
     return stateCourts.length
       ? `(${issueQuery}) AND (${stateCourts.map((id) => `court_id:${id}`).join(" OR ")})`
       : issueQuery;
@@ -1633,7 +1689,7 @@ export function providerQuery(
   // Alignment issues are written for a lawyer, not for an Elasticsearch case
   // index. On the first issue pass, replace the whole interrogative sentence
   // with the reviewed legal phrases discovered from that same issue.
-  const issueQuery = searchableIssue(unit);
+  const issueQuery = searchableIssue(unit, matterContext);
   const ids = [...new Set([
     "scotus",
     ...forums.flatMap((entry) => [

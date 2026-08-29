@@ -138,7 +138,7 @@ Separate:
 - assumptions you propose;
 - ambiguities that could materially change jurisdiction, cause of action, procedure, limitation, remedy, binding authority, or research cost.
 
-Issues must be neutral questions. Do not answer them. Prefer 3 to 6 material issues that each support a focused repository query; combine overlapping evidential or remedial subquestions rather than producing an exhaustive pleading checklist. Do not create a standalone "adverse authority" or "defence-favourable authority" issue: counterauthority, exceptions, and competing arguments belong inside each substantive issue and synthesis is independently required to surface them. Ask only high-impact clarification questions. Use "proceed" for a specific, low-ambiguity instruction; "confirm" where the brief is usable but contains material assumptions; and "clarification-required" where responsible research cannot begin.
+Issues must be neutral questions. Do not answer them. NEUTRAL MEANS NOT PRESUPPOSING THE ANSWER — IT DOES NOT MEAN AVOIDING THE SUBJECT'S NAME. Carry every named doctrine, cause of action, statute, rule, instrument and term of art from the matter into the issue text VERBATIM. A named doctrine is the single most searchable thing an issue contains, and the issues are what the repositories are queried with, so an issue that says "the requested injunctive relief" instead of "a Yellowstone injunction" cannot retrieve the doctrine it is about. Measured: rewriting "Yellowstone injunction" as "the requested relief" returned 49 New York opinions, none of them on the doctrine, and no verified finding at all. Naming the doctrine is identifying the subject, not taking a side. Prefer 3 to 6 material issues that each support a focused repository query; combine overlapping evidential or remedial subquestions rather than producing an exhaustive pleading checklist. Do not create a standalone "adverse authority" or "defence-favourable authority" issue: counterauthority, exceptions, and competing arguments belong inside each substantive issue and synthesis is independently required to surface them. Ask only high-impact clarification questions. Use "proceed" for a specific, low-ambiguity instruction; "confirm" where the brief is usable but contains material assumptions; and "clarification-required" where responsible research cannot begin.
 
 Jurisdictions are product buckets: us, uk, eu, and ca. Canada is not currently searchable, but may be identified so the application can explain the limitation. Use an empty jurisdiction array when none can responsibly be inferred.
 
@@ -201,10 +201,16 @@ export async function createAlignmentPlan(input: {
       },
     ],
     maxOutputTokens: 4_000,
-    // Alignment is structured issue-spotting, not substantive legal synthesis.
-    // Low effort is materially faster and leaves the deeper reasoning budget
-    // for the authority-backed research stages that follow.
-    effort: "low",
+    // Raised from "low". The old rationale was that alignment is structured
+    // issue-spotting and the reasoning budget belongs to the stages that follow.
+    // That undervalues what this step decides: the issues ARE the queries, so a
+    // plan is not a summary of the research, it is the whole of what the
+    // repositories will ever be asked. Measured on a New York Yellowstone
+    // question at low effort, the model read "issues must be neutral questions"
+    // as licence to write "the requested injunctive relief" in place of the
+    // doctrine's name — locally reasonable, and it cost the run every authority
+    // on the point. No amount of synthesis recovers evidence never retrieved.
+    effort: "medium",
     jsonSchema: { name: "legal_research_alignment", schema: PLAN_SCHEMA },
     timeoutMs: 30_000,
   });

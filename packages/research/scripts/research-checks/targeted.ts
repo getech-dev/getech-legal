@@ -949,6 +949,45 @@ export async function run(): Promise<void> {
       "Davis v. United States, 512 U.S. 452 (1994)",
     ],
   );
+  group("A named doctrine reaches the repository");
+  // Measured on a live New York run: the plan rewrote "Yellowstone injunction"
+  // as "the requested injunctive relief", the phrase lexicon supplied the
+  // GENERIC injunction standard instead, and the word Yellowstone never reached
+  // CourtListener. 49 opinions came back, none on the doctrine, nothing
+  // verified. The phrases are still right for matching a court stating the
+  // test — they just cannot be the whole query.
+  const yellowstoneIssue = {
+    issueId: "issue-1",
+    question: "What must a commercial tenant establish to obtain a Yellowstone injunction, and by when must the application be made?",
+    query: "What must a commercial tenant establish to obtain a Yellowstone injunction, and by when must the application be made?",
+  };
+  const namedQuery = providerQuery("courtlistener", yellowstoneIssue, "New York", ["us-state"], "");
+  invariantTrue("the doctrine's own name is searched for", /yellowstone/i.test(namedQuery));
+  invariantTrue("…alongside the phrases that match a court stating the test",
+    /serious question to be tried|irreparable harm/i.test(namedQuery));
+  invariantTrue("…and the query is still fielded to the forum's courts",
+    /court_id:ny/.test(namedQuery));
+
+  // The plan can drop the name from one issue while the matter still carries
+  // it. Before this, nothing downstream could recover it: query building saw
+  // the issue alone.
+  const strippedIssue = {
+    issueId: "issue-2",
+    question: "When must a commercial tenant apply for the requested relief in the sequence of an alleged default and a contractual opportunity to cure?",
+    query: "When must a commercial tenant apply for the requested relief in the sequence of an alleged default and a contractual opportunity to cure?",
+  };
+  invariantTrue("a doctrine the plan dropped is recovered from the matter",
+    /yellowstone/i.test(providerQuery("courtlistener", strippedIssue, "New York", ["us-state"],
+      "Research New York law on Yellowstone injunctions sought by commercial tenants.")));
+  invariantTrue("…and nothing is invented when the matter names no doctrine",
+    !/yellowstone/i.test(providerQuery("courtlistener", strippedIssue, "New York", ["us-state"],
+      "Research New York law on commercial lease disputes.")));
+  // A jurisdiction is not a doctrine, and the sweep already fields its queries
+  // to the forum's courts.
+  invariantTrue("a state's name is never mistaken for a doctrine",
+    !/"New"|"York"/.test(providerQuery("courtlistener", strippedIssue, "New York", ["us-state"],
+      "Research New York law on commercial lease disputes in New York.")));
+
   const texasSpoliation = expandQuery(
     "Research Texas premises liability, spoliation after CCTV was overwritten, and comparative responsibility.",
     ["us"],
