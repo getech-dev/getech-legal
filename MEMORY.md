@@ -4,6 +4,45 @@ Newest first. Format: what was decided / why / what was rejected and why.
 Never contradict an entry here without flagging it first.
 
 ---
+## 2026-08-30: one query language per index, and the local bench is missing a lane
+
+**The FLSA exemption matter, same question, before and after:**
+
+| | surveyed | verified | resting on |
+|---|---|---|---|
+| one prose query to every lane | 61 | 5 | 1 case, 0 regulations |
+| a query written for each index | 148 | 18 | 4 CFR sections, 3 cases, 1 Fed Reg |
+
+It now cites 29 CFR 541.200, .202, .602 and .700 — the exact set an independent
+web search identifies — with 1,472, 2,852 and 3,000 characters of section text
+behind them.
+
+**The principle is per-INDEX, not per-area, which is why it generalises.**
+CourtListener is full text over opinions and wants a quoted doctrine plus terms
+of art. govinfo ORs whatever it is handed, so it wants two to six high-signal
+words, ideally the citation. eCFR wants a section number. One string was going
+to all three, written for none of them.
+
+**Second principle: finding is not reading.** eCFR was absent from DEEPENERS
+while fetchCfrProvision sat unused in its own provider, so every regulation
+arrived as a ~280-character search blurb — enough to list, never enough to
+ground a proposition. That is why the first fixed run found the whole governing
+set and verified nothing.
+
+**THE LOCAL TEST BENCH IS MISSING THE STATE-LAW LANE.** `open_us_law_sections`
+has 0 rows locally and **2,221,177 in production** — 53 states, statutes,
+constitutions, regulations and court rules (ca 162k, ms 159k, tx 124k, wa 103k).
+Every local run's "US state statutes — Open US Law: empty" was a false negative,
+not an answer about the law. The Delaware veil-piercing run cited two Chancery
+cases and no statute while production holds 21,649 Delaware statute sections
+including the LLC Act. **Any state-law measurement taken locally is void until
+this is loaded.**
+
+*Also found:* `section_title` in production carries mojibake — `§ Â` plus a
+stray carriage return — UTF-8 read as latin-1 somewhere in the ingest.
+
+---
+
 ## 2026-08-29 (late): the statute sweep does not find the governing law
 
 **CORRECTS the entry that stood here for an hour.** I wrote that statutes and
