@@ -18,3 +18,7 @@ scripts/__pycache__/
 **/__pycache__/
 
 .memo-check.docx
+
+# Local Open US Law snapshot + DuckDB CLI. Large binaries, fetched with
+# scripts/fetch-open-us-law.mjs or copied from the VPS; never committed.
+.snapshot/

@@ -4,6 +4,44 @@ Newest first. Format: what was decided / why / what was rejected and why.
 Never contradict an entry here without flagging it first.
 
 ---
+## 2026-08-30: benchmarked against an independent web search, and we win on depth
+
+**Method.** Web search FIRST, so our output could not anchor it, then the same
+matter through the engine. Complex Texas restrictive-covenant question: illusory
+promise, stock options as consideration, statewide geography, reformation.
+
+**What the web search identified:** Tex. Bus. & Com. Code 15.50, 15.51(c),
+15.52; Alex Sheshunoff Mgmt Servs. v. Johnson (Tex. 2006); Marsh USA Inc. v.
+Cook (Tex. 2011).
+
+**What the engine returned:** 137 authorities surveyed, 16 verified findings
+resting on 11 sources — **5 of 5 benchmark items, plus six further Texas cases
+the web search never surfaced**, each with verified text behind it:
+
+  Tex. Bus. & Com. Code 15.50, 15.51, 15.52   from OUR OWN state corpus
+  209 S.W.3d 644   Alex Sheshunoff Mgmt Servs. v. Johnson
+  354 S.W.3d 764   Marsh USA Inc. v. Cook
+  124 S.W.3d 678, 452 S.W.3d 319, 532 S.W.3d 845, 103 S.W.3d 591, 401 S.W.3d 705
+
+*The state corpus is the differentiator.* The three statute sections came from
+`open_us_law_sections`, not from a public API — 41 found, 41 carrying text, on
+the model-authored query `"covenant not to compete"`. Nobody running a general
+chat model has that index.
+
+**Loaded locally at last:** tx, ny, de — 184,904 sections. Path that works:
+copy the parquet from the VPS at
+`/var/lib/getech-authority/open-us-law/v2026.07/`, then
+`SNAPSHOT_DIR=<windows-style path> PG_URL=... bash scripts/load-open-us-law.sh tx ny de`.
+DuckDB is a Windows binary and CANNOT read Git Bash's `/c/Users/...` — give it
+`C:/Users/...` or the loader prints its header and silently loads nothing.
+
+**Still without a deepener:** Federal Register (returns the agency abstract; its
+full text is a whole rulemaking preamble, so this is a judgement call, not an
+obvious win), UK legislation, Find Case Law, EUR-Lex, HUDOC. openuslaw needs
+none — it returns `row.text` from our own table.
+
+---
+
 ## 2026-08-30: one query language per index, and the local bench is missing a lane
 
 **The FLSA exemption matter, same question, before and after:**
