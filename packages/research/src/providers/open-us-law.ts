@@ -48,6 +48,7 @@
 //
 // Requires migrations 008 and 009.
 
+import { nyStoredCitationCandidate } from "../us-state-citation";
 import { database, vectorDatabase } from "@getech/database";
 import type { LegalSource, SourceNote } from "../types";
 import { PASSAGE_BUDGET } from "./query-terms";
@@ -281,8 +282,12 @@ export function stateCitationNormCandidates(citation: string): string[] {
   // "§ 15.50(a)" and "§ 15.50" are the same provision. The corpus stores
   // sections, not subsections, so a lead that pinpoints the operative clause —
   // which is what a careful citation does — must not be the one that fails.
+  // A citation written the way New York actually writes it, translated to the
+  // key this corpus stores. Without it the state corpus is unreachable by its
+  // own provisions' real citations.
+  const nyStored = nyStoredCitationCandidate(citation);
   const withoutSubsection = norm.replace(/(§\s*[\d.\-a-z]*\d)\s*(\([a-z0-9]+\)\s*)+$/i, "$1");
-  return [...new Set([norm, flattened, californiaCode, withoutSubsection])];
+  return [...new Set([norm, flattened, californiaCode, withoutSubsection, ...(nyStored ? [nyStored] : [])])];
 }
 
 /**

@@ -451,7 +451,14 @@ async function fetchUsCaseByReporter(
     title: cluster.case_name ?? cluster.case_name_full ?? wantedName,
     citation: citations[0] ?? reporter,
     parallelCitations: citations,
-    court: courtFromCitationParenthetical(expectedCitation) ??
+    // The repository's own answer first. This lane used to skip it entirely and
+    // depend on the CALLER's citation string carrying a court parenthetical, so
+    // a lead written "DeSantis v. Wackenhut Corp., 793 S.W.2d 670" produced a
+    // footnote reading "(1990)" with no court at all — a citation error, from a
+    // field the cluster was already handing us. The type has said "preferred
+    // over any inference" here the whole time; now the code agrees.
+    court: cluster.court ??
+      courtFromCitationParenthetical(expectedCitation) ??
       (/\bU\.?\s*S\.?\b/i.test(reporter) ? "Supreme Court of the United States" : undefined),
     date: cluster.date_filed,
     url: cluster.absolute_url ? `https://www.courtlistener.com${cluster.absolute_url}` : `https://www.courtlistener.com/opinion/${cluster.id}/`,

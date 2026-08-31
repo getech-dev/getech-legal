@@ -14,6 +14,8 @@
 //    unreported ones keep the full date
 
 import type { LegalSource, Memo, MemoProposition } from "./types";
+import { stateStatuteCitation } from "./us-state-citation";
+import { citedCourt } from "./court-citation";
 
 /** A run of text; `i` marks italics (case names, `supra`). */
 export type CiteSegment = { t: string; i?: boolean };
@@ -137,7 +139,11 @@ function isPackageReference(value: string): boolean {
 
 function statuteCite(s: LegalSource): string {
   const citation = (s.citation ?? "").trim();
-  return !citation || isPackageReference(citation) ? s.title.trim() : citation;
+  if (!citation || isPackageReference(citation)) return s.title.trim();
+  // The corpus's own label is a retrieval key, not a citation. Translating it
+  // is the difference between "N.Y. RPP Law § 235-B" and the warranty of
+  // habitability as anyone actually cites it.
+  return s.provider === "openuslaw" ? stateStatuteCitation(s, citation) : citation;
 }
 
 /** Case names shorten to the first party; instruments to their designation. */
@@ -234,7 +240,10 @@ export function fullCite(s: LegalSource): CiteSegment[] {
 
   // Reported → year only. Unreported → full date, which is what identifies it.
   const when = s.date ? (citation ? year(s.date) : fullDate(s.date)) : "";
-  const inner = [s.court, when].filter(Boolean).join(" ");
+  // The court as a citation names it. The repository's display label — "Texas
+  // Court of Appeals, 12th District (Tyler)" — belongs in a search result, not
+  // inside a parenthetical.
+  const inner = [citedCourt(s.providerCourtId, s.court), when].filter(Boolean).join(" ");
   if (inner) segments.push({ t: ` (${inner})` });
   return segments;
 }
