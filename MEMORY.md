@@ -1037,3 +1037,57 @@ nothing scarce. Now: 8 leads of which at most 4 cases (pre-sweep), 5 of which 3
 **Measured, Texas restrictive-covenant matter, same inputs:**
 scout off 0/5 benchmark authorities; scout on 5/5, 9/9 leads resolved,
 surveyed 120 → 112, usable 46 → 51.
+
+## Citations: the corpus key and the citation are two different strings (2026-08-31)
+
+**Decided.** `open_us_law_sections.citation` is a retrieval key, not a citation.
+Rendering it into a footnote produced "N.Y. RPP Law § 235-B" for the warranty of
+habitability. Two verified tables now translate: New York's 90 consolidated laws
+from the Senate's published index, and 2,063 court abbreviations from
+CourtListener's quarterly bulk export (keyed by court id AND court name, because
+the search path carries an id and the citation-lookup path carries only a name).
+
+**The half that mattered more was the reverse direction.** The resolver also only
+accepted the storage key, so a correctly-cited "N.Y. Real Prop. Law § 235-b"
+fetched nothing. Measured on a Brooklyn holdover: scout resolved 0/5, the sweep
+returned § 235-d (harassment) instead of § 235-b, and the run produced 0 findings.
+After: 25 findings, 17 footnotes, 6/8 leads resolved. A rendering bug was hiding
+a retrieval bug.
+
+**Rejected: Bluebook T6 abbreviation of the law names.** "N.Y. Real Property Law"
+is right and checkable; "N.Y. Real Prop. Law" needs a T6 table nobody has
+verified, and a mis-abbreviated citation looks exactly as confident as a correct
+one. For the same reason the reverse map REFUSES abbreviations rather than
+guessing, and 106 ambiguous court labels were dropped rather than resolved.
+
+**Scout output budget was starving the gap pass.** 3,000 max_output_tokens was
+consumed by the reasoning hosted search provokes, so the gap pass returned
+nothing on every run in which it fired while working perfectly when called
+alone. Raised to 8,000. Lesson: "returned nothing" must say WHY, or the
+investigation goes to the wrong layer — it sent me to the open web instead of
+the token budget.
+
+## New York landlord-tenant coverage, measured (2026-08-31)
+
+**Held, with full text:** RPAPL (RPA) 365 §§ incl. 711, 741, 749, 753; Real
+Property (RPP) 463 §§ incl. 235-b, 223-b, 226-c, 231-c, 232-a, 238-a; Multiple
+Dwelling (MDW) 193 §§; Multiple Residence (MRE) 106 §§. `document_type` is only
+`statute` and `constitution`.
+
+**Not held:** zero regulations, zero municipal law. No Rent Stabilization Code
+(9 NYCRR 2520–2531), no NYC Rent Stabilization Law, no Housing Maintenance Code.
+Market-rate and general L&T work is well served; rent-stabilised work is not.
+
+**Sources checked for the gap.** NYC law has a clean authoritative bulk source:
+American Legal Publishing, NYC's own code publisher, hosts XML zips — Admin Code
+65 MB / 12,608 sections, Rules 60 MB / 8,703 sections, Charter 0.8 MB, current to
+Local Law 2026/134. HCR fact sheets and the 51 operational bulletins are
+individually fetchable PDFs (the index pages 403 to automated fetches, the files
+themselves do not).
+
+**9 NYCRR has no clean source.** Official free access is Westlaw-hosted under
+state contract; Cornell and Justia are third parties whose terms restrict bulk
+copying. HCR's `rsc-rule-text-10.23.23.pdf` was READ, not assumed: it is
+amendments in redline form ("§ 2520.1 is amended to read as follows"), not the
+consolidated code, so it cannot found a corpus on its own. The RSC therefore
+needs a practitioner's copy or a licensed source.

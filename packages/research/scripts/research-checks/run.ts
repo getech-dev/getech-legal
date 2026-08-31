@@ -35,6 +35,7 @@ import { run as adviceReadiness } from "./advice-readiness";
 import { run as readinessArithmetic } from "./readiness-arithmetic";
 import { run as untrustedDocuments } from "./untrusted-documents";
 import { run as webScout } from "./web-scout";
+import { run as citationForms } from "./citation-forms";
 import { run as modelProvider } from "./model-provider";
 import { run as memoDepth } from "./memo-depth";
 import { run as authorityPlan } from "./authority-plan";
@@ -70,6 +71,7 @@ async function main(): Promise<void> {
   await legalSystem();
   await targeted();
   await webScout();
+  await citationForms();
   await adviceReadiness();
   await readinessArithmetic();
   await untrustedDocuments();
