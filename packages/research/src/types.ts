@@ -350,6 +350,31 @@ export type Retrieval = {
   /** Governing provisions fetched from a reviewed concept-to-authority map. */
   discoveredAuthorities?: { citation: string; resolved: boolean; detail?: string }[];
   /**
+   * The web scout's arithmetic, and deliberately only its arithmetic.
+   *
+   * A scouted lead is a name the open web offered, not an authority. It becomes
+   * an authority only by being fetched from an approved repository, at which
+   * point it is an ordinary source and appears with the rest. A lead that does
+   * not resolve is discarded, and its citation string appears NOWHERE — not
+   * here, not in the memo's research limits, not in a log a reader might see.
+   * The counts remain so the lane's precision can be measured over runs without
+   * any unverified citation surviving the run that produced it.
+   */
+  webScout?: {
+    /** Hosted searches the model ran across both passes. */
+    searches: number;
+    /** Leads proposed by the model. */
+    proposed: number;
+    /** …of those, leads that survived screening and were sent for fetching. */
+    attempted: number;
+    /** …of those, leads an approved repository actually returned text for. */
+    resolved: number;
+    /** Issues the sweep left empty, which the second pass was aimed at. */
+    gapIssues: number;
+    /** Why the lane produced nothing, when it produced nothing. */
+    detail?: string;
+  };
+  /**
    * Documents whose full text was NOT fetched because a repository's rate limit
    * was reached, not because they were irrelevant.
    *

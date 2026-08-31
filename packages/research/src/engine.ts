@@ -36,6 +36,7 @@ import {
   type LegalSystem,
 } from "./legal-system";
 import { fetchNamedAuthorities, type ReviewedNamedAuthority } from "./targeted";
+import { scoutAuthorities, scoutGaps, webScoutReceipt } from "./scout";
 import { callModel, modelFor } from "./model";
 import type { NamedAuthority } from "./alignment/types";
 import { contentWords, expandQuery, searchQueries } from "./expand";
@@ -1913,6 +1914,21 @@ export async function gatherEvidence(
   // The targeted lane runs first and its cost comes off the top, so a plan that
   // names five provisions cannot quietly double the run's load.
   const conceptCitations = new Set(conceptAuthorities.map((authority) => authority.citation));
+
+  // Started here and awaited after both fetch lanes below. The scout talks to a
+  // language model, not to a repository, so it contends with nothing while they
+  // spend their calls; leaving it on the critical path would add its whole
+  // latency to every run for no ordering benefit. The ordering that matters is
+  // over FETCHES, not over searches, and it is kept: no web lead reaches a
+  // repository until both other lanes have taken what they need.
+  const scoutStarted = scoutAuthorities(
+    question,
+    issues.map((issue) => issue.question),
+    jurisdictions,
+    plan?.forum,
+    signal,
+  );
+
   // Reviewed concept anchors are deterministic doctrine dependencies. Resolve
   // them before model-suggested named authorities can consume CourtListener's
   // scarce full-text allowance; otherwise identical spoliation questions vary
@@ -1927,7 +1943,26 @@ export async function gatherEvidence(
     jurisdictions,
     signal,
   );
-  const targetedCalls = targeted.calls + discovered.calls;
+  // The web scout, third in line and never first. Concept anchors are
+  // deterministic doctrine dependencies and the lawyer's own citations are the
+  // instruction itself; both resolve before any web lead may consume a call, so
+  // a scout that reads a poor page cannot displace what the matter actually
+  // requires. Its leads are fetched from approved repositories or discarded.
+  const citationKey = (citation: string) => citation.toLowerCase().replace(/\s+/g, " ").trim();
+  const alreadyNamed = new Set(
+    [...conceptAuthorities, ...(plan?.namedAuthorities ?? [])].map((authority) =>
+      citationKey(authority.citation),
+    ),
+  );
+  const scouted = await scoutStarted;
+  const scoutFetched = await fetchNamedAuthorities(
+    scouted.leads.filter((lead) => !alreadyNamed.has(citationKey(lead.citation))),
+    jurisdictions,
+    signal,
+  );
+  for (const lead of scouted.leads) alreadyNamed.add(citationKey(lead.citation));
+
+  const targetedCalls = targeted.calls + discovered.calls + scoutFetched.calls;
 
   // How many sweeps will actually issue queries, so the budget is divided among
   // the repositories that will spend it rather than the ten that exist.
@@ -2176,13 +2211,76 @@ export async function gatherEvidence(
   });
 
   const settled = await Promise.all(active);
+
+  // THE GAP PASS. The sweep is finished, so for the first time in the run we
+  // know which issues the repositories answered and which they met with
+  // silence. Silence has two causes and they are not the same failure: the
+  // corpus does not hold the governing authority, or the question was asked in
+  // words the index does not use. A second scout, aimed only at the silent
+  // issues, tells them apart — and costs nothing at all when there are none.
+  //
+  // Deliberately aimed rather than broad. This pass spends calls a completed
+  // sweep has already partly consumed, so it may only be spent where the run is
+  // already failing. An issue that came back answered gets no second opinion.
+  const sweptById = new Map<string, LegalSource>();
+  for (const source of settled.flatMap((result) => result.sources)) sweptById.set(source.id, source);
+  const answeredById = new Set(
+    [...targeted.sources, ...discovered.sources, ...scoutFetched.sources]
+      .filter(isSubstantive)
+      .map((source) => source.id),
+  );
+  const unansweredIssues = issues.filter((issue) => {
+    const hitIds = settled.flatMap((result) => result.issueHits[issue.id] ?? []);
+    return !hitIds.some((id) => {
+      if (answeredById.has(id)) return true;
+      const source = sweptById.get(id);
+      return Boolean(source && isSubstantive(source) && sourceRespondsToIssue(source, issue.question, question));
+    });
+  });
+  const scoutedGaps = await scoutGaps(
+    question,
+    unansweredIssues.map((issue) => issue.question),
+    jurisdictions,
+    plan?.forum,
+    signal,
+  );
+  // The gap pass spends AFTER slot allocation, so it is the one lane that can
+  // push a run past its ceiling. It is therefore trimmed to what is actually
+  // left, using the same cost model the targeted lane bills by: a case costs
+  // two calls, everything else one.
+  //
+  // The floor of two is deliberate and matches the rule already applied to
+  // issue queries — a material issue that the whole sweep answered with silence
+  // may always have one more attempt, and the receipt reports the overrun
+  // rather than hiding it. Without the floor, the runs that need this lane most
+  // are exactly the runs it would refuse to serve.
+  const spentSoFar = targetedCalls + settled.reduce((sum, result) => sum + (result.sweep.issued ?? 0), 0);
+  let gapAllowance = Math.max(2, PROVIDER_SEARCH_BUDGET - spentSoFar);
+  const affordableGapLeads: ReviewedNamedAuthority[] = [];
+  for (const lead of scoutedGaps.leads) {
+    if (alreadyNamed.has(citationKey(lead.citation))) continue;
+    const cost = lead.kind === "us-case" || lead.kind === "uk-legislation" ? 2 : 1;
+    if (cost > gapAllowance) continue;
+    gapAllowance -= cost;
+    affordableGapLeads.push(lead);
+  }
+  const gapFetched = await fetchNamedAuthorities(affordableGapLeads, jurisdictions, signal);
+
   const sources: LegalSource[] = [];
   const seen = new Set<string>();
   // Targeted hits first: they are the provisions the lawyer named, and putting
   // them ahead of the sweeps means a duplicate arriving from a search keeps the
   // targeted copy — which carries full provision text and, for UK legislation,
   // the declared extent.
-  for (const s of [...targeted.sources, ...discovered.sources, ...settled.flatMap((r) => r.sources)]) {
+  for (const s of [
+    ...targeted.sources,
+    ...discovered.sources,
+    // Scouted provisions carry full fetched text for the same reason the
+    // lawyer's own do, so they outrank a duplicate arriving from a search.
+    ...scoutFetched.sources,
+    ...gapFetched.sources,
+    ...settled.flatMap((r) => r.sources),
+  ]) {
     if (!seen.has(s.id)) {
       seen.add(s.id);
       sources.push(s);
@@ -2517,14 +2615,30 @@ export async function gatherEvidence(
       queryRoutes: queryRouteMetrics(routedQueries(finalSweeps, ordered, [
         ...targeted.outcomes,
         ...discovered.outcomes,
+        // Only RESOLVED scout lookups. A resolved one is an exact-identity
+        // query that really happened and whose citation is in the corpus
+        // anyway; an unresolved one is a discarded lead, and the discard rule
+        // means its citation string does not survive the run in any form.
+        ...[...scoutFetched.outcomes, ...gapFetched.outcomes].filter((outcome) => outcome.resolved),
       ]), ordered),
       deepened: rawDeepened.filter((s, i) => s.excerpt !== onSystem[i].excerpt).length,
       usable: deepenedWithGraph.filter(isSubstantive).length,
       retrieved: deepenedWithGraph.length,
       targeted: targeted.outcomes.length > 0 ? targeted.outcomes : undefined,
       discoveredAuthorities: discovered.outcomes.length > 0 ? discovered.outcomes : undefined,
+      webScout: webScoutReceipt(
+        [scouted, scoutedGaps],
+        [scoutFetched, gapFetched],
+        unansweredIssues.length,
+      ),
       providerCalls: {
-        issued: targetedCalls + settled.reduce((sum, result) => sum + (result.sweep.issued ?? 0), 0),
+        issued:
+          targetedCalls +
+          // Counted although it lands after slot allocation. The budget could
+          // not have known about it; the load report must not pretend it
+          // did not happen.
+          gapFetched.calls +
+          settled.reduce((sum, result) => sum + (result.sweep.issued ?? 0), 0),
         budget: PROVIDER_SEARCH_BUDGET,
       },
       providerRateLimit: await courtListenerRateLimitMetadata([

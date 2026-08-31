@@ -994,3 +994,46 @@ explicitly so "not ingested" is distinguishable from "does not exist."
 equals an independently derived expectation. For numbered series like EOs and AG
 opinions that means a contiguous-sequence check, the same shape as
 DE register = 350 = months elapsed Jul-1997..Aug-2026.
+
+## Web search enters the engine as a scout, never as a citation (2026-08-31)
+
+**Decided.** Hosted web search (OpenAI Responses `web_search`) runs twice per
+matter: once before the sweep to name the governing authorities, once after it
+aimed only at issues the repositories answered with silence. Its output is names
+and numbers, which the existing targeted lane fetches from approved repositories.
+`ALLOWED_PROVIDERS` is unchanged; nothing web-sourced is ever citable.
+
+**Why.** A sweep query and a citation lookup cost the same one provider call,
+but the lookup lands and the sweep is a lottery. Converting sweep slots into
+targeted slots is call-neutral and yield-positive, and the scout's own cost is
+paid in model tokens (~34k input per pass) rather than in CourtListener's 300/day.
+
+**Discard rule, chosen by Ife.** A lead that will not resolve in an approved
+repository is dropped in SILENCE — not surfaced the way budget-deferred
+authorities are. A deferred authority is a fact about our retrieval; an
+unresolvable web lead is not a fact about the law at all, and printing it would
+launder an unverified string into the part of the memo a reader must trust.
+The receipt carries counts only, and an invariant proves no citation escapes it.
+
+**Rejected: a third-party search API** (Brave, Exa, Tavily). The engine already
+calls the Responses endpoint, so the hosted tool needs no new vendor, key, or
+billing relationship. Verified empirically that a hosted tool and a `strict`
+json_schema co-exist in one call.
+
+**Rejected: web search as a quarantined provider** (option C). Snippet text is
+not evidence-grade and would pollute ranking before confirmation; A+B gets the
+same authorities without that surface.
+
+**Anthropic caveat.** Its structured output is a FORCED tool call, leaving the
+model no turn for a server tool. The lane reports itself unavailable under
+`RESEARCH_MODEL_PROVIDER=anthropic` rather than silently returning prose.
+
+**Caps are split by cost, not by count.** A case lead costs two CourtListener
+calls; a statute lead is a local Postgres query. A flat cap of six spent its last
+slot on a fourth case and dropped a governing provision that would have cost
+nothing scarce. Now: 8 leads of which at most 4 cases (pre-sweep), 5 of which 3
+(gap), and the gap pass is additionally trimmed to the run's remaining allowance.
+
+**Measured, Texas restrictive-covenant matter, same inputs:**
+scout off 0/5 benchmark authorities; scout on 5/5, 9/9 leads resolved,
+surveyed 120 → 112, usable 46 → 51.
