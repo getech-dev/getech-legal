@@ -1130,3 +1130,39 @@ RSC §§ 2524.4(a) and 2522.4. That needs the practitioner's copy.
 **Do the bulk work on the VPS.** A 65 MB download took 0.2s there and had
 silently truncated at 14 MB locally under a 15-minute curl cap. A truncated zip
 does not announce itself.
+
+## The Rent Stabilization Code is in — New York is now complete (2026-08-31)
+
+**Loaded, VPS and local, 173 sections / 94,344 words:** 9 NYCRR Subchapters A
+and B — the Tenant Protection Regulations (Parts 2500–2510) and the Rent
+Stabilization Code (Parts 2520–2530). `document_type = 'regulation'`.
+
+New York now holds, all with full text:
+statute 40,102 · municipal-code 9,229 · regulation 173 · constitution 21.
+
+**Where it came from, and why.** No free machine-readable copy exists from the
+State. `govt.westlaw.com/nycrr` is the OFFICIAL free-access route and serves a
+Cloudflare bot challenge on `/robots.txt` itself — anti-bot controls are not
+worked around, so it stays closed. HCR publishes only rule-MAKING filings (53
+RSC + 43 TPR sections, as amendments with bracketed deletions and underlined
+additions that do not survive text extraction). data.gov's "NYCRR dataset" is a
+hyperlink to Westlaw. So the text was taken from Cornell LII, at their published
+`Crawl-delay: 10`, one request at a time, with an identifying User-Agent, taking
+the `statereg-text` block and no markup, navigation or annotation.
+
+**The licence position, recorded rather than assumed.** 9 NYCRR is a government
+edict nobody owns (Georgia v. Public.Resource.Org). Cornell's own terms claim
+copyright only in "markup, navigation apparatus, and other value-added
+features", conceding the text. Their separate no-commercial-redistribution term
+is a terms-of-use question, not an ownership one; it was put to Ife, who
+directed that the public text be taken.
+
+**Parts 2511 and 2531 are absent and that is correct.** Both are "Procedures for
+High Income Rent Decontrol", repealed entire by HSTPA in 2019 — LII titles them
+"(Repealed)" and serves no text div. Note the crawler dropped them because the
+div was missing, not because it detected repeal: same outcome, different reason,
+and worth knowing if the extractor is ever changed.
+
+**Still absent for New York:** Rules of the City of New York (RCNY — the ALP XML
+has no ancestor chain, so sections cannot be given a title number), DHCR
+Operational Bulletins and Fact Sheets, and NY court rules (22 NYCRR).
