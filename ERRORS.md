@@ -250,3 +250,29 @@ Note for next time: `failed` runs showing `downloaded=0` with `unchanged>0` is t
 **Credentials on the command line vs inherited from the container**
 What didn't work: passing `-e SOURCE_API_KEY=<value>` to `docker run` — readable via `ps` to every user on the host.
 What worked: inherit secrets from the container's own environment; where a value must be injected, use a 0600 `--env-file` removed immediately after the run. Pass only non-secret config (source id, rates, thresholds) as arguments.
+
+## State citations were unreachable by their Bluebook form (2026-08-31)
+
+**What didn't work.** Diagnosing "the web scout can't fetch statutes" as a scout
+problem. The scout was emitting exactly the right citation — `Tex. Bus. & Com.
+Code § 15.50` — and three separate prompt-side theories (wrong format, missing
+parts, subsection noise) were all wrong.
+
+**What worked instead.** Reading the actual rows. The corpus stores
+`tex. business & commerce code § 15.50`; exact match is the only path
+`fetchStateProvision` accepts, and the Bluebook abbreviation everyone actually
+writes never matched it. Enumerating every distinct code name per state then
+showed the problem was general and worse than Texas: NY stores opaque act keys
+(`N.Y. GBS Law`, not `N.Y. Gen. Bus. Law`) and those long names appear nowhere
+in the data, so no abbreviation table could ever be derived from it.
+
+**The fix.** Resolve on the part of a citation that is unambiguous — the section
+number — scoped by the state prefix the citation itself announces, and accept
+ONLY when exactly one provision matches. NY has fourteen § 340s; that citation
+now resolves to nothing rather than to a guess.
+
+**Note for next time.** When a lookup against our own corpus fails, query the
+corpus for what it actually stores BEFORE theorising about the caller. Three
+prompt iterations cost more than one `select citation_norm` would have. This is
+the same shape as the earlier "conversion not retrieval" misdiagnosis: both times
+the wrong layer was blamed because the stored bytes were never read.

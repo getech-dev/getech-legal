@@ -47,6 +47,17 @@ export type ModelRequest = {
   effort: ModelEffort;
   /** Strict structured output. Both providers enforce it, by different means. */
   jsonSchema?: { name: string; schema: unknown };
+  /**
+   * Let the model run the provider's own hosted web search before answering.
+   *
+   * OpenAI only, and deliberately so. Anthropic's structured output is a FORCED
+   * single tool call (tool_choice pins the schema tool), which leaves the model
+   * no turn in which to call a server tool. Rather than silently return prose
+   * where the caller demanded JSON, the Anthropic path ignores this flag and
+   * webSearchAvailable() reports false so the caller can skip the lane instead
+   * of paying for a search that never happened.
+   */
+  webSearch?: boolean;
   signal?: AbortSignal;
   timeoutMs: number;
 };
@@ -279,6 +290,7 @@ async function callOpenAI(request: ModelRequest): Promise<ModelReply> {
       max_output_tokens: request.maxOutputTokens,
       instructions: request.instructions,
       input: request.input,
+      ...(request.webSearch ? { tools: [{ type: "web_search" }] } : {}),
       ...(request.jsonSchema
         ? {
             text: {
@@ -344,6 +356,17 @@ async function callAnthropic(request: ModelRequest): Promise<ModelReply> {
 }
 
 /** Call the configured provider and return a payload in the Responses shape. */
+/**
+ * Whether THIS configuration can actually run a hosted web search.
+ *
+ * Asked before the lane is entered, not after: a scout that returns nothing
+ * because the provider ignored the flag is indistinguishable from a scout that
+ * searched and found nothing, and only one of those is a reason to stop asking.
+ */
+export function webSearchAvailable(provider = activeProvider()): boolean {
+  return provider === "openai";
+}
+
 export async function callModel(request: ModelRequest): Promise<ModelReply> {
   const provider = activeProvider();
   let reply: ModelReply;

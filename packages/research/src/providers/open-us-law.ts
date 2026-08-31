@@ -278,7 +278,37 @@ export function stateCitationNormCandidates(citation: string): string[] {
     .replace(/\bsection\b/, "§")
     .replace(/\s+/g, " ")
     .trim();
-  return [...new Set([norm, flattened, californiaCode])];
+  // "§ 15.50(a)" and "§ 15.50" are the same provision. The corpus stores
+  // sections, not subsections, so a lead that pinpoints the operative clause —
+  // which is what a careful citation does — must not be the one that fails.
+  const withoutSubsection = norm.replace(/(§\s*[\d.\-a-z]*\d)\s*(\([a-z0-9]+\)\s*)+$/i, "$1");
+  return [...new Set([norm, flattened, californiaCode, withoutSubsection])];
+}
+
+/**
+ * The section number a citation pinpoints: "15.50" from "Tex. Bus. & Com. Code
+ * § 15.50(a)". Undefined when the string carries no § at all.
+ */
+export function citedSectionNumber(citation: string): string | undefined {
+  const match = /§+\s*([0-9][0-9a-z.\-]*)/i.exec(citation);
+  if (!match) return undefined;
+  // A trailing dot is punctuation ("§ 15.50."), not part of the number.
+  return match[1].replace(/\.$/, "") || undefined;
+}
+
+/**
+ * The state a citation announces, as the corpus itself spells it: "tex." from
+ * "Tex. Bus. & Com. Code § 15.50".
+ *
+ * Read off the citation rather than looked up in a table of state
+ * abbreviations, because the only prefix that matters is the one the corpus
+ * actually stores, and the corpus is the authority on that. A citation that
+ * opens with a number — Delaware's "6 Del. C. § 15-105" — announces no prefix,
+ * and gets none rather than a guessed one.
+ */
+export function citationStatePrefix(citation: string): string | undefined {
+  const first = citation.toLowerCase().trim().split(/\s+/)[0];
+  return first && /^[a-z][a-z.]*\.$/.test(first) ? first : undefined;
 }
 
 async function resolveCitation(
@@ -674,10 +704,67 @@ export async function resolveStateCitation(cite: string): Promise<boolean | null
 }
 
 /** Resolve a state provision directly by citation for the targeted lane. */
+/**
+ * The fallback: one provision, by its number, when the code's NAME did not match.
+ *
+ * WHY THIS EXISTS. The corpus spells codes three incompatible ways across the
+ * three states loaded — "Tex. Business & Commerce Code", "N.Y. GBS Law",
+ * "6 Del. C." — and only the Delaware form is what a lawyer writes. Everyone
+ * else, every treatise, and every web page writes Bluebook: "Tex. Bus. & Com.
+ * Code § 15.50". Exact matching therefore failed on the one lookup the state
+ * corpus exists to serve, and the failure was silent: a governing statute we
+ * hold, asked for by its correct citation, came back as nothing.
+ *
+ * An abbreviation table would fix Texas and could not fix New York, whose code
+ * keys (GBS, CVP, PBH) appear nowhere in the data in long form. So this resolves
+ * on the part of a citation that IS unambiguous — the section number — scoped to
+ * the state the citation itself announces.
+ *
+ * AND IT REFUSES TO GUESS. New York has fourteen different § 340s: General
+ * Business (the Donnelly Act), Vehicle and Traffic, Banking, Judiciary, and ten
+ * more. Returning the most popular, or the first, would answer an antitrust
+ * question with a traffic statute and look entirely confident doing it. So a
+ * number that matches more than one provision resolves to nothing at all, which
+ * the callers already know how to report. Measured on the loaded corpus, a
+ * section number is unique for 88% of Texas provisions, 76% of New York's and
+ * 59% of Delaware's; the rest keep failing, which is the correct outcome.
+ */
+async function fetchStateProvisionByNumber(
+  db: ReturnType<typeof database>,
+  citation: string,
+  allowedStatuses: readonly string[],
+): Promise<LegalSource | null> {
+  const section = citedSectionNumber(citation);
+  const prefix = citationStatePrefix(citation);
+  if (!section || !prefix) return null;
+
+  // Two rows are fetched to detect ambiguity. Asking for one would return a
+  // provision and no way to know it was one of fourteen.
+  const { rows } = await db.query<Row>(
+    `${SELECT} from open_us_law_sections
+      where ${IN_SCOPE_VERSIONS} and act_status = any($2::text[])
+        and document_type = 'statute'
+        and upper(section_number) = upper($3)
+        and citation_norm like $4
+      limit 2`,
+    [SNAPSHOT, allowedStatuses, section, `${prefix}%`],
+  );
+  return rows.length === 1 ? toSource(rows[0], 20_000) : null;
+}
+
 export async function fetchStateProvision(citation: string): Promise<LegalSource | null> {
   const db = database();
-  const rows = await resolveCitation(db, citation, [], 1, allowedStatusesForStateCitation(citation));
+  const statuses = allowedStatusesForStateCitation(citation);
+  const rows = await resolveCitation(db, citation, [], 1, statuses);
   const exact = rows.find((row) => row.exactCitation);
+  if (!exact) {
+    try {
+      const byNumber = await fetchStateProvisionByNumber(db, citation, statuses);
+      if (byNumber) return byNumber;
+    } catch {
+      // A corpus that will not answer degrades this lookup, not the run.
+    }
+  }
   // Exact lawyer-supplied provisions need later subsections as evidence. Keep
   // search snippets compact, but do not truncate a directly resolved statute
   // before its exceptions, remedies or notice rules.
