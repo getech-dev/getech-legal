@@ -210,9 +210,28 @@ function toSource(row: Row, excerptChars: number = PASSAGE_BUDGET.maxChars): Leg
     // "regulation", statutes and constitutions as "statute". Keeping the same
     // mapping as the provider this replaces means citation formatting and
     // ranking behave identically across the switchover.
-    type: row.document_type === "regulation" || row.document_type === "court-rule"
+    type: row.document_type === "regulation" || row.document_type === "court-rule" ||
+      row.document_type === "agency-guidance"
       ? ("regulation" as const)
       : ("statute" as const),
+    // GUIDANCE IS NOT LAW, AND THE MODEL HAS TO BE TOLD.
+    //
+    // A DHCR Operational Bulletin says how the agency will apply the Rent
+    // Stabilization Code; a Fact Sheet explains it to the public. A court gives
+    // such material weight, and a rent practitioner reaches for Bulletin 2024-2
+    // on individual apartment improvements as readily as for RSC § 2522.4 —
+    // but weight is not force.
+    //
+    // `SourceType` has three members and none of them is "guidance", so the
+    // distinction is carried on precedentialStatus instead. That is not a
+    // display nicety: precedentialStatus is one of the fields evidenceBlock
+    // puts in front of the synthesis model, so the bulletin arrives already
+    // marked. `meta` would NOT do — it is deliberately withheld from what the
+    // model reads, so a bulletin routed through it would be indistinguishable
+    // from the Code to the one reader who must not confuse them.
+    precedentialStatus: row.document_type === "agency-guidance"
+      ? "agency guidance — interpretive, not binding law"
+      : undefined,
     title: row.section_title || citation || row.display_path || "State law provision",
     citation,
     date: row.last_amended_year ? String(row.last_amended_year) : row.year ? String(row.year) : undefined,
@@ -752,6 +771,10 @@ async function fetchStateProvisionByNumber(
         -- York City half of a housing matter lives in it: the Rent
         -- Stabilization Law is Admin Code § 26-501 et seq. Excluding it here
         -- would make every city provision unreachable by its own citation.
+        -- Guidance is deliberately absent from this list. A bulletin carries a
+        -- document number, not a section number, and resolving "§ 2522.4" onto
+        -- Operational Bulletin 2024-2 would answer a request for the rule with
+        -- the agency's commentary on it.
         and document_type in ('statute', 'municipal-code')
         and upper(section_number) = upper($3)
         and citation_norm like $4

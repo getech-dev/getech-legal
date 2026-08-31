@@ -1166,3 +1166,46 @@ and worth knowing if the extractor is ever changed.
 **Still absent for New York:** Rules of the City of New York (RCNY — the ALP XML
 has no ancestor chain, so sections cannot be given a title number), DHCR
 Operational Bulletins and Fact Sheets, and NY court rules (22 NYCRR).
+
+## DHCR guidance loaded, and marked as guidance (2026-09-01)
+
+**82 documents, 111,572 words, VPS and local:** 42 DHCR Operational Bulletins
+and 40 Fact Sheets, from hcr.ny.gov. Each document page 301-redirects straight
+to its PDF, so the crawl is one request per document with no HTML scraping.
+
+**These are NOT law, and the corpus says so where it counts.** `SourceType` has
+three members — case, statute, regulation — and none of them is "guidance". So
+the distinction rides on `precedentialStatus`, set to "agency guidance —
+interpretive, not binding law". That field is in the evidence block the
+synthesis model receives, so a bulletin arrives already marked. `meta` would NOT
+have worked: it is deliberately withheld from what the model reads, which is
+precisely the reader who must not confuse a bulletin with the Code.
+
+Verified: searching "individual apartment improvement rent increase
+documentation" returns RSC § 2522.4 (the rule) AND Operational Bulletin 2024-2
+(the agency's guidance on it), the guidance labelled. That is how a practitioner
+researches it.
+
+**The by-number citation fallback deliberately excludes guidance.** A bulletin
+carries a document number, not a section number; resolving "§ 2522.4" onto
+Operational Bulletin 2024-2 would answer a request for the rule with commentary
+on the rule.
+
+**`\b` through a Python heredoc became 0x08 for the THIRD time.** It renders
+invisibly (a backspace erases the preceding character in every editor and in the
+Read tool), so `update\b[` displays as `update[` and the regex silently matches
+nothing. Worse, repeated `open(p,"wb").write()` repairs did not persist. Fixed
+by rewriting the whole file with the Write tool. The file now carries a header
+banning `\b` outright and spells word boundaries as explicit character classes.
+
+**Titles are extracted past the letterhead, because `section_title` is weight A
+in the search vector.** A bulletin titled "Andrew M. Cuomo Darryl C. Towns" is
+one no query reaches. 66 of 82 were wrong before the fix, 1 after. The names
+line is identified by what FOLLOWS it ("Governor Commissioner") rather than by
+capitalisation — matching all-caps by shape swallowed five real titles,
+"INDIVIDUAL APARTMENT IMPROVEMENTS" among them.
+
+**Still absent for New York:** Rules of the City of New York and 22 NYCRR court
+rules. RCNY is harder than first thought: ALP splits it at chapter level and only
+659 of 7,943 sections sit in the same file as their title, so most cannot be
+given a title number — and "28 RCNY § 25-01" without the 28 is not a citation.
