@@ -48,7 +48,7 @@
 //
 // Requires migrations 008 and 009.
 
-import { nyStoredCitationCandidate } from "../us-state-citation";
+import { nyStoredCitationCandidate, nycStoredCitationCandidate } from "../us-state-citation";
 import { database, vectorDatabase } from "@getech/database";
 import type { LegalSource, SourceNote } from "../types";
 import { PASSAGE_BUDGET } from "./query-terms";
@@ -285,7 +285,7 @@ export function stateCitationNormCandidates(citation: string): string[] {
   // A citation written the way New York actually writes it, translated to the
   // key this corpus stores. Without it the state corpus is unreachable by its
   // own provisions' real citations.
-  const nyStored = nyStoredCitationCandidate(citation);
+  const nyStored = nyStoredCitationCandidate(citation) ?? nycStoredCitationCandidate(citation);
   const withoutSubsection = norm.replace(/(§\s*[\d.\-a-z]*\d)\s*(\([a-z0-9]+\)\s*)+$/i, "$1");
   return [...new Set([norm, flattened, californiaCode, withoutSubsection, ...(nyStored ? [nyStored] : [])])];
 }
@@ -748,7 +748,11 @@ async function fetchStateProvisionByNumber(
   const { rows } = await db.query<Row>(
     `${SELECT} from open_us_law_sections
       where ${IN_SCOPE_VERSIONS} and act_status = any($2::text[])
-        and document_type = 'statute'
+        -- Municipal code is enacted law, not agency regulation, and in New
+        -- York City half of a housing matter lives in it: the Rent
+        -- Stabilization Law is Admin Code § 26-501 et seq. Excluding it here
+        -- would make every city provision unreachable by its own citation.
+        and document_type in ('statute', 'municipal-code')
         and upper(section_number) = upper($3)
         and citation_norm like $4
       limit 2`,

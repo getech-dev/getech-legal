@@ -226,3 +226,57 @@ export function nyStoredCitationCandidate(citation: string): string | undefined 
   const key = NY_NAME_TO_KEY.get(normalisedLawName(match[1]));
   return key ? `n.y. ${key.toLowerCase()} law ${match[2].toLowerCase().replace(/\s+/g, " ")}` : undefined;
 }
+
+/**
+ * New York City's own law, whatever the writer called it.
+ *
+ * The corpus stores "N.Y.C. Admin. Code § 26-501". Nobody writes it only that
+ * way: a brief says "NYC Admin. Code", an opinion says "Administrative Code of
+ * the City of New York", a treatise says "New York City Administrative Code",
+ * and a housing practitioner says "RSL § 26-501" because Title 26 Chapter 4 IS
+ * the Rent Stabilization Law. The section number is the same in every one of
+ * them, and the Admin Code's numbering carries its own title (26-501 is
+ * Title 26), so the variants collapse onto one stored citation without guessing.
+ *
+ * The state-prefix fallback cannot help here and would be wrong if it did:
+ * "NYC" and "New York" are not the "n.y." token that fallback keys on, and a
+ * city provision is not reachable by a state prefix.
+ */
+const NYC_CORPORA: { pattern: RegExp; stored: string }[] = [
+  {
+    pattern:
+      /^\s*(?:n\.?\s*y\.?\s*c\.?|new\s+york\s+city)?\s*(?:administrative|admin\.?)\s+code\s+(?:of\s+the\s+city\s+of\s+new\s+york\s+)?(?:§+\s*)?([0-9][0-9A-Za-z.\-]*)\s*$/i,
+    stored: "n.y.c. admin. code",
+  },
+  {
+    // "Administrative Code of the City of New York § 27-2005" — the long form
+    // an opinion uses, where the city's name follows the code's.
+    pattern: /^\s*administrative\s+code\s+of\s+the\s+city\s+of\s+new\s+york\s+(?:§+\s*)?([0-9][0-9A-Za-z.\-]*)\s*$/i,
+    stored: "n.y.c. admin. code",
+  },
+  {
+    // The Rent Stabilization Law IS Admin Code Title 26 Chapter 4, and housing
+    // practice cites it by that name. Accepted only for section numbers in the
+    // 26- range, so "RSL § 1" cannot reach an unrelated provision.
+    pattern: /^\s*(?:n\.?\s*y\.?\s*c\.?\s+)?(?:rent\s+stabilization\s+law|rsl)\s+(?:§+\s*)?(26-[0-9A-Za-z.\-]*)\s*$/i,
+    stored: "n.y.c. admin. code",
+  },
+  {
+    // The Housing Maintenance Code is Admin Code Title 27 Chapter 2, likewise.
+    pattern: /^\s*(?:n\.?\s*y\.?\s*c\.?\s+)?(?:housing\s+maintenance\s+code|hmc)\s+(?:§+\s*)?(27-[0-9A-Za-z.\-]*)\s*$/i,
+    stored: "n.y.c. admin. code",
+  },
+  {
+    pattern: /^\s*(?:n\.?\s*y\.?\s*c\.?|new\s+york\s+city)\s+charter\s+(?:§+\s*)?([0-9][0-9A-Za-z.\-]*)\s*$/i,
+    stored: "n.y.c. charter",
+  },
+];
+
+/** "NYC Admin. Code § 26-501" → "n.y.c. admin. code § 26-501", or nothing. */
+export function nycStoredCitationCandidate(citation: string): string | undefined {
+  for (const { pattern, stored } of NYC_CORPORA) {
+    const match = pattern.exec(citation);
+    if (match) return `${stored} § ${match[1].toLowerCase()}`;
+  }
+  return undefined;
+}

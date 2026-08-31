@@ -1091,3 +1091,42 @@ copying. HCR's `rsc-rule-text-10.23.23.pdf` was READ, not assumed: it is
 amendments in redline form ("§ 2520.1 is amended to read as follows"), not the
 consolidated code, so it cannot found a corpus on its own. The RSC therefore
 needs a practitioner's copy or a licensed source.
+
+## New York City's own law is in the corpus (2026-08-31)
+
+**Loaded, VPS and local, both 9,229 rows:** NYC Administrative Code (8,464
+sections) and Charter (765), from American Legal Publishing's bulk XML — the
+publisher NYC contracts to compile its code — current to Local Law 2026/134
+(18 Aug 2026). `document_type = 'municipal-code'`, `snapshot_version =
+scrape-ny-2026-08-31`, so the DELETE family can never collide with the NY State
+statutes at `v2026.07`.
+
+This closes the Rent Stabilization Law (Admin Code § 26-501 et seq.) and the
+Housing Maintenance Code (§ 27-2001 et seq.). Verified end to end on a
+rent-stabilised owner-occupancy matter: §§ 26-511, 26-516 (overcharge
+enforcement) and 26-509 (senior rent-increase exemption) now reach the memo,
+none of which existed in the corpus before.
+
+**Deliberately NOT loaded: the Rules of the City of New York.** Same format, but
+ALP splits the XML at chapter level and the per-file markup carries no ancestor
+chain, so an RCNY section cannot be given its title number — and "28 RCNY
+§ 25-01" without the 28 is not a citation. Absent rather than half-loaded.
+
+**3,618 records excluded on purpose.** They are `L.L. 2016/002`-style Local Law
+entries in the appendix: enactment history, not codified text. This is why our
+8,464 differs from BetaNYC's 12,608 count.
+
+**Citation variants matter as much as the load.** Nobody writes the stored form,
+so `nycStoredCitationCandidate` accepts "NYC Admin. Code", "Administrative Code
+of the City of New York", "Rent Stabilization Law § 26-…" and "Housing
+Maintenance Code § 27-…". The RSL/HMC aliases are range-guarded so "RSL § 1"
+resolves to nothing rather than an unrelated provision.
+
+**Still missing, and now the only NY housing gap: 9 NYCRR.** The run's own
+disclosure names it exactly — "did not retrieve the complete operative
+owner-occupancy rule, the individual-apartment-improvement formula" — which are
+RSC §§ 2524.4(a) and 2522.4. That needs the practitioner's copy.
+
+**Do the bulk work on the VPS.** A 65 MB download took 0.2s there and had
+silently truncated at 14 MB locally under a 15-minute curl cap. A truncated zip
+does not announce itself.

@@ -13,7 +13,12 @@
 // the string alone rather than improve it into something false.
 
 import { group, heading, invariant, invariantTrue, note } from "./harness";
-import { NY_LAW_KEYS, nyStoredCitationCandidate, stateStatuteCitation } from "../../src/us-state-citation";
+import {
+  NY_LAW_KEYS,
+  nyStoredCitationCandidate,
+  nycStoredCitationCandidate,
+  stateStatuteCitation,
+} from "../../src/us-state-citation";
 import { COURT_CITATION_COUNT, COURT_LABEL_COUNT, citedCourt } from "../../src/court-citation";
 import type { LegalSource } from "../../src/types";
 
@@ -193,6 +198,42 @@ export async function run(): Promise<void> {
     invariantTrue(
       "a citation from another state is not treated as New York",
       nyStoredCitationCandidate("Tex. Business & Commerce Code § 15.50") === undefined,
+    );
+  }
+
+  // In New York City a housing matter is half state statute and half city code:
+  // the Rent Stabilization Law is Admin Code Title 26 Chapter 4 and the Housing
+  // Maintenance Code is Title 27 Chapter 2. Nobody writes the corpus's form.
+  group("New York City code");
+  {
+    invariant(
+      "the abbreviation a brief uses",
+      nycStoredCitationCandidate("NYC Admin. Code § 26-501"),
+      "n.y.c. admin. code § 26-501",
+    );
+    invariant(
+      "the long form an opinion uses",
+      nycStoredCitationCandidate("Administrative Code of the City of New York § 27-2005"),
+      "n.y.c. admin. code § 27-2005",
+    );
+    invariant(
+      "the Rent Stabilization Law by the name housing practice gives it",
+      nycStoredCitationCandidate("Rent Stabilization Law § 26-511"),
+      "n.y.c. admin. code § 26-511",
+    );
+    invariant(
+      "the Housing Maintenance Code likewise",
+      nycStoredCitationCandidate("HMC § 27-2004"),
+      "n.y.c. admin. code § 27-2004",
+    );
+    invariantTrue(
+      "a section outside Title 26 is not accepted as the Rent Stabilization Law",
+      nycStoredCitationCandidate("RSL § 1") === undefined,
+      "the RSL is Title 26 Chapter 4; a bare number must not reach an unrelated provision",
+    );
+    invariantTrue(
+      "a state citation is not swallowed by the city matcher",
+      nycStoredCitationCandidate("N.Y. Real Property Law § 235-b") === undefined,
     );
   }
 
