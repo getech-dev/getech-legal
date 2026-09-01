@@ -1209,3 +1209,40 @@ capitalisation — matching all-caps by shape swallowed five real titles,
 rules. RCNY is harder than first thought: ALP splits it at chapter level and only
 659 of 7,943 sections sit in the same file as their title, so most cannot be
 given a title number — and "28 RCNY § 25-01" without the 28 is not a citation.
+
+## New York is complete — six layers, both databases (2026-09-01)
+
+statute 40,102 · municipal-code 9,229 · municipal-rule 7,038 · court-rule 442 ·
+regulation 173 · agency-guidance 82 · constitution 21. VPS and local identical.
+
+**RCNY was loadable all along.** ALP splits it at chapter level so only 659 of
+7,943 sections share a file with their Title, but every section's own anchor
+carries it: <DESTINATION name="T01C003_3-01"/>. 96% resolve that way. The
+earlier "not loadable" note was true of the tree and false of the file.
+
+**22 NYCRR is document_type 'court-rule', NOT 'regulation'.** Loading it as
+'regulation' deleted all 173 sections of the Rent Stabilization Code and
+reported success, because the loader clears the whole scrape-% family for a
+(state, document_type) pair. Same hazard as RCNY-vs-Admin-Code, walked into
+anyway one commit later. document_type is now a per-corpus registry field.
+**Rule: every new corpus gets its own document_type, and the load is verified by
+counting the OTHER families afterwards, not just its own.**
+
+**Measured, two NY landlord-tenant scenarios end to end:**
+- Rent-stabilised owner-occupancy holdover: 15 findings. Footnotes pair
+  9 NYCRR § 2522.4 with DHCR Operational Bulletin 2024-2; Fact Sheet #21
+  ("Special Rights of Senior Citizens") reached the 68-year-old client point;
+  Pultz v. Economakis (N.Y. 2008), Croman, McGoldrick, Isdahl, Zunce, Jambes.
+- HP repair proceeding, unregulated Bronx walk-up: 20 findings, 144 surveyed.
+  Admin Code § 27-2115 (civil penalties), § 27-2005 (duties of owner), RPL
+  § 235-b, 28 RCNY § 25-191 (rent-impairing violations), Park West Management
+  Corp. v. Mitchell, 47 N.Y.2d 316 (N.Y. 1979), HPD v. Deka Realty, HPD v.
+  Livingston.
+
+Court abbreviations correct throughout, including N.Y. City Civ. Ct. and
+N.Y. App. Term.
+
+**Known noise, not yet addressed:** the sweep surfaces irrelevant matches
+(taxicab leasing rules, Personal Property Law) alongside the right ones. They do
+not reach the footnotes — verification filters them — but they consume
+retrieval slots.
