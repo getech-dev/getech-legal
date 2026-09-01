@@ -1278,3 +1278,99 @@ prove them.
 clear the pilot test data (awaiting the choice on whether `pilot_audit_events`
 survives — it is what `pilot-report.mjs` and the incident pipeline read).
 
+
+## 2026-09-01, later — the review that failed the pipeline above
+
+The section above says the admin pipeline is "proven". It was reviewed the same
+evening at world-class level and came back **FAIL**, with five confirmed P1s.
+The claim was not false, it was too narrow: the pipeline was proven to *run*,
+not proven to be *correct or safe*. Both entries stay, in order, because the
+gap between them is the point.
+
+**Decided: a deploy is not finished until Coolify says `finished`.** The
+scripts polled nothing; `queue_application_deployment` enqueues and returns.
+The queue table held 8 `failed` rows, none of which had ever failed a pipeline.
+
+**Decided: reverse the "skip a missing Dockerfile" rule logged earlier today.**
+It was logged as a feature (an older commit still deploys the web app) and it
+is the exact failure this work exists to prevent — half a repository deployed,
+reported green. Now exit 67. Rollback to a commit predating an app is a human
+act. *This contradicts a decision logged hours earlier in this file, on
+purpose.*
+
+**Decided: one lock for the whole host, not one per pipeline.** Two lock files
+meant an admin push and a legal push could build concurrently on two cores,
+which is documented above as having reset an SSH session.
+
+**Decided: pin host keys and `actions/checkout`.** `ssh-keyscan` at deploy time
+is trust-on-first-use against the connection it is about to trust.
+
+**Decided: remove `workflow_dispatch`, added hours earlier.** GitHub lets the
+caller choose the ref, so it was a route to deploy an unmerged branch. The
+retry justification was wrong: re-run replays the original `GITHUB_SHA`.
+
+**Rejected: an `if: github.ref == 'refs/heads/main'` guard.** On a dispatch the
+workflow file comes from the selected ref, so the guard travels with the branch
+it is meant to police. The real control is a GitHub Environment with a
+deployment branch policy — not yet configured, and it needs the account's plan
+checked.
+
+**Rejected: hardening the tar member-type check.** The review flagged
+unrestricted symlink/hardlink members in a root extraction. Tested against real
+GNU tar 1.35 on the box: the crafted archive passes the script's grep and tar
+refuses it anyway. Safety comes from the fresh `mktemp -d` plus tar's own
+behaviour, not from the grep — so both properties are now documented as load-
+bearing rather than incidental.
+
+**Corrected:** the forced command was described as meaning "a leaked key cannot
+become a shell". True, and misleading — it can still deploy arbitrary code,
+because the SHA is only syntax-checked and the tarball is whatever was sent.
+`docs/deploy-pipeline.md` now states the real threat model.
+
+**Still open, needs Ife:** ~20GB reclaimable on a disk at 71% with no GC
+anywhere; a GitHub Environment for the deploy secrets; rotating the admin
+deploy key and deleting its plaintext copy at
+`C:\Users\Ife\getech-admin-deploy-key.txt`; the `getech ALL=(ALL) NOPASSWD:ALL`
+account that bypasses every deployer restriction on the box.
+
+
+## 2026-09-01, second review — what the first round of fixes still got wrong
+
+Reviewed again after the fixes. FAIL again, five P1s. Fixed in the same sitting
+and smoke-tested against the live box before pushing.
+
+**Decided: record rollback targets and put the primary back.** Building both
+images first narrowed the split but did not close it — the primary is live
+before the secondary is attempted. Both apps' current tags are captured before
+anything moves, and the rollback goes through the same wait-and-verify path,
+because a rollback that is merely *requested* is worth no more than a deploy
+that is merely *queued*.
+
+**Decided: `finished` is not enough.** It is Coolify's word about its own job;
+a crash-looping container still reaches it. The image must appear in
+`docker ps` and still be there 15s later. Documented as what it is — a
+crash-loop detector, not a health check.
+
+**Decided: 12-character tags.** Legal used 7 and admin 8, inconsistently, and
+these tags are the rollback identity. Not a uniqueness guarantee, a width with
+room to spare.
+
+**Decided: bound every wait so the budget composes.** `flock` had no deadline;
+the legal job allowed 20 minutes for work that could legitimately take longer.
+Now 44 min server worst case inside a 60 min job.
+
+**Found by review, would not have been found by testing:** `docker exec ... |
+tail -1` returns *tail's* status. POSIX sh has no `pipefail`, so every failure
+of the Coolify call was invisible and a failed status query burned the entire
+polling budget holding the host-wide lock.
+
+**Rejected: fixing the deploy protocol's real weakness in this sitting.** Both
+reviews' top finding is the same and remains open: the box validates the SHA's
+*syntax* and then trusts whatever tarball follows, so a leaked deploy key
+deploys arbitrary code — the forced command stops a shell, not that. The
+correct fix inverts the trust (the VPS fetches the commit itself with a
+read-only credential and checks it is an ancestor of `origin/main`), which
+needs a new GitHub credential on the box. That is Ife's call to make, not
+something to half-build at midnight. Documented in `docs/deploy-pipeline.md`
+under the real threat model.
+

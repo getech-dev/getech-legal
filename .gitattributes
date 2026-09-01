@@ -1,0 +1,9 @@
+# The ops/ scripts are copied from a Windows checkout onto a Linux VPS and run
+# by /bin/sh. A CRLF checkout makes the shebang "#!/bin/sh\r", which fails with
+# a bare "not found" naming an interpreter that plainly exists. Git on Windows
+# was already warning that it would rewrite these on the next checkout.
+ops/** text eol=lf
+*.sh text eol=lf
+
+# Workflow files are read by Linux runners for the same reason.
+.github/workflows/*.yml text eol=lf

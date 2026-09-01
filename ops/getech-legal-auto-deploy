@@ -1,0 +1,26 @@
+#!/bin/sh
+# Build and deploy the legal stack from a pushed commit. Forced command for
+# getech-deployer; runs as root via a single sudoers rule.
+#
+# HISTORY. This deployed the WEB APP ONLY, hardcoded to one Coolify uuid, while
+# the repository also ships a worker from Dockerfile.worker. Nothing deployed
+# the worker, so it sat on a three-week-old image while main moved on — and the
+# heartbeat/telemetry fix that shipped on 2026-09-01 was invisible in
+# production until it was built and deployed by hand. A pipeline that silently
+# deploys half a repository is worse than one that deploys none of it, because
+# the half that does move makes it look like everything did.
+#
+# The behaviour lives in getech-deploy-common.sh so this pipeline and the admin
+# one cannot drift apart on locking, archive limits or deployment waiting.
+
+PIPELINE=legal
+
+PRIMARY_REPO=getech-legal
+PRIMARY_UUID=qfxw14gx0cwyy0mtibucd46b
+
+SECONDARY_REPO=getech-legal-worker
+SECONDARY_UUID=kz5xkudrs1iy7jtibhxj8ntf
+SECONDARY_FILE=Dockerfile.worker
+SECONDARY_TAG_SUFFIX=-worker
+
+. /usr/local/sbin/getech-deploy-common.sh
