@@ -37,14 +37,33 @@ HOST="${GETECH_VPS:-root@161.129.65.119}"
 # the forward targets the container IP rather than the host's loopback.
 TARGET="${VECTOR_CONTAINER_IP:-10.0.1.12}:5432"
 
+# The tunnel is found by the port it holds, not by a process pattern.
+#
+# Git Bash on Windows ships neither pgrep nor pkill, so the obvious
+# `pkill -f "L5433:..."` close path dies with "command not found". Dropping
+# ssh's -f and backgrounding with & instead does not work either: the script
+# then never returns, because the shell waits on its own child. So ssh keeps
+# -f (it forks and the parent exits, which makes $! useless), and the survivor
+# is located through netstat by the port it is listening on.
+listener() {
+  netstat -ano 2>/dev/null \
+    | tr -d '\r' \
+    | awk -v p=":${PORT}" '$1 ~ /^TCP$/ && $2 ~ p"$" && $4 == "LISTENING" { print $5; exit }'
+}
+
 if [ "${1:-}" = "--close" ]; then
-  # Match the forward spec, not the word "ssh": a bare pkill -f ssh on a
-  # developer machine is a good way to kill the session you are typing in.
-  pkill -f "[L]${PORT}:${TARGET}" && echo "tunnel on :${PORT} closed" || echo "no tunnel on :${PORT}"
+  PID="$(listener)"
+  if [ -n "$PID" ]; then
+    # Windows PIDs are not Git Bash job numbers; taskkill is the one that works.
+    taskkill //PID "$PID" //F >/dev/null 2>&1 && echo "tunnel on :${PORT} closed (pid ${PID})" \
+      || { kill "$PID" 2>/dev/null && echo "tunnel on :${PORT} closed (pid ${PID})"; }
+  else
+    echo "no tunnel on :${PORT}"
+  fi
   exit 0
 fi
 
-if pgrep -f "[L]${PORT}:${TARGET}" >/dev/null; then
+if [ -n "$(listener)" ]; then
   echo "tunnel already open on :${PORT}"
 else
   ssh -f -N -o ExitOnForwardFailure=yes -o ConnectTimeout=20 \
@@ -57,9 +76,21 @@ fi
 
 # The credential is read from the VPS rather than stored here, so this script
 # carries no secret and cannot go stale against a rotation.
+#
+# IT IS WRITTEN TO A FILE, NEVER PRINTED. The first version of this script
+# echoed `export VECTOR_DATABASE_URL='postgres://vec:<password>@...'` to stdout,
+# which put a live production password into a terminal transcript the moment
+# anyone ran it — and that password then had to be rotated. Printing a secret is
+# indistinguishable from publishing it: scrollback, screen shares, CI logs and
+# session transcripts all keep it.
 URL="$(ssh -i "$KEY" "$HOST" 'cat /root/.vec-url' | sed "s#@getech-vectors:5432#@localhost:${PORT}#")"
+OUT="${TMPDIR:-/tmp}/getech-vector-url"
+umask 077
+printf 'export VECTOR_DATABASE_URL=%s\n' "'$URL'" > "$OUT"
+
 echo
-echo "export VECTOR_DATABASE_URL='${URL}'"
+echo "credential written to ${OUT} (not printed)"
+echo "  source ${OUT}"
 echo
-echo "Add that to your shell, or put it in .env.local for the dev server."
-echo "Verify:  psql \"\$VECTOR_DATABASE_URL\" -c 'select count(*) from section_embeddings'"
+echo "Verify:  source ${OUT} && psql \"\$VECTOR_DATABASE_URL\" -c 'select count(*) from section_embeddings'"
+echo "Close:   scripts/vector-tunnel.sh --close"
