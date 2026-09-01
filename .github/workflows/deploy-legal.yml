@@ -14,7 +14,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       # Pinned to a commit, not the mutable v4 tag: this step runs immediately
       # before the deploy key is written to disk, so whatever it executes is in

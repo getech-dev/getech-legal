@@ -14,18 +14,28 @@ push to main
   → . /usr/local/sbin/getech-deploy-common.sh
       takes /var/lock/getech-production-build.lock   (host-wide, not per pipeline)
       reads the sha, caps and unpacks the archive
+      refuses to start if / has under 15 GiB free
       builds BOTH images before deploying either:
-        Dockerfile         → 127.0.0.1:5000/getech-legal:<sha7>
-        Dockerfile.worker  → 127.0.0.1:5000/getech-legal-worker:<sha7>-worker
-      deploys qfxw14gx0cwyy0mtibucd46b, waits for status=finished
-      deploys kz5xkudrs1iy7jtibhxj8ntf, waits for status=finished
+        Dockerfile         → 127.0.0.1:5000/getech-legal:<sha12>
+        Dockerfile.worker  → 127.0.0.1:5000/getech-legal-worker:<sha12>-worker
+      records both apps' current tags as rollback targets
+      deploys qfxw14gx0cwyy0mtibucd46b → waits for finished → confirms it is running
+      deploys kz5xkudrs1iy7jtibhxj8ntf → waits for finished → confirms it is running
+      if the second fails, puts the first back and verifies that too
 ```
 
 The admin repository has the same shape through `getech-admin-deployer` and
 `/usr/local/sbin/getech-admin-auto-deploy`, building `Dockerfile` for the web
-app and `Dockerfile.monitor` for the monitor. It tags with `<sha8>`; legal uses
-`<sha7>`. Both scripts are thin: they set names and source the shared body, so
-the locking, limits and waiting cannot diverge between the two pipelines.
+app and `Dockerfile.monitor` for the monitor. Both scripts are thin: they set
+names and source the shared body, so locking, limits, waiting and rollback
+cannot diverge between the two pipelines.
+
+Tags are the first **12** characters of the commit. They were 7 for legal and 8
+for admin, which is both inconsistent and not guaranteed unique — and these
+tags are the rollback identity, so a collision would quietly overwrite an older
+image and send a rollback to the wrong build. Git widens its own abbreviations
+to keep them unique; this script cannot, so it takes a width with room to spare
+instead of a guarantee it is unable to make.
 
 ## What was wrong, 2026-09-01
 
@@ -114,6 +124,43 @@ by hand, on purpose.
 
 **`actions/checkout` is pinned to a commit,** not the movable `v4` tag: it runs
 immediately before the deploy key is written to disk.
+
+## What the second review found
+
+The fixes above were reviewed again before being trusted, and again did not
+survive intact.
+
+**Building both images first did not make it atomic.** The primary is live
+before the secondary is even attempted, so a secondary failure still left
+production split across two commits — with the run red, which is better, but
+the state is what matters. Both applications' current tags are now recorded
+before anything moves, and a secondary failure puts the primary back and
+verifies it. Production ends on one commit or the other.
+
+**`finished` did not mean serving.** It is Coolify's word about its own deploy
+job; a container that starts and immediately crash-loops still reaches it. The
+expected image must now appear in `docker ps` and still be there 15 seconds
+later. That is not a health check — it catches a crash loop, not a running
+process that serves errors.
+
+**The timeouts did not compose.** The legal job allowed 20 minutes while the
+server could legitimately spend longer than that waiting on the lock alone, and
+`flock` had no deadline at all, so a blocked deploy would die at the runner's
+timeout with no explanation. Now: lock wait 20 min, deploy wait 5 min each
+(observed deploys finish in 10–30s), container check 2 min each — 44 min worst
+case inside a 60 minute job.
+
+**`docker exec ... | tail -1` hid its own failures.** POSIX `sh` reports the
+exit status of the *last* command in a pipeline and has no `pipefail`, so a
+failed `docker exec` looked like a successful `tail`. A status query that
+failed was read as "unknown status" and burned the whole polling budget while
+holding the host-wide lock. Output now goes to a file and the status is
+checked directly.
+
+**A build could start with no room to finish.** The disk is at 71% with no
+garbage collection anywhere, and each release adds two images. The script now
+refuses to start under 15 GiB free and says so, rather than dying part-way
+through a build.
 
 ## The credential, and what it cost to leave it out
 

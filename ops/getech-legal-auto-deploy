@@ -14,7 +14,6 @@
 # one cannot drift apart on locking, archive limits or deployment waiting.
 
 PIPELINE=legal
-SHA_LEN=7
 
 PRIMARY_REPO=getech-legal
 PRIMARY_UUID=qfxw14gx0cwyy0mtibucd46b

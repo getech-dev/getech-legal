@@ -13,7 +13,6 @@
 # one cannot drift apart on locking, archive limits or deployment waiting.
 
 PIPELINE=admin
-SHA_LEN=8
 
 PRIMARY_REPO=getech-admin
 PRIMARY_UUID=po2yuodruv04f9z543u0fau3

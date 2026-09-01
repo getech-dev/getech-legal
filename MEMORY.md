@@ -1333,3 +1333,44 @@ deploy key and deleting its plaintext copy at
 `C:\Users\Ife\getech-admin-deploy-key.txt`; the `getech ALL=(ALL) NOPASSWD:ALL`
 account that bypasses every deployer restriction on the box.
 
+
+## 2026-09-01, second review — what the first round of fixes still got wrong
+
+Reviewed again after the fixes. FAIL again, five P1s. Fixed in the same sitting
+and smoke-tested against the live box before pushing.
+
+**Decided: record rollback targets and put the primary back.** Building both
+images first narrowed the split but did not close it — the primary is live
+before the secondary is attempted. Both apps' current tags are captured before
+anything moves, and the rollback goes through the same wait-and-verify path,
+because a rollback that is merely *requested* is worth no more than a deploy
+that is merely *queued*.
+
+**Decided: `finished` is not enough.** It is Coolify's word about its own job;
+a crash-looping container still reaches it. The image must appear in
+`docker ps` and still be there 15s later. Documented as what it is — a
+crash-loop detector, not a health check.
+
+**Decided: 12-character tags.** Legal used 7 and admin 8, inconsistently, and
+these tags are the rollback identity. Not a uniqueness guarantee, a width with
+room to spare.
+
+**Decided: bound every wait so the budget composes.** `flock` had no deadline;
+the legal job allowed 20 minutes for work that could legitimately take longer.
+Now 44 min server worst case inside a 60 min job.
+
+**Found by review, would not have been found by testing:** `docker exec ... |
+tail -1` returns *tail's* status. POSIX sh has no `pipefail`, so every failure
+of the Coolify call was invisible and a failed status query burned the entire
+polling budget holding the host-wide lock.
+
+**Rejected: fixing the deploy protocol's real weakness in this sitting.** Both
+reviews' top finding is the same and remains open: the box validates the SHA's
+*syntax* and then trusts whatever tarball follows, so a leaked deploy key
+deploys arbitrary code — the forced command stops a shell, not that. The
+correct fix inverts the trust (the VPS fetches the commit itself with a
+read-only credential and checks it is an ancestor of `origin/main`), which
+needs a new GitHub credential on the box. That is Ife's call to make, not
+something to half-build at midnight. Documented in `docs/deploy-pipeline.md`
+under the real threat model.
+
