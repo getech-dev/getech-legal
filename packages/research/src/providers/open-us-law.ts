@@ -210,8 +210,11 @@ function toSource(row: Row, excerptChars: number = PASSAGE_BUDGET.maxChars): Leg
     // "regulation", statutes and constitutions as "statute". Keeping the same
     // mapping as the provider this replaces means citation formatting and
     // ranking behave identically across the switchover.
+    // 'municipal-rule' is the Rules of the City of New York: promulgated by
+    // city agencies under the Code, which is what a regulation is. The Code
+    // itself ('municipal-code') is enacted legislation and stays a statute.
     type: row.document_type === "regulation" || row.document_type === "court-rule" ||
-      row.document_type === "agency-guidance"
+      row.document_type === "agency-guidance" || row.document_type === "municipal-rule"
       ? ("regulation" as const)
       : ("statute" as const),
     // GUIDANCE IS NOT LAW, AND THE MODEL HAS TO BE TOLD.

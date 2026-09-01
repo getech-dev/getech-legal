@@ -55,17 +55,43 @@ import urllib.error
 import urllib.request
 
 BASE = "https://www.law.cornell.edu"
-SUBCHAPTERS = [
-    # (path, the corpus's own name for it, act_id infix)
-    ("/regulations/new-york/title-9/subtitle-S/chapter-VIII/subchapter-A",
-     "Tenant Protection Regulations"),
-    ("/regulations/new-york/title-9/subtitle-S/chapter-VIII/subchapter-B",
-     "Rent Stabilization Code"),
-]
+
+# The corpora this crawler knows, each a NYCRR title and the branch of it that
+# is worth holding. Adding one is a registry entry, not a second script.
+CORPORA = {
+    "rent": {
+        "title": "9",
+        "roots": [
+            ("/regulations/new-york/title-9/subtitle-S/chapter-VIII/subchapter-A",
+             "Tenant Protection Regulations"),
+            ("/regulations/new-york/title-9/subtitle-S/chapter-VIII/subchapter-B",
+             "Rent Stabilization Code"),
+        ],
+        "path_label": "9 NYCRR / Subtitle S / Chapter VIII",
+    },
+    # Part 208 is the Uniform Civil Rules for the New York City Civil Court —
+    # the court a Housing Part proceeding is actually brought in — and Part 202
+    # covers Supreme and County. A holdover is litigated under these as much as
+    # under the RPAPL.
+    "trial-courts": {
+        "title": "22",
+        "roots": [
+            ("/regulations/new-york/title-22/subtitle-A/chapter-II",
+             "Uniform Rules for the New York State Trial Courts"),
+        ],
+        "path_label": "22 NYCRR / Subtitle A / Chapter II",
+    },
+}
 AGENT = "getech-legal-research/1.0 (+legal research corpus; contact via repository owner)"
 
-SECTION_HREF = re.compile(r"/regulations/new-york/9-NYCRR-(\d{4}\.[0-9A-Za-z.\-]+)")
-PART_HREF = re.compile(r"(/regulations/new-york/title-9/subtitle-S/chapter-VIII/subchapter-[AB]/part-(\d{4}))")
+# Section anchors are "/regulations/new-york/9-NYCRR-2522.4"; part links sit
+# under whichever root is being walked, so the pattern is built per corpus.
+def section_href(title):
+    return re.compile(r"/regulations/new-york/%s-NYCRR-(\d{3,4}\.[0-9A-Za-z.\-]+)" % re.escape(title))
+
+
+def part_href(root):
+    return re.compile(r"(%s/part-(\d{3,4}))" % re.escape(root))
 # "N.Y. Comp. Codes R. & Regs. Tit. 9 § 2522.4 - Adjustment of legal regulated rent"
 TITLE_TAG = re.compile(r"<title>(.*?)</title>", re.S | re.I)
 
@@ -132,21 +158,26 @@ def section_title(page, number):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
+    parser.add_argument("--corpus", default="rent", choices=sorted(CORPORA))
     parser.add_argument("--delay", type=float, default=10.0,
                         help="seconds between requests; robots.txt asks for 10")
     args = parser.parse_args()
+
+    corpus = CORPORA[args.corpus]
+    title = corpus["title"]
+    SECTION_HREF = section_href(title)
 
     written = 0
     empty = 0
     seen = set()
 
     with open(args.out, "w", encoding="utf-8") as out:
-        for path, corpus_name in SUBCHAPTERS:
+        for path, corpus_name in corpus["roots"]:
             index = fetch(BASE + path, args.delay)
             if index is None:
                 print(f"  {corpus_name}: index unavailable", file=sys.stderr)
                 continue
-            parts = sorted(set(PART_HREF.findall(index)), key=lambda p: p[1])
+            parts = sorted(set(part_href(path).findall(index)), key=lambda p: p[1])
             print(f"  {corpus_name}: {len(parts)} parts", file=sys.stderr)
 
             for part_path, part_number in parts:
@@ -154,9 +185,29 @@ def main():
                 if part_page is None:
                     print(f"    part {part_number}: unavailable", file=sys.stderr)
                     continue
+                found = SECTION_HREF.findall(part_page)
+                if not found:
+                    # Some parts group their sections under named subdivisions
+                    # one level deeper — Part 200 splits into "rules applicable
+                    # to all courts", "…to local criminal courts", and so on —
+                    # so a part page with no section anchors is a branch, not an
+                    # empty part. Descend once rather than record a false zero.
+                    for sub in sorted(set(re.findall(
+                        r'href="(%s/[a-z0-9\-]+)"' % re.escape(part_path), part_page))):
+                        sub_page = fetch(BASE + sub, args.delay)
+                        if sub_page:
+                            found += SECTION_HREF.findall(sub_page)
+
                 numbers = sorted(
-                    {n for n in SECTION_HREF.findall(part_page) if n.startswith(part_number + ".")},
-                    key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", n)],
+                    {n for n in found if n.startswith(part_number + ".")},
+                    # Sort each component as (kind, value) so a numeric part and
+                    # a lettered one never get compared to each other. "208.14-a"
+                    # sorts after "208.14" instead of raising TypeError, which is
+                    # what killed the first Title 22 run outright.
+                    key=lambda n: [
+                        (0, int(x), "") if x.isdigit() else (1, 0, x)
+                        for x in re.split(r"[.\-]", n)
+                    ],
                 )
                 print(f"    part {part_number}: {len(numbers)} sections", file=sys.stderr)
 
@@ -164,7 +215,7 @@ def main():
                     if number in seen:
                         continue
                     seen.add(number)
-                    page = fetch(f"{BASE}/regulations/new-york/9-NYCRR-{number}", args.delay)
+                    page = fetch(f"{BASE}/regulations/new-york/{title}-NYCRR-{number}", args.delay)
                     if page is None:
                         empty += 1
                         continue
@@ -179,28 +230,28 @@ def main():
                         continue
 
                     title = section_title(page, number)
-                    citation = f"9 NYCRR § {number}"
+                    citation = f"{title} NYCRR § {number}"
                     out.write(json.dumps({
                         "raw_text": text,
                         "metadata": {
-                            "act_id": f"REG_NY_NYCRR_T9_S{number}",
+                            "act_id": f"REG_NY_NYCRR_T{title}_S{number}",
                             "citation": citation,
                             "citation_short": citation,
                             "state": "ny",
                             "jurisdiction": "US",
                             "document_type": "regulation",
-                            "title_code": "9",
-                            "title_name": f"9 NYCRR — {corpus_name}",
+                            "title_code": title,
+                            "title_name": f"{title} NYCRR — {corpus_name}",
                             "chapter": part_number,
                             "chapter_name": f"Part {part_number}",
                             "section_number": number,
                             "section_title": title,
                             "display_path":
-                                f"9 NYCRR / Subtitle S / Chapter VIII / {corpus_name} / "
+                                f"{corpus['path_label']} / {corpus_name} / "
                                 f"Part {part_number} / § {number}",
                             "act_status": "in_force",
                             "word_count": len(text.split()),
-                            "source_url": f"{BASE}/regulations/new-york/9-NYCRR-{number}",
+                            "source_url": f"{BASE}/regulations/new-york/{title}-NYCRR-{number}",
                             "last_amended_year": None,
                             "year": 2026,
                         },

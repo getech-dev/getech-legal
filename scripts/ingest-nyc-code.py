@@ -18,13 +18,17 @@ copyright (Georgia v. Public.Resource.Org, 590 U.S. 255 (2020)). The compilation
 is ALP's; the deep link written into every row points at their reader, so a
 reader following a citation reaches the publisher's own copy.
 
-WHAT IS NOT DONE HERE. The Rules of the City of New York ship in the same
-format, but ALP splits the XML at chapter level and the per-file markup carries
-no ancestor chain, so an RCNY section cannot be given its title number — and
-"28 RCNY § 25-01" without the 28 is not a citation. The Administrative Code has
-no such problem: its section numbers encode their own title (26-501 is Title 26),
-which is read here rather than guessed. RCNY is a separate piece of work and is
-deliberately absent rather than half-loaded.
+ALSO THE RULES OF THE CITY OF NEW YORK, and the correction that made it
+possible. This file previously recorded RCNY as unloadable, because ALP splits
+it at chapter level and only 659 of 7,943 sections share a file with their Title
+heading — and "RCNY § 25-01" without a title is not a citation, since Title 6
+and Title 28 both have one. That was true of the TREE and false of the FILE: the
+title is in every section's own anchor, <DESTINATION name="T01C003_3-01"/>.
+Read from there it resolves for 96% of sections; the rest are dropped and
+counted. See RCNY_TITLE below.
+
+The Administrative Code needs none of this: its section numbers encode their own
+title (26-501 is Title 26), which is read rather than guessed.
 
 OUTPUT. JSONL in the shape docs/open-us-law-scraped-load.md specifies: top-level
 `raw_text`, everything else under `metadata`. The loader that consumes it is
@@ -32,6 +36,7 @@ OUTPUT. JSONL in the shape docs/open-us-law-scraped-load.md specifies: top-level
 
 Usage:
     ingest-nyc-code.py Admin.zip Charter.zip --out nyc.jsonl
+    ingest-nyc-code.py Rules.zip --out rcny.jsonl
 """
 
 import argparse
@@ -56,7 +61,34 @@ CORPORA = {
         "act_prefix": "MUNI_NYC_CHT",
         "reader": "https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCcharter/",
     },
+    "NYCrules": {
+        "title_name": "Rules of the City of New York",
+        # RCNY is cited title-first — "28 RCNY § 25-01" — so the prefix is
+        # built per section rather than fixed. See rcny_citation().
+        "citation_prefix": None,
+        "act_prefix": "MUNI_NYC_RCNY",
+        "reader": "https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCrules/",
+    },
 }
+
+# WHERE RCNY KEEPS ITS TITLE NUMBER, and why this file once said it didn't.
+#
+# ALP splits the Rules at CHAPTER level, so only 659 of 7,943 sections sit in
+# the same file as their Title heading. Reading the hierarchy out of the tree
+# therefore fails for 92% of them, and "RCNY § 25-01" without the title is not a
+# citation — Title 28 § 25-01 and Title 6 § 25-01 are different rules.
+#
+# But the title is in the file, just not in the tree: every section's anchor
+# carries it. <DESTINATION name="T01C003_3-01"/> is Title 1, Chapter 3,
+# § 3-01. Measured across the whole archive: 7,677 of 7,943 sections have a
+# DESTINATION and 7,637 of those yield a title this way — 96%. The stragglers
+# are 36 "_Toc…" bookmarks and 266 sections with no anchor at all, and they are
+# dropped and counted rather than given a guessed title.
+#
+# The shapes are not uniform, which is why this is deliberately loose about
+# everything after the number: T01C003_3-01, T24HC_1.01 (the Health Code),
+# T55AppA_R2_S1, T38-aC001_1-01, T15C019.1_19.1-01.
+RCNY_TITLE = re.compile(r"^T(\d+(?:-[A-Za-z])?)(?=[A-Za-z_-]|$)")
 
 # Two corpora, two heading styles, and assuming one cost 768 of the Charter's
 # 770 sections on the first run:
@@ -144,9 +176,20 @@ def record(level, ancestors, heading, corpus, key):
         return None
 
     title_number = None
-    hit = TITLE_OF_SECTION.match(number)
-    if hit:
-        title_number = hit.group(1)
+    if corpus["act_prefix"] == "MUNI_NYC_RCNY":
+        # RCNY's title comes from the section's own anchor, never from the
+        # section number: RCNY numbers are chapter-section ("25-01"), so the
+        # Admin Code's "the number encodes its title" rule would silently
+        # produce Title 25 for a Title 28 rule.
+        anchor = next((d.get("name") for d in records[0].iter("DESTINATION") if d.get("name")), "")
+        found = RCNY_TITLE.match(anchor or "")
+        if not found:
+            return None
+        title_number = found.group(1).lstrip("0") or found.group(1)
+    else:
+        hit = TITLE_OF_SECTION.match(number)
+        if hit:
+            title_number = hit.group(1)
 
     chapter = next((h for style, h in ancestors if style == "Chapter"), "")
     chapter_number = ""
@@ -154,7 +197,11 @@ def record(level, ancestors, heading, corpus, key):
     if chapter_hit:
         chapter_number = chapter_hit.group(1)
 
-    citation = f"{corpus['citation_prefix']} § {number}"
+    citation = (
+        f"{title_number} RCNY § {number}"
+        if corpus["act_prefix"] == "MUNI_NYC_RCNY"
+        else f"{corpus['citation_prefix']} § {number}"
+    )
     record_id = records[0].get("id") or ""
     path = [corpus["title_name"]]
     if title_number:
@@ -165,7 +212,14 @@ def record(level, ancestors, heading, corpus, key):
     return {
         "raw_text": body,
         "metadata": {
-            "act_id": f"{corpus['act_prefix']}_S{number}",
+            "act_id": (
+                f"{corpus['act_prefix']}_T{title_number}_S{number}"
+                if corpus["act_prefix"] == "MUNI_NYC_RCNY"
+                # RCNY section numbers repeat across titles — Title 6 and
+                # Title 28 both have a § 1-01 — so the title has to be in the
+                # key or the second one overwrites the first.
+                else f"{corpus['act_prefix']}_S{number}"
+            ),
             "citation": citation,
             "citation_short": citation,
             "state": "ny",
@@ -173,7 +227,17 @@ def record(level, ancestors, heading, corpus, key):
             # Its own type, not "statute". City law is not state law, and a
             # DELETE keyed on (state, document_type) must never let a New York
             # City load collide with a New York State one.
-            "document_type": "municipal-code",
+            #
+            # RCNY gets its OWN type for the same reason, one level down. The
+            # loader clears the whole scrape-% family for a (state,
+            # document_type) pair before inserting, so shipping the Rules as
+            # 'municipal-code' would have deleted all 9,229 Administrative Code
+            # sections on the way in. They are also genuinely different things:
+            # the Code is enacted by the Council, the Rules are promulgated by
+            # agencies under it.
+            "document_type": (
+                "municipal-rule" if corpus["act_prefix"] == "MUNI_NYC_RCNY" else "municipal-code"
+            ),
             "title_code": title_number,
             "title_name": corpus["title_name"],
             "chapter": chapter_number or None,
