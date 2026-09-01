@@ -68,6 +68,7 @@ CORPORA = {
              "Rent Stabilization Code"),
         ],
         "path_label": "9 NYCRR / Subtitle S / Chapter VIII",
+        "document_type": "regulation",
     },
     # Part 208 is the Uniform Civil Rules for the New York City Civil Court —
     # the court a Housing Part proceeding is actually brought in — and Part 202
@@ -80,6 +81,7 @@ CORPORA = {
              "Uniform Rules for the New York State Trial Courts"),
         ],
         "path_label": "22 NYCRR / Subtitle A / Chapter II",
+        "document_type": "court-rule",
     },
 }
 AGENT = "getech-legal-research/1.0 (+legal research corpus; contact via repository owner)"
@@ -159,6 +161,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--corpus", default="rent", choices=sorted(CORPORA))
+    parser.add_argument("--only-part", default=None,
+                        help="crawl one part, to top up a gap without re-walking the rest")
     parser.add_argument("--delay", type=float, default=10.0,
                         help="seconds between requests; robots.txt asks for 10")
     args = parser.parse_args()
@@ -178,6 +182,8 @@ def main():
                 print(f"  {corpus_name}: index unavailable", file=sys.stderr)
                 continue
             parts = sorted(set(part_href(path).findall(index)), key=lambda p: p[1])
+            if args.only_part:
+                parts = [p for p in parts if p[1] == args.only_part]
             print(f"  {corpus_name}: {len(parts)} parts", file=sys.stderr)
 
             for part_path, part_number in parts:
@@ -193,7 +199,10 @@ def main():
                     # so a part page with no section anchors is a branch, not an
                     # empty part. Descend once rather than record a false zero.
                     for sub in sorted(set(re.findall(
-                        r'href="(%s/[a-z0-9\-]+)"' % re.escape(part_path), part_page))):
+                        # Upper case allowed: Part 220 nests under "subpart-A"
+                        # and "subpart-B", and a lower-case-only class silently
+                        # missed all four of its sections while reporting "0".
+                        r'href="(%s/[A-Za-z0-9\-]+)"' % re.escape(part_path), part_page))):
                         sub_page = fetch(BASE + sub, args.delay)
                         if sub_page:
                             found += SECTION_HREF.findall(sub_page)
@@ -217,7 +226,11 @@ def main():
                     seen.add(number)
                     page = fetch(f"{BASE}/regulations/new-york/{title}-NYCRR-{number}", args.delay)
                     if page is None:
+                        # Say so. A silently-counted fetch failure is how a
+                        # crawler spends an hour achieving nothing while its log
+                        # looks perfectly calm.
                         empty += 1
+                        print(f"      § {number}: not retrieved", file=sys.stderr)
                         continue
                     body = block(page, "statereg-text")
                     text = plain(body) if body else ""
@@ -229,7 +242,13 @@ def main():
                         print(f"      § {number}: no text", file=sys.stderr)
                         continue
 
-                    title = section_title(page, number)
+                    # NEVER call this `title`. `title` is the NYCRR title number
+                    # ("22"), and rebinding it here corrupted every later
+                    # citation AND every later URL — the crawler began requesting
+                    # "/regulations/new-york/Application; definitions-NYCRR-200.2",
+                    # which raises rather than 404s, so each one burned 140
+                    # seconds of backoff in silence. One row in fifteen minutes.
+                    section_heading = section_title(page, number)
                     citation = f"{title} NYCRR § {number}"
                     out.write(json.dumps({
                         "raw_text": text,
@@ -239,13 +258,21 @@ def main():
                             "citation_short": citation,
                             "state": "ny",
                             "jurisdiction": "US",
-                            "document_type": "regulation",
+                            # PER CORPUS, and this is not cosmetic. The loader
+                            # clears the whole scrape-% family for a (state,
+                            # document_type) pair before inserting, so shipping
+                            # Title 22 as 'regulation' DELETED all 173 sections
+                            # of the Rent Stabilization Code on the way in, and
+                            # said "done". Title 22 is the Uniform Rules for the
+                            # Trial Courts — court rules, which is both the
+                            # honest label and a distinct family.
+                            "document_type": corpus["document_type"],
                             "title_code": title,
                             "title_name": f"{title} NYCRR — {corpus_name}",
                             "chapter": part_number,
                             "chapter_name": f"Part {part_number}",
                             "section_number": number,
-                            "section_title": title,
+                            "section_title": section_heading,
                             "display_path":
                                 f"{corpus['path_label']} / {corpus_name} / "
                                 f"Part {part_number} / § {number}",
