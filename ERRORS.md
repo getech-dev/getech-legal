@@ -359,3 +359,30 @@ either — a bad credential is bad on the third attempt too.
 invariants drive the real `callModel` with a stubbed transport: two dropped
 connections absorbed, a persistent outage stopping at the limit with the real
 cause, a billing 429 returning on attempt ONE, and a 400 sent once.
+
+
+## A permanently red check is not a check
+
+**What didn't work.** Landing the admin deploy workflow and reading "the run
+failed" as "the deploy is not wired up yet". Both were true, but only by
+coincidence: `npm audit --audit-level=high` had been failing on every admin
+commit since 6f63069 over a transitive `nanoid@3.3.17` advisory
+(GHSA-2v37-7h3g-55p8). CI was red before the deploy workflow existed, so the
+signal that should have said "your new pipeline is broken" said nothing new.
+
+**What worked instead.** Read which JOB failed, not which RUN:
+
+```bash
+gh run list --repo <owner>/<repo> --limit 5   --json databaseId,name,status,conclusion,headSha
+gh run view <id> --repo <owner>/<repo> --log-failed
+```
+
+Two separate workflows, two separate causes, two separate fixes: the missing
+secret, and a one-line lockfile bump to 3.3.18.
+
+**Note for next time.** Before trusting a red or green run, check the previous
+commit's run for the same workflow. A check that has been failing since before
+your change tells you nothing about your change, and — worse — it trains
+everyone to ignore the one time it means something. Fix the stale failure
+first, then read the signal.
+

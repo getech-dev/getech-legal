@@ -1246,3 +1246,35 @@ N.Y. App. Term.
 (taxicab leasing rules, Personal Property Law) alongside the right ones. They do
 not reach the footnotes — verification filters them — but they consume
 retrieval slots.
+
+
+## 2026-09-01 — the admin pipeline is finished, not just written
+
+**Decided:** `GETECH_ADMIN_DEPLOY_SSH_KEY` is set on `getech-dev/getech-admin`,
+and both admin applications now deploy from a push. Proven twice, end to end:
+`getech-admin` and `getech-admin-monitor` both moved to `174a9881`, then to
+`b6a7b685`, from the pipeline rather than a manual build on the box. Admin CI
+is green for the first time since 6f63069.
+
+**Why:** a workflow that has never run is a plan, not a pipeline. The failure
+mode it was hiding is the one this repo keeps meeting — everything reports
+success while something is quietly a month behind.
+
+**Also decided:** the admin deploy takes `workflow_dispatch`. A release path
+that can only be triggered by a commit cannot be retried, and cannot be tested
+without shipping.
+
+**Rejected:** running `npm audit fix --force`. The advisory needed
+`nanoid@3.3.18`, a transitive patch bump; `--force` was offered and would have
+moved majors elsewhere to fix a one-line problem. The lockfile diff is three
+lines and no other package moved.
+
+**Verification standard used:** fingerprint comparison for the key (never its
+contents), `docker ps` image tags against `git rev-parse --short=8 HEAD` for
+the deploy, and all five CI steps run locally before the push that had to
+prove them.
+
+**Still open:** rotate the vector DB password and `ADMIN_TELEMETRY_SECRET`;
+clear the pilot test data (awaiting the choice on whether `pilot_audit_events`
+survives — it is what `pilot-report.mjs` and the incident pipeline read).
+
