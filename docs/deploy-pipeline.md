@@ -49,6 +49,40 @@ runs took it far enough down that the SSH session was reset mid-build — the
 images finished, but the connection reporting on them did not, which reads
 exactly like a failed build.
 
+## The credential, and what it cost to leave it out
+
+The admin workflow authenticates with the repository secret
+`GETECH_ADMIN_DEPLOY_SSH_KEY`. It is set on `getech-dev/getech-admin` as of
+2026-09-01 and proven: two pushes to main deployed both admin applications
+from the pipeline, not by hand.
+
+For a day before that it was NOT set, and the shape of that failure is worth
+keeping. The workflow existed, was committed, was on main, and every push ran
+it — straight into a red X nobody was reading, because CI was already red for
+an unrelated reason (see below). A pipeline missing one secret looks exactly
+like a pipeline that works, right up until you check what is running.
+
+To confirm the key in GitHub is the key the box will accept, compare
+fingerprints rather than contents:
+
+```bash
+ssh-keygen -lf /c/Users/Ife/getech-admin-deploy-key.txt
+ssh root@161.129.65.119 "ssh-keygen -lf /home/getech-admin-deployer/.ssh/authorized_keys"
+```
+
+Both must print the same `SHA256:` value. Neither command prints the key.
+
+## Re-running a deploy
+
+Both workflows fire on push to main; the admin one also accepts
+`workflow_dispatch`. A deploy pipeline reachable only by commit cannot be
+retried after a transient failure without inventing an empty commit, and
+cannot be tested at all without shipping something.
+
+```bash
+gh workflow run "Deploy admin to Coolify" --repo getech-dev/getech-admin --ref main
+```
+
 ## Checking what is actually running
 
 ```bash
