@@ -117,6 +117,70 @@ duplicates.
   Administrative Rules of Montana do not silently enter this table labelled as
   court rules.
 
+### 4a. EVERY NEW CORPUS NEEDS ITS OWN `document_type`, and the load must be
+### verified by counting the OTHER families
+
+This is the most destructive mistake available in this pipeline, and it has been
+made twice.
+
+The DELETE in §3 clears the whole `scrape-%` family for a
+`(state, document_type)` pair. Two different bodies of law sharing one
+`document_type` therefore means **loading the second silently deletes the
+first**, and the loader prints `loaded as scrape-<state>-<date>` either way.
+There is no error, no warning, and no row count that looks wrong unless you go
+and ask for one.
+
+2026-09-01, both in the same session:
+
+- The Rules of the City of New York were *nearly* shipped as `municipal-code`,
+  which would have deleted all 9,229 sections of the NYC Administrative Code.
+  Caught before the run; RCNY became `municipal-rule`.
+- 22 NYCRR was then shipped as `regulation`, which **did** delete all 173
+  sections of the Rent Stabilization Code loaded a few hours earlier. It became
+  `court-rule`, which is also the honest label — these are court rules, not
+  agency regulations — and both were reloaded.
+
+The second happened one commit after guarding against the first, because
+`regulation` looked like an innocuous, already-existing value rather than a
+namespace.
+
+**The rule.** A new corpus gets a `document_type` nothing else uses, set from a
+per-corpus registry field rather than written as a literal at the point of
+emit. **And the load is verified by counting every OTHER `document_type` for
+that state afterwards, not just the one you meant to write.** Your own count
+being right proves nothing about what your DELETE took with it.
+
+```sql
+select document_type, count(*) from open_us_law_sections
+ where state = 'ny' group by 1 order by 2 desc;
+```
+
+### 4b. Loading is only half. An unembedded corpus is a second-class citizen
+
+`open_us_law_sections` is the text; `section_embeddings` in the pgvector sidecar
+is how the semantic pass finds it (§7a). They are separate databases and the
+loader touches only the first, so **a freshly loaded corpus is invisible to
+semantic search until `embed-open-us-law.mjs` is run for its
+`snapshot_version`** — which selects on an exact match, so it is one pass per
+version, not one per sweep.
+
+Measured 2026-09-01: 16,964 New York rows (Admin Code, RCNY, 9 NYCRR, 22 NYCRR,
+DHCR guidance) sat in the corpus for a day answering only to lexical search,
+while the 40,102 older statutes had both passes. §7b is the standing evidence
+that lexical ranking alone is not enough — that is the whole reason the sidecar
+exists. Roughly 35 minutes and under a dollar for 17k sections.
+
+There is no node on the VPS host. The embedder runs inside the app container,
+which has node, `pg`, and all three credentials:
+
+```
+docker cp embed-open-us-law.mjs <app>:/app/embed.mjs
+docker exec -e SNAPSHOT_VERSION=scrape-ny-2026-09-01 <app> sh -lc 'cd /app && node embed.mjs'
+```
+
+It must live in `/app`, not `/tmp`: ESM resolves `pg` from the script's own
+directory.
+
 ## 5. `title_number` takes `title_code`
 
 The court-rule records have no numeric title — Florida's is `fl_civil`, with

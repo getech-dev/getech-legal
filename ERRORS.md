@@ -276,3 +276,55 @@ corpus for what it actually stores BEFORE theorising about the caller. Three
 prompt iterations cost more than one `select citation_norm` would have. This is
 the same shape as the earlier "conversion not retrieval" misdiagnosis: both times
 the wrong layer was blamed because the stored bytes were never read.
+
+## A shared `document_type` made a load delete the corpus it sat beside (2026-09-01)
+
+**What didn't work.** Treating `document_type` as a description rather than a
+namespace. The scraped loader clears the whole `scrape-%` family for a
+`(state, document_type)` pair before inserting, so two bodies of law sharing one
+value means the second load deletes the first — and it prints
+`loaded as scrape-<state>-<date>` exactly as it does on a clean run.
+
+22 NYCRR went in as `regulation`, which 9 NYCRR already used. It deleted all 173
+sections of the Rent Stabilization Code, loaded hours earlier, and reported
+success. Nothing in the output said so.
+
+**Worse: this was the SECOND time in one session.** The identical hazard had
+been spotted an hour before, for the Rules of the City of New York against the
+NYC Administrative Code, and guarded against with a distinct `municipal-rule`.
+Then `regulation` was reached for anyway, because unlike `municipal-code` it was
+an existing, innocuous-looking value rather than an obvious collision.
+
+**What worked instead.** A per-corpus registry field for `document_type` rather
+than a literal at the point of emit, so a new corpus cannot inherit an old
+one's namespace by looking reasonable. 22 NYCRR is now `court-rule`, which is
+also the more honest label.
+
+**Note for next time.** Verify a load by counting the OTHER document_types for
+that state, not the one you just wrote. Your own count being right proves
+nothing about what your DELETE took with it — the deletion is upstream of the
+insert and leaves no trace in the success line. One query settles it:
+`select document_type, count(*) from open_us_law_sections where state='ny' group by 1`.
+Recorded in full at docs/open-us-law-scraped-load.md §4a.
+
+## Loading a corpus without embedding it (2026-09-01)
+
+**What didn't work.** Treating "the rows are in Postgres" as done. Search fuses
+four passes and one of them is semantic, served from a SEPARATE pgvector
+database that the loader never touches. 16,964 New York rows — the Rent
+Stabilization Code, the NYC Administrative Code, RCNY, the court rules, the DHCR
+guidance — sat in the corpus answering only to lexical search, while the 40,102
+older statutes answered to both.
+
+**How it hid.** Locally `VECTOR_DATABASE_URL` is unset, so the semantic pass
+returns `[]` for EVERYTHING and the deficit is invisible — every corpus looks
+equally served. The gap only exists in production, which is the one place it
+matters. The symptom that surfaced instead was irrelevant lexical matches
+(taxicab-medallion leasing rules for a landlord-tenant question), which reads as
+ranking noise rather than as a missing index.
+
+**Note for next time.** `section_embeddings` selects on an exact
+`snapshot_version`, so it is one embedding pass per version. Check coverage with
+`select count(*) from section_embeddings where state='ny'` against the row count
+in `open_us_law_sections` — they should match, and a shortfall is exactly the
+number of rows that are semantically invisible.
