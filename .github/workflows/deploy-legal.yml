@@ -16,23 +16,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to a commit, not the mutable v4 tag: this step runs immediately
+      # before the deploy key is written to disk, so whatever it executes is in
+      # a position to read that key. v4 = v4.4.0.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 1
+          # Nothing after this needs the GitHub token; `git archive` is local.
+          persist-credentials: false
 
       - name: Send the pushed source to the restricted deployer
         env:
           DEPLOY_KEY: ${{ secrets.GETECH_LEGAL_DEPLOY_SSH_KEY }}
           DEPLOY_KEY_PASSPHRASE: ${{ secrets.GETECH_LEGAL_DEPLOY_KEY_PASSPHRASE }}
+          # Pinned host key, read out of band from the box itself. This step was
+          # `ssh-keyscan -H <ip> >> known_hosts`, which is trust-on-first-use
+          # against the very connection it is about to trust: ssh-keyscan(1)
+          # states its output must be verified out of band. Whoever answered on
+          # that address received this repository's private source and could
+          # return success while production stayed on the old image.
+          VPS_HOST_KEY: "161.129.65.119 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKzNbUKtOhJzlkRZVc+0+G9GeCCXS0G11plCILLF7R48"
         run: |
           set -euo pipefail
           install -d -m 700 "$HOME/.ssh"
           printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/getech_legal_deploy"
           chmod 600 "$HOME/.ssh/getech_legal_deploy"
           ssh-keygen -p -P "$DEPLOY_KEY_PASSPHRASE" -N "" -f "$HOME/.ssh/getech_legal_deploy"
-          ssh-keyscan -H 161.129.65.119 >> "$HOME/.ssh/known_hosts"
+          printf '%s\n' "$VPS_HOST_KEY" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
           { printf '%s\n' "$GITHUB_SHA"; git archive --format=tar "$GITHUB_SHA"; } |
             ssh -i "$HOME/.ssh/getech_legal_deploy" \
               -o BatchMode=yes \
               -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
               getech-deployer@161.129.65.119

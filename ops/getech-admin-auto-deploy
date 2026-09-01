@@ -1,0 +1,26 @@
+#!/bin/sh
+# Build and deploy the admin stack from a pushed commit. Forced command for
+# getech-admin-deployer; runs as root via a single sudoers rule.
+#
+# The admin repository had NO deploy path at all — no workflow, no deployer —
+# so both of its apps ran images that were three and four weeks behind main.
+# The web app and the monitor are built from different Dockerfiles into
+# different images, because Coolify's start_command override is not applied to
+# this application and an image whose CMD is the monitor cannot be defeated by
+# a configuration field that silently does nothing.
+#
+# The behaviour lives in getech-deploy-common.sh so this pipeline and the legal
+# one cannot drift apart on locking, archive limits or deployment waiting.
+
+PIPELINE=admin
+SHA_LEN=8
+
+PRIMARY_REPO=getech-admin
+PRIMARY_UUID=po2yuodruv04f9z543u0fau3
+
+SECONDARY_REPO=getech-admin-monitor
+SECONDARY_UUID=wdgih0wg7sw0hz3zgagndruh
+SECONDARY_FILE=Dockerfile.monitor
+SECONDARY_TAG_SUFFIX=
+
+. /usr/local/sbin/getech-deploy-common.sh

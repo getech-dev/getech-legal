@@ -386,3 +386,50 @@ your change tells you nothing about your change, and — worse — it trains
 everyone to ignore the one time it means something. Fix the stale failure
 first, then read the signal.
 
+
+## Backslashes do not survive a Python heredoc — fourth occurrence
+
+**What didn't work.** Editing a YAML workflow with `python - <<'PY'` and
+`re.subn`. A quoted heredoc is supposed to pass its body through untouched, so
+`"\\1"` should reach Python as a two-character backreference. It did not: one
+backslash was eaten somewhere in the chain, Python saw `"\1"`, and that is the
+single byte `0x01`. The replacement silently wrote control characters into the
+file:
+
+```
+'        with:\x01          # Nothing after this needs the GitHub token...'
+'\x01\x02\x01-o StrictHostKeyChecking=yes \\'
+```
+
+`git diff` showed nothing unusual and the file looked correct in a terminal.
+Only `js-yaml` caught it: *the stream contains non-printable characters (23:25)*.
+
+This is the same failure as the `\b` that became a literal backspace in a
+Python heredoc while writing an ingest script, and it has now happened four
+times in this repo. The lesson evidently does not stick when written as "be
+careful with `\b`", so here it is as a rule:
+
+**Never write a backslash through a heredoc. Use the Write tool for any file
+containing one** — regex backreferences, `\n` in a `printf`, shell line
+continuations, Windows paths, `\b` in a pattern.
+
+**What worked instead.** `git checkout --` the mangled file, then rewrite it
+whole with the Write tool, whose content does not pass through a shell.
+
+**And the check that nearly lied.** The first verification was:
+
+```bash
+if LC_ALL=C grep -qP '[\x00-\x08...]' "$f"; then echo FAIL; else echo clean; fi
+```
+
+It printed `clean`. It had actually printed
+`grep: -P supports only unibyte and UTF-8 locales` and exited non-zero, so the
+`else` branch fired. A test whose failure path and pass path produce the same
+word is not a test. The real check counts the bytes and prints the number:
+
+```bash
+python -c "b=open(f,'rb').read(); print(sum(1 for x in b if x<9 or 11<=x<=12 or 14<=x<=31))"
+```
+
+Zero is a result. `clean` was an assumption wearing a result's clothes.
+
