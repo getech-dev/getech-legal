@@ -367,6 +367,54 @@ export function webSearchAvailable(provider = activeProvider()): boolean {
   return provider === "openai";
 }
 
+/**
+ * How many times a transient failure is worth re-attempting.
+ *
+ * Three total attempts, not more. A run makes many model calls — alignment, the
+ * web scout, synthesis, verification, citation extraction — and a per-call
+ * retry budget multiplies across all of them, so a generous one turns a bad
+ * minute at the provider into a request that hangs for a quarter of an hour.
+ */
+export const MODEL_ATTEMPTS = 3;
+/** Base for exponential backoff. 1s, then 2s, plus jitter. */
+const RETRY_BASE_MS = 1_000;
+
+/**
+ * Is this failure worth trying again, or is trying again just slower failing?
+ *
+ * RETRYABLE: the connection broke, or the provider said it was briefly unwell.
+ * A 429 is retryable ONLY as a rate limit — see below.
+ *
+ * NOT RETRYABLE, and the distinction earns its keep:
+ *   · 401/403 — a bad credential is bad on the third attempt too.
+ *   · 400/422 — the request is malformed; the provider will reject it again.
+ *   · a 429 carrying "insufficient_quota" or "no credits". This is the one that
+ *     matters. 2026-09-01 the OpenAI balance hit zero and every call returned
+ *     429; a retry loop that treats 429 as "wait and try again" would have sat
+ *     there backing off against an account that could not recover without a
+ *     human adding money. problemFromError already separates billing from rate
+ *     limiting by WORDING rather than status, for exactly this reason, and this
+ *     follows it.
+ */
+export function retryableFailure(status: number, body: string): boolean {
+  if (/insufficient_quota|no credits|exceeded your current quota|billing/i.test(body)) return false;
+  if (status === 429) return true;
+  return status >= 500 && status < 600;
+}
+
+/** A thrown fetch is a broken connection; an abort is the caller giving up. */
+export function retryableThrow(error: unknown): boolean {
+  if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+    // The deadline was the caller's, not the provider's. Retrying would spend
+    // time the caller has already declared it does not have.
+    return false;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network/i.test(message);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function callModel(request: ModelRequest): Promise<ModelReply> {
   const provider = activeProvider();
   let reply: ModelReply;
@@ -384,10 +432,39 @@ export async function callModel(request: ModelRequest): Promise<ModelReply> {
       model: modelFor(request.purpose, "scripted"),
     };
   } else {
-    reply = provider === "anthropic" ? await callAnthropic(request) : await callOpenAI(request);
+    // THE RETRY LIVES HERE, not in each caller.
+    //
+    // Before this, one dropped connection anywhere in a run ended the whole
+    // run. Measured 2026-09-01: a New York housing matter died on a bare
+    // "fetch failed" after ~5 minutes of alignment and retrieval, having
+    // already spent CourtListener calls out of a 300/day allowance, and the
+    // only remedy offered to the user was "try again shortly" — which means
+    // paying that cost twice. There are six or seven model calls in a run and
+    // any one of them could do it.
+    //
+    // Every caller benefits because none of them has to know: the ones that
+    // read `reply.ok` still read it, and now only see a failure that survived
+    // three attempts.
+    let lastError: unknown;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        reply = provider === "anthropic" ? await callAnthropic(request) : await callOpenAI(request);
+        if (reply.ok || attempt >= MODEL_ATTEMPTS) break;
+        const body = JSON.stringify(reply.payload?.error ?? reply.payload ?? {});
+        if (!retryableFailure(reply.httpStatus, body)) break;
+      } catch (error) {
+        lastError = error;
+        if (attempt >= MODEL_ATTEMPTS || !retryableThrow(error)) throw error;
+      }
+      // Full jitter: a run fires several calls at once, and a fixed backoff
+      // would have them all come back in step and collide again.
+      const backoff = RETRY_BASE_MS * 2 ** (attempt - 1);
+      await sleep(Math.round(backoff * (0.5 + Math.random() / 2)));
+      if (request.signal?.aborted) throw lastError ?? new Error("the request was cancelled");
+    }
   }
-  recordModelUsage(request, reply);
-  return reply;
+  recordModelUsage(request, reply!);
+  return reply!;
 }
 
 /** The text a caller should parse, from either provider's normalised payload. */

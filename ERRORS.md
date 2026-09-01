@@ -328,3 +328,34 @@ ranking noise rather than as a missing index.
 `select count(*) from section_embeddings where state='ny'` against the row count
 in `open_us_law_sections` — they should match, and a shortfall is exactly the
 number of rows that are semantically invisible.
+
+## A run died on one dropped connection, with no retry anywhere (2026-09-01)
+
+**What didn't work.** Assuming the model layer had retries because the provider
+scrapers do. It did not. `callModel` made exactly one `fetch` per call, so a
+single transient network fault anywhere in a run ended the run — and a run makes
+six or seven model calls (alignment, web scout, synthesis, verification,
+citation extraction, embedding). Measured: a New York housing matter died on a
+bare `fetch failed` after ~5 minutes of alignment and retrieval, having already
+spent CourtListener calls out of a 300/day allowance. The system degraded
+honestly — it invented nothing and said `provider_failure`, retryable — but the
+only remedy offered was "try again shortly", which means paying that cost twice.
+
+**What worked instead.** Bounded retry inside `callModel`, so every caller
+benefits without knowing: three attempts, exponential backoff with full jitter
+(several calls run concurrently, and a fixed delay brings them back in step to
+collide again).
+
+**The trap on the other side, nearly walked into the same day.** Hours earlier
+the OpenAI balance hit zero and every call returned 429. A retry that reads 429
+as "provider busy, back off" would have waited politely against an account that
+could not recover without a human adding money — turning an instant, legible
+billing error into a hang nobody could explain. So the classifier reads the
+BODY, not the status: `insufficient_quota` / "no credits" is never retried,
+matching what `problemFromError` already did. 401, 403 and 400 are not retried
+either — a bad credential is bad on the third attempt too.
+
+**Note for next time.** Proving the classifier is not proving the loop. The
+invariants drive the real `callModel` with a stubbed transport: two dropped
+connections absorbed, a persistent outage stopping at the limit with the real
+cause, a billing 429 returning on attempt ONE, and a 400 sent once.
