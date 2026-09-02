@@ -646,6 +646,34 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [busy, stopRun])
 
+  // A native <details> only closes by clicking its own summary again, so the
+  // usage panel stayed open over the composer while you typed underneath it.
+  // Every other popover on the web closes on an outside click and on Escape.
+  const usageRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const closeOnOutside = (event: PointerEvent) => {
+      const panel = usageRef.current
+      if (!panel?.open) return
+      if (event.target instanceof Node && panel.contains(event.target)) return
+      panel.open = false
+    }
+    // Capture phase, so that when the panel is open Escape closes it and stops
+    // there. In the bubble phase the Esc-stops-the-run handler above would also
+    // fire, and dismissing a popover would silently abort a running search.
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const panel = usageRef.current
+      if (event.key !== 'Escape' || !panel?.open) return
+      panel.open = false
+      event.stopPropagation()
+    }
+    document.addEventListener('pointerdown', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape, true)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape, true)
+    }
+  }, [])
+
   useEffect(() => {
     if (!unsavedRecord) return
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -1730,7 +1758,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   }
 
   const usagePanel = (
-    <details className={`rs-usage ${contextUsage.nearLimit ? 'is-warning' : ''}`}>
+    <details ref={usageRef} className={`rs-usage ${contextUsage.nearLimit ? 'is-warning' : ''}`}>
       {/* The provider's capacity used to live only INSIDE a disclosure labelled
           for conversation context, so the one question this panel can answer —
           can I run this now — was behind a summary that never mentioned it. */}
