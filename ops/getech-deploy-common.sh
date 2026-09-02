@@ -218,6 +218,96 @@ deploy_app() {
   queue_and_wait "$1" "$2" "$4" && verify_running "$3" "$4"
 }
 
+# Rebuild the ingest sidecar on the image just deployed.
+#
+# WHY. `getech-authority-store` is not an idle container: it holds /app/*.mjs
+# from the worker image, the corpus disk at /authority-store, and the full app
+# environment, and it is where ingest and embedding runs execute
+# (docs/authority-corpus-archive.md, docs/prompts/embedding-search-handoff.md).
+# Nothing ever updated it, so `docker exec getech-authority-store node
+# /app/<script>` was running whatever code shipped the day it was created —
+# three weeks stale by the time anyone noticed.
+#
+# Its environment is copied from the container being replaced rather than
+# written down here, so no credential is ever stored in this repository. Only
+# the variables the CONTAINER adds are carried over; the image's own PATH and
+# NODE_VERSION are left to the new image, which is the point of rebuilding.
+#
+# NON-FATAL, deliberately, and this is NOT the "skip and exit 0" mistake logged
+# above. That one skipped deploying half of PRODUCTION. This is developer
+# tooling, the release is already complete and verified by the time it runs,
+# and the previous container is put back if the new one does not come up.
+refresh_sidecar() {
+  _name=$1
+  _image=$2
+  _commit=$3
+
+  docker inspect "$_name" >/dev/null 2>&1 || {
+    echo "sidecar $_name does not exist; nothing to refresh" >&2
+    return 0
+  }
+
+  _envfile="$release_dir/sidecar.env"
+  docker inspect "$_name" --format '{{range .Config.Env}}{{println .}}{{end}}' | sort > "$release_dir/old.env"
+  docker image inspect "$_image" --format '{{range .Config.Env}}{{println .}}{{end}}' | sort > "$release_dir/img.env"
+  comm -23 "$release_dir/old.env" "$release_dir/img.env" | grep -v '^SOURCE_COMMIT=' > "$_envfile"
+  printf 'SOURCE_COMMIT=%s\n' "$_commit" >> "$_envfile"
+
+  _mounts=$(docker inspect "$_name" --format '{{range .Mounts}}-v {{.Source}}:{{.Destination}} {{end}}')
+  _network=$(docker inspect "$_name" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' | awk '{print $1}')
+  _restart=$(docker inspect "$_name" --format '{{.HostConfig.RestartPolicy.Name}}')
+
+  docker rename "$_name" "$_name-previous" || {
+    echo "sidecar $_name could not be renamed; leaving it alone" >&2
+    return 0
+  }
+
+  # Snapshot whatever is loose in the old container's /app before it is
+  # destroyed. THIS IS NOT PARANOIA. The first run of this function deleted 21
+  # ad-hoc .mjs scripts that existed ONLY in that container's writable layer:
+  # they were in neither the old image nor the new one, nobody had inventoried
+  # them, and `docker rm` is where they ended. Three of the five whose names
+  # were even observed could not be recovered from anywhere on the host.
+  # A container's writable layer is not storage. This tar is the apology.
+  _backup_dir=/var/lib/getech-authority/sidecar-backups
+  mkdir -p "$_backup_dir"
+  if docker exec "$_name-previous" sh -c 'cd /app && ls *.mjs *.sh *.py' >/dev/null 2>&1; then
+    if docker exec "$_name-previous" sh -c 'cd /app && tar -cf - *.mjs *.sh *.py 2>/dev/null' \
+         > "$_backup_dir/app-loose-$(date +%Y%m%d-%H%M%S).tar" 2>/dev/null; then
+      echo "sidecar $_name: loose /app files archived under $_backup_dir"
+    fi
+  fi
+
+  # shellcheck disable=SC2086  # _mounts must word-split into -v pairs
+  if docker run -d --name "$_name" --env-file "$_envfile" $_mounts \
+       --network "$_network" --restart "$_restart" \
+       "$_image" sleep infinity >/dev/null 2>&1 &&
+     docker ps --format '{{.Names}}' | grep -Fxq "$_name"; then
+
+    # Put the repo's scripts into /app, so the documented
+    # `docker exec <sidecar> node /app/<script>` pattern works against code
+    # that came from git rather than code someone once copied in by hand.
+    # Dockerfile.worker does not ship scripts/, which is exactly why the old
+    # container had become the only copy of anything kept there.
+    if [ -d "$source_dir/scripts" ]; then
+      if tar -C "$source_dir/scripts" -cf - . | docker cp - "$_name:/app/"; then
+        echo "sidecar $_name: scripts/ from $short_sha copied to /app"
+      else
+        echo "sidecar $_name: WARNING could not copy scripts/ into /app" >&2
+      fi
+    fi
+
+    docker rm -f "$_name-previous" >/dev/null 2>&1 || true
+    echo "sidecar $_name rebuilt on $_image"
+  else
+    docker rm -f "$_name" >/dev/null 2>&1 || true
+    docker rename "$_name-previous" "$_name" || true
+    docker start "$_name" >/dev/null 2>&1 || true
+    echo "sidecar $_name refresh FAILED; the previous container was put back" >&2
+  fi
+  rm -f "$_envfile" "$release_dir/old.env" "$release_dir/img.env"
+}
+
 # --- build both images first, one at a time (2 cores), deploying neither yet
 primary_image="127.0.0.1:5000/$PRIMARY_REPO:$short_sha"
 secondary_tag="$short_sha$SECONDARY_TAG_SUFFIX"
@@ -262,3 +352,9 @@ if ! deploy_app "$SECONDARY_UUID" "$secondary_tag" "$secondary_image" "$PIPELINE
 fi
 
 echo "$PIPELINE: both applications are running $commit_sha"
+
+# Optional, and only set by the pipeline that owns a sidecar built from the
+# secondary image. Runs last, after production is whole and verified.
+if [ -n "${SIDECAR_NAME:-}" ]; then
+  refresh_sidecar "$SIDECAR_NAME" "$secondary_image" "$commit_sha"
+fi

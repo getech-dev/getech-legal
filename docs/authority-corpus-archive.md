@@ -304,3 +304,31 @@ Amend the MEMORY.md entry that records it as timing out.
 - Nothing reads the corpus yet. That does not change until an extractor and an
   index exist — which is a separate piece of work from the snapshot the product
   is about to run on.
+
+## The sidecar is rebuilt on every legal release (2026-09-02)
+
+`getech-authority-store` used to be created once and never touched. It was
+still running the worker image from `d84e1c7`, three weeks behind main, so
+`docker exec getech-authority-store node /app/<script>` ran three-week-old
+code against the live corpus.
+
+`ops/getech-deploy-common.sh` now rebuilds it at the end of every legal deploy,
+on the worker image just built and verified. Its environment is copied from the
+container being replaced, so no credential is written down in this repository,
+and `SOURCE_COMMIT` is updated to the commit being deployed.
+
+Two things changed about what lives in `/app`:
+
+- **The repo's `scripts/` is copied in on every rebuild.** `Dockerfile.worker`
+  does not ship `scripts/`, so anything kept in `/app` used to exist only in
+  the container. It is now whatever is in git at the deployed commit.
+- **Loose files are archived first.** Whatever `*.mjs *.sh *.py` is sitting in
+  `/app` is tarred to `/var/lib/getech-authority/sidecar-backups/` before the
+  old container is removed.
+
+That second point is there because the first rebuild destroyed 21 hand-copied
+scripts that existed nowhere else. See `ERRORS.md`.
+
+**So: do not keep the only copy of anything in this container.** Put it in
+`scripts/` and it will be there after every release. Anything else is one
+deploy away from gone, and the tar is a safety net, not a home.
