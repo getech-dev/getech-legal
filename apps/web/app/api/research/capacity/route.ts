@@ -26,7 +26,7 @@ export async function GET(): Promise<Response> {
   }
 
   try {
-    const [clockAndReservations, cooldown, usage] = await Promise.all([
+    const [clockAndReservations, cooldown] = await Promise.all([
     database().query(
       `select (extract(epoch from now()) * 1000)::bigint as now_ms,
               coalesce(array_agg((extract(epoch from started_at) * 1000)::bigint order by started_at)
@@ -43,14 +43,6 @@ export async function GET(): Promise<Response> {
         limit 1`,
       ['courtlistener'],
     ),
-    session
-      ? database().query(
-          `select coalesce(research_runs, 0)::int as used
-             from pilot_usage_daily
-            where workspace_id = $1 and usage_date = current_date`,
-          [session.workspaceId],
-        )
-      : Promise.resolve({ rows: [] }),
   ])
 
     const row = clockAndReservations.rows[0]
@@ -97,13 +89,7 @@ export async function GET(): Promise<Response> {
       cooldown: cooldownRow
         ? { resetAtMs: Number(cooldownRow.reset_at_ms), detail: String(cooldownRow.detail) }
         : null,
-      workspace: session
-        ? {
-            usedToday: Number(usage.rows[0]?.used ?? 0),
-            dailyLimit: session.dailyResearchLimit,
-            trialEndsAt: session.trialEndsAt,
-          }
-        : null,
+      workspace: session ? { trialEndsAt: session.trialEndsAt } : null,
     })
 
     return Response.json(capacity, {
