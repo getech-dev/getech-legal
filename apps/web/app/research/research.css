@@ -1064,8 +1064,8 @@
   right: -78px;
   bottom: calc(100% + 10px);
   z-index: 20;
-  width: min(360px, calc(100vw - 32px));
-  padding: 15px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 13px;
   border: 1px solid var(--card-line);
   border-radius: 14px;
   background: #fff;
@@ -1081,9 +1081,7 @@
    meaning ten LEFT with "59 of 300 used" meaning fifty-nine SPENT, side by side.
    Uniformity is the whole point of the list; resist adding a row shaped
    differently. */
-.rs-meters { margin: 0; padding: 0; list-style: none; }
-.rs-meters > li { padding: 9px 0; border-bottom: 1px solid var(--card-line-soft); }
-.rs-meters > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.rs-meters { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .rs-meter-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
 .rs-meter-row span { color: var(--ink-2); font-size: 10.5px; }
 .rs-meter-row b {
@@ -1095,7 +1093,7 @@
 }
 .rs-meter-track {
   height: 3px;
-  margin-top: 7px;
+  margin-top: 5px;
   overflow: hidden;
   border-radius: 99px;
   background: #e8e5dc;
@@ -1110,7 +1108,7 @@
 .rs-meters > li.is-wait b { color: #8a552c; }
 .rs-meters > li small {
   display: block;
-  margin-top: 5px;
+  margin-top: 4px;
   color: var(--ink-2);
   font-size: 9.5px;
   line-height: 1.5;
@@ -1118,7 +1116,7 @@
 
 /* Caveats about how to read the meters, kept out of the list so the list stays
    scannable. Each line appears only when it is true. */
-.rs-usage-caveats { display: flex; flex-direction: column; gap: 4px; }
+.rs-usage-caveats { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
 .rs-usage-caveats span { color: var(--ink-3); font-size: 9.5px; line-height: 1.45; }
 .rs-usage-caveats span.is-warning { color: #8a552c; }
 
@@ -1137,7 +1135,7 @@
 /* A deadline, not a rate limit: warmer than the capacity flag beside it so the
    two do not read as the same kind of problem. */
 .rs-usage-flag.is-trial { background: #f3dede; color: #8c3a3a; }
-.rs-usage-footer { margin-top: 11px; }
+.rs-usage-footer { margin-top: 10px; }
 .rs-usage-footer small { font-size: 9px; }
 .rs-usage-footer button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 7px; border-radius: 7px; font-size: 10px; }
 .rs-usage-footer button:hover,
