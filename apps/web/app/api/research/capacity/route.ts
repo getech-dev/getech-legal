@@ -98,7 +98,11 @@ export async function GET(): Promise<Response> {
         ? { resetAtMs: Number(cooldownRow.reset_at_ms), detail: String(cooldownRow.detail) }
         : null,
       workspace: session
-        ? { usedToday: Number(usage.rows[0]?.used ?? 0), dailyLimit: session.dailyResearchLimit }
+        ? {
+            usedToday: Number(usage.rows[0]?.used ?? 0),
+            dailyLimit: session.dailyResearchLimit,
+            trialEndsAt: session.trialEndsAt,
+          }
         : null,
     })
 
