@@ -433,3 +433,56 @@ python -c "b=open(f,'rb').read(); print(sum(1 for x in b if x<9 or 11<=x<=12 or 
 
 Zero is a result. `clean` was an assumption wearing a result's clothes.
 
+
+## I deleted 21 scripts by rebuilding a container I had called empty
+
+**What didn't work.** Rebuilding `getech-authority-store` on the current worker
+image without first inventorying what was inside it. Its `/app` held 21 ad-hoc
+`.mjs` scripts that were in **neither** the old image nor the new one: they had
+been copied into the running container by hand, so they lived only in its
+writable layer. `docker rm` on the replaced container is where they ended.
+Only five of the names were ever observed; of those, `chx.mjs` survived at
+`/root/chx.mjs`, `build-eval-set.mjs` was in the repo, and `apply009.mjs`,
+`bakeoff.mjs` and `crosscheck.mjs` are gone. The other sixteen were never
+listed, so what was lost cannot be fully stated.
+
+**How the mistake was set up, which is the more useful part.** Three readings
+of the same container, each confidently wrong:
+
+1. `sleep infinity`, no ports, no logs → reported as "does nothing".
+2. `docker top` showed one process with `TIME 00:00:00` since 6 August →
+   reported as "zero seconds of CPU in 27 days", offered as evidence. That
+   number is PID 1's CPU time. Work arrives here by `docker exec`, which
+   spawns separate processes that exit and never accumulate against PID 1. The
+   measurement could not have detected the thing it was being used to rule out.
+3. Only a `grep` of the repo settled it: `docs/authority-corpus-archive.md`
+   says "Ingests run here now", and seven scripts name the container directly.
+
+Having been wrong twice in the same conversation about this exact container, the
+correct next move was to snapshot it before touching it. Instead it got
+rebuilt.
+
+**What worked instead.** Three changes, all in `ops/getech-deploy-common.sh`:
+
+- Before the old container is destroyed, everything loose in its `/app`
+  (`*.mjs *.sh *.py`) is tarred to
+  `/var/lib/getech-authority/sidecar-backups/`. On the corpus disk, not in a
+  container.
+- After the new container is up, the repo's `scripts/` is copied into `/app`,
+  so the documented `docker exec <sidecar> node /app/<script>` pattern runs
+  code that came from git. `Dockerfile.worker` does not ship `scripts/`, which
+  is precisely why a hand-populated container had become the only copy.
+- The refresh now runs on every legal release, so the sidecar cannot drift
+  three weeks behind the worker again.
+
+**Note for next time.** Two rules, and the second is the one that was missing.
+
+*A container's writable layer is not storage.* Anything that matters belongs in
+the image, in the repo, or on a mounted disk. If the only copy of something is
+inside a running container, it is already lost, just not yet.
+
+*Before any destructive act, list what is there and save it — and treat being
+wrong about a thing as a reason to slow down on it, not a reason to feel
+finished with it.* An inventory would have cost one `docker exec ls` and would
+have turned this from data loss into a copy.
+

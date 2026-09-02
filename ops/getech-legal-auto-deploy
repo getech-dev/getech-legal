@@ -23,4 +23,9 @@ SECONDARY_UUID=kz5xkudrs1iy7jtibhxj8ntf
 SECONDARY_FILE=Dockerfile.worker
 SECONDARY_TAG_SUFFIX=-worker
 
+# The ingest sidecar is built from the worker image and carries /app/*.mjs, so
+# it goes stale the moment the worker moves. Rebuilt on every legal release.
+# The admin pipeline sets nothing here: it has no sidecar.
+SIDECAR_NAME=getech-authority-store
+
 . /usr/local/sbin/getech-deploy-common.sh
