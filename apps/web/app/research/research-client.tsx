@@ -1628,7 +1628,106 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
   const runsRemaining = capacity?.workspace
     ? Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)
     : null
+  // The workspace's daily limit is a fixed number chosen to match the provider's
+  // ceiling (300 requests a day at ~30 a run = 10). It cannot know what the
+  // shared token has already spent on background jobs, so on a busy day the
+  // provider runs out first. Show whichever is actually smaller, and say which,
+  // rather than promising runs the account can no longer serve.
+  const providerRuns = scope.includes('us') && courtListener ? courtListener.runsAvailable : null
+  const providerIsBinding =
+    runsRemaining !== null && providerRuns !== null && providerRuns < runsRemaining
   const capacityWaiting = scope.includes('us') && courtListener?.status === 'wait'
+
+  // Trial access was enforced in two session queries and displayed nowhere, so
+  // a trial ended by silently refusing the next login. Warn while it can still
+  // be acted on, and put it where the user already looks for limits.
+  const trialEndsAt = capacity?.workspace?.trialEndsAt ?? null
+  const trialEndsDate = trialEndsAt ? new Date(trialEndsAt) : null
+  // Measured against the payload's own clock, not Date.now(): reading the wall
+  // clock during render is impure, and checkedAt is the server's time for every
+  // other number in this panel, so the whole panel agrees on "now".
+  const trialHoursLeft = trialEndsDate && capacity?.checkedAt
+    ? (trialEndsDate.getTime() - new Date(capacity.checkedAt).getTime()) / 3_600_000
+    : null
+  // Rendered in the reader's own timezone: this is a deadline they act on.
+  const trialEndsLabel = trialEndsDate
+    ? trialEndsDate.toLocaleString([], {
+        weekday: 'short', day: 'numeric', month: 'short',
+        hour: 'numeric', minute: '2-digit',
+      })
+    : null
+  const trialIsSoon = trialHoursLeft !== null && trialHoursLeft <= 72 && trialHoursLeft > 0
+  const trialHasEnded = trialHoursLeft !== null && trialHoursLeft <= 0
+  const trialSummaryFlag = trialHasEnded
+    ? 'Trial ended'
+    : trialIsSoon
+      ? trialHoursLeft !== null && trialHoursLeft <= 24
+        ? `Trial ends in ${Math.max(1, Math.round(trialHoursLeft))}h`
+        : `Trial ends ${trialEndsDate?.toLocaleDateString([], { weekday: 'long' })}`
+      : null
+
+  // One row per limit: label, the same used-of-limit reading on every line, and
+  // a bar. The panel previously mixed conventions — "10 of 10" meant ten runs
+  // LEFT while "59 of 300 used" meant fifty-nine SPENT — so the two numbers
+  // beside each other could not be read the same way. Everything here is spent
+  // of allowed, and every bar fills as capacity is consumed.
+  type UsageMeter = {
+    key: string
+    label: string
+    value: string
+    percent: number | null
+    tone?: 'warn' | 'wait'
+    note?: string
+  }
+  const pct = (used: number, limit: number) =>
+    limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
+
+  const meters: UsageMeter[] = []
+  meters.push({
+    key: 'context',
+    label: 'Conversation context',
+    value: `${Math.min(contextUsage.turns, CONVERSATION_TURN_LIMIT)} of ${CONVERSATION_TURN_LIMIT} turns`,
+    percent: contextUsage.percent,
+    tone: contextUsage.nearLimit ? 'warn' : undefined,
+    note: contextUsage.nearLimit ? 'Nearly full. Start new research soon.' : undefined,
+  })
+  if (capacity?.workspace) {
+    meters.push({
+      key: 'runs',
+      label: 'Research runs today',
+      value: `${capacity.workspace.usedToday} of ${capacity.workspace.dailyLimit}`,
+      percent: pct(capacity.workspace.usedToday, capacity.workspace.dailyLimit),
+      tone: providerIsBinding ? 'warn' : undefined,
+      note: providerIsBinding
+        ? `CourtListener has capacity for ${providerRuns === 0 ? 'none' : providerRuns} right now, so that is the real limit.`
+        : undefined,
+    })
+  }
+  if (scope.includes('us') && courtListener) {
+    for (const window of courtListener.windows) {
+      meters.push({
+        key: `cl-${window.label}`,
+        label: `US case law · ${window.label}`,
+        value: `${window.used} of ${window.limit}`,
+        percent: pct(window.used, window.limit),
+        tone: window.remaining < courtListener.estimatedFullRunRequests ? 'wait' : undefined,
+      })
+    }
+  }
+  if (trialEndsLabel) {
+    meters.push({
+      key: 'trial',
+      label: 'Trial access',
+      value: trialHasEnded ? 'Ended' : `Ends ${trialEndsLabel}`,
+      percent: null,
+      tone: trialHasEnded || trialIsSoon ? 'warn' : undefined,
+      note: trialHasEnded
+        ? 'Sign-in is closed. Contact Getech to continue.'
+        : trialIsSoon
+          ? 'Sign-in stops then. Contact Getech to extend.'
+          : undefined,
+    })
+  }
 
   const usagePanel = (
     <details className={`rs-usage ${contextUsage.nearLimit ? 'is-warning' : ''}`}>
@@ -1638,81 +1737,65 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       <summary
         aria-label={
           `Usage and conversation context, ${contextUsage.percent}% used` +
-          (capacityWaiting ? '. US case law is waiting for capacity' : '')
+          (capacityWaiting ? '. US case law is waiting for capacity' : '') +
+          (trialSummaryFlag ? `. ${trialSummaryFlag}` : '')
         }
       >
         <Info size={14} aria-hidden="true" />
         <span>Context {contextUsage.percent}%</span>
         {capacityWaiting && <span className="rs-usage-flag">US case law waiting</span>}
+        {/* On the summary, not only inside the panel: a warning behind a
+            disclosure nobody opens is not a warning. */}
+        {trialSummaryFlag && <span className="rs-usage-flag is-trial">{trialSummaryFlag}</span>}
       </summary>
       <section className="rs-usage-popover" aria-label="Usage and conversation context">
-        <div className="rs-usage-heading">
-          <strong>Conversation context</strong>
-          <span>{contextUsage.percent}%</span>
-        </div>
-        <div className="rs-usage-track" aria-hidden="true">
-          <span style={{ width: `${contextUsage.percent}%` }} />
-        </div>
-        <p className={contextUsage.nearLimit ? 'is-warning' : ''}>
-          {contextUsage.nearLimit
-            ? 'This conversation is nearly full. Start new research soon to avoid older turns leaving context.'
-            : `${Math.min(contextUsage.turns, CONVERSATION_TURN_LIMIT)} of ${CONVERSATION_TURN_LIMIT} recent turns in context.`}
-        </p>
-        <div className="rs-usage-list">
-          {runsRemaining !== null && (
-            <div><span>Research runs today</span><b>{runsRemaining} of {capacity?.workspace?.dailyLimit}</b></div>
-          )}
-          <div><span>Evidence per run</span><b>{RESEARCH_EVIDENCE_CHARACTER_LIMIT.toLocaleString()} characters · {RESEARCH_EVIDENCE_SOURCE_LIMIT} authorities</b></div>
-          {scope.includes('us') && courtListener && (
-            <div className={courtListener.status === 'ready' ? 'is-ready' : 'is-wait'}>
-              <span>CourtListener · US case law{courtListenerTier ? ` · ${courtListenerTier}` : ''}</span>
-              <b>
-                {courtListener.status === 'ready'
-                  ? 'Ready'
-                  : courtListenerReadyAt
-                    ? `${courtListener.readyAtEstimated ? 'Expected' : 'Available'} ${courtListenerReadyAt}`
-                    : 'Waiting for capacity'}
-              </b>
-              {/* used of limit, not remaining of limit: a lawyer reading "60 of
-                  75 used this hour" cannot mistake it for untouched capacity. */}
-              <small>
-                {courtListener.windows
-                  .map((window) => `${window.used} of ${window.limit} used in ${window.label}`)
-                  .join(' · ')}
-              </small>
-              {courtListener.reading === 'local-estimate' && (
-                <small className="rs-usage-note is-warning">
-                  Estimated from this app&rsquo;s own requests — CourtListener could not be reached, so
-                  anything spent by background jobs is not counted here.
-                </small>
+        <ul className="rs-meters">
+          {meters.map((meter) => (
+            <li key={meter.key} className={meter.tone ? `is-${meter.tone}` : undefined}>
+              <div className="rs-meter-row">
+                <span>{meter.label}</span>
+                <b>{meter.value}</b>
+              </div>
+              {meter.percent !== null && (
+                <div className="rs-meter-track" aria-hidden="true">
+                  <span style={{ width: `${meter.percent}%` }} />
+                </div>
               )}
-              {courtListener.reading === 'account' && courtListener.shared && (
-                <small className="rs-usage-note">
-                  Counted across the whole account, so background jobs draw on the same allowance.
-                  {courtListenerObservedAt ? ` Read from CourtListener ${courtListenerObservedAt}.` : ''}
-                </small>
-              )}
-              {courtListener.readyAtEstimated && (
-                <small className="rs-usage-note">
-                  That time is projected from this app&rsquo;s own requests ageing out of the window.
-                  Capacity may return sooner as other jobs&rsquo; requests age out too.
-                </small>
-              )}
-              {/* Only true of an account reading. On the local estimate the
-                  requests ARE the ones made here, so this wording would
-                  contradict the line above it. */}
-              {courtListener.readyAtUnknown && courtListener.reading === 'account' && !courtListener.cooldownDetail && (
-                <small className="rs-usage-note">
-                  No refill time can be given: the requests filling the window were not made here, so
-                  when they age out is not visible. Refresh to re-check.
-                </small>
-              )}
-              {courtListener.cooldownDetail && <small className="rs-usage-note">{courtListener.cooldownDetail}</small>}
-            </div>
-          )}
-        </div>
+              {meter.note && <small>{meter.note}</small>}
+            </li>
+          ))}
+        </ul>
+
+        {/* Everything below is a caveat about how to READ the numbers above.
+            It stays out of the meter list so the list is scannable, and each
+            line appears only when it is true. */}
+        {scope.includes('us') && courtListener && (
+          <p className="rs-usage-caveats">
+            {courtListener.reading === 'local-estimate' ? (
+              <span className="is-warning">
+                Estimated from this app alone — CourtListener could not be reached, so background jobs are uncounted.
+              </span>
+            ) : (
+              <span>Shared account: background jobs draw on the same allowance.</span>
+            )}
+            {courtListener.status === 'wait' && (
+              <span>
+                {courtListenerReadyAt
+                  ? `US case law resumes ${courtListenerReadyAt}${courtListener.readyAtEstimated ? ' (estimated)' : ''}.`
+                  : courtListener.readyAtUnknown && courtListener.reading === 'account'
+                    ? 'US case law is waiting. The requests filling the window were not made here, so no refill time can be given.'
+                    : 'US case law is waiting for capacity.'}
+              </span>
+            )}
+            {courtListener.cooldownDetail && <span>{courtListener.cooldownDetail}</span>}
+          </p>
+        )}
+
         <div className="rs-usage-footer">
-          <small>{capacityCheckedAt ? `Checked ${capacityCheckedAt}` : 'Usage refreshes automatically'}</small>
+          <small>
+            {capacityCheckedAt ? `Checked ${capacityCheckedAt}` : 'Refreshes automatically'}
+            {courtListenerTier ? ` · CourtListener ${courtListenerTier}` : ''}
+          </small>
           <button type="button" onClick={() => void loadCapacity()} aria-label="Refresh usage">
             <RotateCw size={12} aria-hidden="true" /> Refresh
           </button>

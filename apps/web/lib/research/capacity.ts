@@ -28,7 +28,12 @@ export type CapacityReading = 'account' | 'local-estimate'
 
 export type ResearchCapacity = {
   checkedAt: string
-  workspace: { usedToday: number; dailyLimit: number } | null
+  workspace: {
+    usedToday: number
+    dailyLimit: number
+    /** When trial access stops, ISO-8601. Null when the workspace has no end. */
+    trialEndsAt: string | null
+  } | null
   courtlistener: {
     provider: 'CourtListener'
     shared: true
@@ -40,6 +45,13 @@ export type ResearchCapacity = {
     estimatedFullRunRequests: number
     status: 'ready' | 'wait'
     availableForRun: number
+    /**
+     * Whole research runs the PROVIDER can still serve, from its live
+     * account-wide remaining. The workspace's own daily limit is a separate,
+     * static number; whichever is smaller is the one that actually bites, and
+     * only this one moves when a background job spends the shared token.
+     */
+    runsAvailable: number
     readyAt: string | null
     /**
      * True when capacity is spent but this deployment's own reservations cannot
@@ -75,7 +87,7 @@ type CapacityInput = {
   } | null
   estimatedFullRunRequests?: number
   cooldown?: { resetAtMs: number | null; detail: string } | null
-  workspace?: { usedToday: number; dailyLimit: number } | null
+  workspace?: { usedToday: number; dailyLimit: number; trialEndsAt: string | null } | null
 }
 
 /**
@@ -171,6 +183,7 @@ export function buildResearchCapacity(input: CapacityInput): ResearchCapacity {
       estimatedFullRunRequests,
       status,
       availableForRun,
+      runsAvailable: Math.floor(availableForRun / estimatedFullRunRequests),
       readyAt,
       // Waiting, with no time to give. Saying "later" without saying why reads
       // as a missing value; it is in fact the honest answer, because the spend

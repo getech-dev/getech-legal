@@ -20,6 +20,13 @@ export type PilotSession = {
   legalEnabled: boolean
   adminEnabled: boolean
   dailyResearchLimit: number
+  /**
+   * When trial access stops, ISO-8601, or null for a workspace with no end.
+   * Carried into the session ONLY so the app can warn before it happens. It
+   * was already enforced in both session queries below and shown nowhere, so
+   * a trial ended by silently refusing the next login.
+   */
+  trialEndsAt: string | null
 }
 
 function tokenHash(token: string): string {
@@ -75,7 +82,7 @@ export async function readSession(): Promise<PilotSession | null> {
   const result = await database().query(
     `select s.id as session_id, u.id as user_id, u.username, u.display_name, u.role,
             w.id as workspace_id, w.slug as workspace_slug, w.storage_slug, w.display_name as workspace_name,
-            w.module_legal, w.module_admin, w.daily_research_limit
+            w.module_legal, w.module_admin, w.daily_research_limit, w.trial_ends_at
        from pilot_sessions s
        join pilot_users u on u.id = s.user_id
        join pilot_workspaces w on w.id = u.workspace_id
@@ -101,6 +108,7 @@ export async function readSession(): Promise<PilotSession | null> {
     legalEnabled: row.module_legal,
     adminEnabled: row.module_admin,
     dailyResearchLimit: row.daily_research_limit,
+    trialEndsAt: row.trial_ends_at ? new Date(row.trial_ends_at).toISOString() : null,
   }
 }
 
@@ -146,7 +154,7 @@ async function localDevSession(): Promise<PilotSession | null> {
       `select u.id as user_id, u.username, u.display_name, u.role,
               w.id as workspace_id, w.slug as workspace_slug, w.storage_slug,
               w.display_name as workspace_name, w.module_legal, w.module_admin,
-              w.daily_research_limit
+              w.daily_research_limit, w.trial_ends_at
          from pilot_users u
          join pilot_workspaces w on w.id = u.workspace_id
         where u.status = 'active' and w.status in ('trial', 'active')
@@ -168,6 +176,7 @@ async function localDevSession(): Promise<PilotSession | null> {
       legalEnabled: row.module_legal,
       adminEnabled: row.module_admin,
       dailyResearchLimit: row.daily_research_limit,
+    trialEndsAt: row.trial_ends_at ? new Date(row.trial_ends_at).toISOString() : null,
     }
   } catch {
     // No database, no local identity. The caller still gets its 401.

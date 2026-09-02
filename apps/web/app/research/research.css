@@ -1072,40 +1072,56 @@
   color: var(--ink-3);
   box-shadow: 0 18px 55px rgba(19, 26, 43, 0.16);
 }
-.rs-usage-heading,
-.rs-usage-footer,
-.rs-usage-list > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.rs-usage-heading strong { color: var(--ink); font-size: 12px; }
-.rs-usage-heading span { font-size: 11px; font-weight: 650; }
-.rs-usage-track { height: 4px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: #e8e5dc; }
-.rs-usage-track span { display: block; height: 100%; border-radius: inherit; background: #5077c8; }
-.rs-usage.is-warning .rs-usage-track span { background: #b77932; }
+.rs-usage-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .rs-usage-popover > p { margin: 8px 0 0; font-size: 10.5px; line-height: 1.45; }
-.rs-usage-popover > p.is-warning { color: #8a552c; }
 .rs-usage-popover > p.is-error { color: #9b3e32; }
-.rs-usage-list { margin-top: 12px; border-top: 1px solid var(--card-line-soft); }
-.rs-usage-list > div { flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--card-line-soft); }
-.rs-usage-list span { font-size: 10.5px; }
-.rs-usage-list b { color: var(--ink-2); font-size: 10.5px; font-weight: 600; text-align: right; }
-.rs-usage-list small { width: 100%; color: var(--ink-4); font-size: 9px; text-align: right; }
-.rs-usage-list .is-ready b { color: #376c49; }
-/* Explanatory lines under a metric: prose, so left-aligned and given leading,
-   unlike the right-aligned figure they sit beneath. Deliberately --ink-2 and
-   not the --ink-4 the sibling figures use: measured on white, ink-4 is 2.4:1
-   and ink-3 is 3.6:1, both under the 4.5:1 that 9px text needs, and these lines
-   now carry the reason capacity is gone rather than decorating a number. */
-/* Selector matches `.rs-usage-list small` on element count and beats it on
-   classes, so these win without !important. The one !important that was here
-   only worked because text-align was the single property it covered — colour
-   and size were silently losing to the sibling rule. */
-.rs-usage-list small.rs-usage-note {
+
+/* One row per limit. Every row reads the same way — label, spent of allowed,
+   a bar that fills as it is consumed — because the panel used to mix "10 of 10"
+   meaning ten LEFT with "59 of 300 used" meaning fifty-nine SPENT, side by side.
+   Uniformity is the whole point of the list; resist adding a row shaped
+   differently. */
+.rs-meters { margin: 0; padding: 0; list-style: none; }
+.rs-meters > li { padding: 9px 0; border-bottom: 1px solid var(--card-line-soft); }
+.rs-meters > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.rs-meter-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.rs-meter-row span { color: var(--ink-2); font-size: 10.5px; }
+.rs-meter-row b {
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rs-meter-track {
+  height: 3px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e8e5dc;
+}
+.rs-meter-track span { display: block; height: 100%; border-radius: inherit; background: #5077c8; }
+/* Tone is carried by the bar and the figure together. --ink-4 measures 2.4:1 on
+   this ground, so notes take --ink-2: at 9.5px they carry the reason capacity
+   is gone, not decoration. */
+.rs-meters > li.is-warn .rs-meter-track span,
+.rs-meters > li.is-wait .rs-meter-track span { background: #b77932; }
+.rs-meters > li.is-warn b,
+.rs-meters > li.is-wait b { color: #8a552c; }
+.rs-meters > li small {
+  display: block;
   margin-top: 5px;
   color: var(--ink-2);
   font-size: 9.5px;
   line-height: 1.5;
-  text-align: left;
 }
-.rs-usage-list small.rs-usage-note.is-warning { color: #8a552c; }
+
+/* Caveats about how to read the meters, kept out of the list so the list stays
+   scannable. Each line appears only when it is true. */
+.rs-usage-caveats { display: flex; flex-direction: column; gap: 4px; }
+.rs-usage-caveats span { color: var(--ink-3); font-size: 9.5px; line-height: 1.45; }
+.rs-usage-caveats span.is-warning { color: #8a552c; }
+
 /* Capacity signal on the closed summary, so "can I run this now" is answerable
    without opening a disclosure labelled for conversation context. */
 .rs-usage-flag {
@@ -1118,7 +1134,9 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.rs-usage-list .is-wait b { color: #8a552c; }
+/* A deadline, not a rate limit: warmer than the capacity flag beside it so the
+   two do not read as the same kind of problem. */
+.rs-usage-flag.is-trial { background: #f3dede; color: #8c3a3a; }
 .rs-usage-footer { margin-top: 11px; }
 .rs-usage-footer small { font-size: 9px; }
 .rs-usage-footer button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 7px; border-radius: 7px; font-size: 10px; }
