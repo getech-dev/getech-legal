@@ -12,7 +12,7 @@ import { keepEvidence, takeEvidence } from "@getech/research/evidence-cache";
 import { isDegraded, withImpliedJurisdictions } from "@getech/research/types";
 import type { Finding, Jurisdiction, OutputStructure, ResearchProblem, ResearchRun } from "@getech/research/types";
 import { requireApiSession } from "@/lib/auth/session";
-import { recordPilotEvent, reserveResearchRun } from "@/lib/pilot/usage";
+import { recordPilotEvent, recordResearchRun } from "@/lib/pilot/usage";
 import { validateAlignmentPlan } from "@getech/research/alignment/validate";
 import type { AlignmentPlan } from "@getech/research/alignment/types";
 import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
@@ -238,15 +238,11 @@ export async function POST(req: Request): Promise<Response> {
       : takeEvidence(body.runToken, researchBrief, jurisdictions, evidenceScope);
 
   if (pilotSession && reusedEvidence === null) {
-    const usage = await reserveResearchRun(pilotSession);
-    if (!usage.allowed) {
-      await recordPilotEvent(pilotSession, "research.run", "daily_limit", { used: usage.used, limit: usage.limit });
-      return Response.json(
-        { error: `This pilot has reached today's ${usage.limit}-run research limit.` },
-        { status: 429, headers: { "Retry-After": "3600" } },
-      );
-    }
-    await recordPilotEvent(pilotSession, "research.run", "started", { used: usage.used, limit: usage.limit, dryRun: body.dryRun === true });
+    // Counted, not capped. The per-workspace daily limit is gone: CourtListener's
+    // own live capacity is the constraint, and it is the only one that can see
+    // what the shared token has already spent. See lib/pilot/usage.ts.
+    const usage = await recordResearchRun(pilotSession);
+    await recordPilotEvent(pilotSession, "research.run", "started", { used: usage.used, dryRun: body.dryRun === true });
   } else if (pilotSession) {
     await recordPilotEvent(pilotSession, "research.run", "continued", { evidenceReused: true });
   }

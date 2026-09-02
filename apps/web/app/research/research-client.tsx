@@ -1653,17 +1653,10 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
       ? preflightMessages(pendingQuestion, assistantReplies, pendingFollowUps)
       : []
   const contextUsage = conversationContextUsage(contextMessages)
-  const runsRemaining = capacity?.workspace
-    ? Math.max(0, capacity.workspace.dailyLimit - capacity.workspace.usedToday)
-    : null
-  // The workspace's daily limit is a fixed number chosen to match the provider's
-  // ceiling (300 requests a day at ~30 a run = 10). It cannot know what the
-  // shared token has already spent on background jobs, so on a busy day the
-  // provider runs out first. Show whichever is actually smaller, and say which,
-  // rather than promising runs the account can no longer serve.
-  const providerRuns = scope.includes('us') && courtListener ? courtListener.runsAvailable : null
-  const providerIsBinding =
-    runsRemaining !== null && providerRuns !== null && providerRuns < runsRemaining
+  // There is no per-workspace run cap. A fixed daily number could not see what
+  // background jobs had already spent of the shared CourtListener token, so it
+  // refused runs the provider could serve and allowed runs it could not. The
+  // provider's own windows below are the limit, read live.
   const capacityWaiting = scope.includes('us') && courtListener?.status === 'wait'
 
   // Trial access was enforced in two session queries and displayed nowhere, so
@@ -1719,18 +1712,6 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     tone: contextUsage.nearLimit ? 'warn' : undefined,
     note: contextUsage.nearLimit ? 'Nearly full. Start new research soon.' : undefined,
   })
-  if (capacity?.workspace) {
-    meters.push({
-      key: 'runs',
-      label: 'Research runs today',
-      value: `${capacity.workspace.usedToday} of ${capacity.workspace.dailyLimit}`,
-      percent: pct(capacity.workspace.usedToday, capacity.workspace.dailyLimit),
-      tone: providerIsBinding ? 'warn' : undefined,
-      note: providerIsBinding
-        ? `CourtListener has capacity for ${providerRuns === 0 ? 'none' : providerRuns} right now, so that is the real limit.`
-        : undefined,
-    })
-  }
   if (scope.includes('us') && courtListener) {
     for (const window of courtListener.windows) {
       meters.push({
