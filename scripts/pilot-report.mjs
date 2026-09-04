@@ -155,6 +155,27 @@ try {
   const denied = get("auth.login", "denied");
   console.log(`  allowed ${allowed}   denied ${denied}${denied > allowed ? "   ← more failures than successes" : ""}`);
 
+  // Network observations are deliberately separate from the append-only audit
+  // ledger so their 90-day deletion guarantee can be enforced. Geo fields are
+  // nullable: the direct Traefik deployment records the validated IP without
+  // sending it to a third-party location service.
+  console.log(rule(`Successful sign-in observations (last ${Math.min(days, 90)} days, UTC)`));
+  const observations = await db.query(
+    `select o.created_at, u.username, host(o.ip_address) as ip_address,
+            o.country_code, o.region, o.city, o.browser, o.operating_system, o.device_class
+       from pilot_login_observations o
+       join pilot_users u on u.id = o.user_id
+       join pilot_workspaces w on w.id = o.workspace_id
+      where o.created_at >= now() - (least($1::int, 90) * interval '1 day') ${scope}
+      order by o.created_at desc limit 20`,
+    params,
+  );
+  if (observations.rows.length === 0) console.log("  (none recorded since IP logging was enabled)");
+  for (const o of observations.rows) {
+    const place = [o.city, o.region, o.country_code].filter(Boolean).join(", ") || "location not supplied by edge";
+    console.log(`  ${new Date(o.created_at).toISOString().replace("T", " ").slice(0, 16)}  ${o.username.padEnd(16)} ${o.ip_address.padEnd(39)} ${place} · ${o.browser}/${o.operating_system} (${o.device_class})`);
+  }
+
   // ---- The last few things that happened, so "is it live and being used?" is
   // one glance rather than an inference from counts.
   console.log(rule("Most recent activity"));

@@ -4,17 +4,14 @@ import { acceptLoginAttempt, clearLoginAttempts } from '@/lib/auth/attempts'
 import { verifyPassword } from '@/lib/auth/password'
 import { createSession } from '@/lib/auth/session'
 import { publicOrigin, sameOrigin } from '@/lib/auth/origin'
+import { clientIp, recordLoginObservation } from '@/lib/auth/observation'
 
 export const dynamic = 'force-dynamic'
-
-function caller(request: Request): string {
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (process.env.PILOT_AUTH_ENABLED !== 'true') return new Response('Pilot access is unavailable.', { status: 503 })
   if (!sameOrigin(request)) return new Response('Invalid request origin.', { status: 403 })
-  const key = caller(request)
+  const key = clientIp(request) ?? 'unknown'
   if (!acceptLoginAttempt(key)) return new Response('Too many attempts. Try again later.', { status: 429, headers: { 'Retry-After': '900' } })
   const form = await request.formData()
   const username = String(form.get('username') ?? '').trim().toLowerCase()
@@ -36,5 +33,12 @@ export async function POST(request: Request): Promise<Response> {
   clearLoginAttempts(key)
   await database().query(`update pilot_users set last_login_at = now() where id = $1`, [user.id])
   await database().query(`insert into pilot_audit_events (workspace_id, user_id, event_type, outcome) select workspace_id, id, 'auth.login', 'allowed' from pilot_users where id = $1`, [user.id])
+  try {
+    await recordLoginObservation(user.id, request)
+  } catch (error) {
+    // Authentication must stay available if optional observation enrichment or
+    // its retention table is unavailable. Log no IP or user-agent here.
+    console.error('Login observation was not recorded', error instanceof Error ? error.message : 'unknown error')
+  }
   return NextResponse.redirect(new URL('/workspace?engine=legal', publicOrigin(request)), 303)
 }
