@@ -10,6 +10,10 @@ let lastAttachmentCleanup = 0;
 
 async function purgeExpiredResearchHistory(): Promise<void> {
   await database().query(`delete from pilot_research_history where expires_at <= now()`);
+  // Unlike the append-only audit ledger, login IP observations have a hard
+  // retention limit. Run this on the worker clock so dormant/ended pilots are
+  // purged even when nobody logs in again.
+  await database().query(`delete from pilot_login_observations where expires_at <= now()`);
 }
 
 async function purgeExpiredAttachments(): Promise<void> {
