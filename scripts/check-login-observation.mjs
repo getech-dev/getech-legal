@@ -18,12 +18,9 @@ assert.deepEqual(describeDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Apple
   browser: 'Chrome', operatingSystem: 'Windows', deviceClass: 'desktop',
 })
 
-const untrustedGeo = observationFrom(request({
-  'x-forwarded-for': '198.51.100.8',
-  'cf-ipcountry': 'NG',
-  'x-vercel-ip-city': 'Lagos',
+const minimal = observationFrom(request({
+  'x-forwarded-for': '198.51.100.8', 'cf-ipcountry': 'NG', 'x-vercel-ip-city': 'Lagos',
 }))
-assert.equal(untrustedGeo?.countryCode, null, 'ignores caller-supplied geo headers by default')
-assert.equal(untrustedGeo?.city, null, 'ignores caller-supplied city by default')
+assert.deepEqual(Object.keys(minimal ?? {}).sort(), ['browser', 'deviceClass', 'ipAddress', 'operatingSystem'].sort(), 'stores no caller-supplied location or raw user-agent')
 
 console.log('login observation checks passed')

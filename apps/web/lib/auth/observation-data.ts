@@ -8,9 +8,6 @@ export type ClientDevice = {
 
 export type LoginObservation = ClientDevice & {
   ipAddress: string
-  countryCode: string | null
-  region: string | null
-  city: string | null
 }
 
 function validIp(candidate: string | null): string | null {
@@ -62,12 +59,6 @@ export function observationFrom(request: Request): LoginObservation | null {
   if (!ipAddress) return null
   return {
     ipAddress,
-    // The current edge does not authoritatively supply location headers. Keep
-    // these nullable rather than trusting caller-controlled values; an
-    // authorised operator can resolve the retained IP when investigating.
-    countryCode: null,
-    region: null,
-    city: null,
     ...describeDevice(request.headers.get('user-agent')),
   }
 }

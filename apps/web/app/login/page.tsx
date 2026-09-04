@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {error && <p className="pilot-error" role="alert">The username or password is not correct.</p>}
           <button type="submit">Enter workspace</button>
         </form>
-        <p className="pilot-note">Invitation-only evaluation · For security and access auditing, successful sign-ins record the IP address, approximate location when available, and general device type for up to 90 days.</p>
+        <p className="pilot-note">Invitation-only evaluation · For security and access auditing, successful sign-ins record the IP address and general device type for up to 90 days. An IP may be used to estimate its city or country.</p>
       </section>
     </main>
   )

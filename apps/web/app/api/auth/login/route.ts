@@ -39,6 +39,15 @@ export async function POST(request: Request): Promise<Response> {
     // Authentication must stay available if optional observation enrichment or
     // its retention table is unavailable. Log no IP or user-agent here.
     console.error('Login observation was not recorded', error instanceof Error ? error.message : 'unknown error')
+    // The worker's existing heartbeat turns recent failed audit events into an
+    // operator-visible fingerprint. Do not let even this diagnostic break a
+    // successful login when the database itself is unavailable.
+    void database().query(
+      `insert into pilot_audit_events (workspace_id, user_id, event_type, outcome, metadata)
+       select workspace_id, id, 'auth.login_observation', 'failed', '{"code":"LOGIN_OBSERVATION_UNAVAILABLE"}'::jsonb
+         from pilot_users where id = $1`,
+      [user.id],
+    ).catch(() => undefined)
   }
   return NextResponse.redirect(new URL('/workspace?engine=legal', publicOrigin(request)), 303)
 }
