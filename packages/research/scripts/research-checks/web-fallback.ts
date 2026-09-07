@@ -8,6 +8,8 @@ import { verifyFindings } from "../../src/verify";
 import { buildAuthorityPlanIssue } from "../../src/authority-plan";
 import type { IssueCoverage } from "../../src/types";
 import type { TargetedResult } from "../../src/targeted";
+import { authorityStoragePolicy } from "../../src/index/policy";
+import { computationalUsePermitted } from "../../src/licensing";
 
 export async function run(): Promise<void> {
   const priorFetch = global.fetch;
@@ -65,12 +67,16 @@ export async function run(): Promise<void> {
     const budget = officialFallbackBudget();
     const result = await fetchScoutAuthorities(pass.leads, ["us"], budget, undefined, adapters);
     assert.equal(result.sources[0].provider, "officialus");
+    assert.equal(computationalUsePermitted("officialus"), true);
+    assert.deepEqual(authorityStoragePolicy("officialus"), { storagePermission: "metadata-only", reusePermission: "same-run" });
     assert.equal(result.outcomes[0].resolved, true);
     assert.equal(budget.accepted, 1);
     await fetchScoutAuthorities(pass.leads, ["us"], budget, undefined, adapters);
     assert.equal(fetched, 1, "same URL cannot spend twice");
     await fetchScoutAuthorities(pass.leads, ["us"], officialFallbackBudget(), undefined, { ...adapters, repository: async () => ({ sources: result.sources, outcomes: [{ citation: lead.citation, resolved: true }], calls: 1 }) });
     assert.equal(fetched, 1, "repository success avoids official fetch");
+    const sharedBook = await fetchScoutAuthorities([{ ...pass.leads[0], citation: 'Texas Rule 123(a)' }], ["us"], budget, undefined, adapters);
+    assert.equal(sharedBook.sources.length, 1, "a separate provision in the same publication may be checked within the cap");
     const concurrent = officialFallbackBudget();
     await Promise.all(Array.from({ length: 8 }, (_, i) => fetchScoutAuthorities([{ ...pass.leads[0], officialUrl: `${url}?n=${i}` }], ["us"], concurrent, undefined, adapters)));
     assert.equal(concurrent.attempted, 4, "concurrent calls respect shared cap");

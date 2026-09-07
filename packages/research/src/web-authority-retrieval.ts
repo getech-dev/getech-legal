@@ -34,7 +34,7 @@ export async function fetchScoutAuthorities(
     budget.attempted++;
     budget.seen.add(attemptKey);
     let source: LegalSource | null = null;
-    let reason = "fetch-failed";
+    let reason = "identity-not-established";
     try {
       const document = await adapters.document(lead.officialUrl, signal);
       source = officialSource(lead.citation, document, await adapters.identity(lead.citation, document, signal));

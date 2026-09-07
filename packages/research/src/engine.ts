@@ -2309,7 +2309,7 @@ export async function gatherEvidence(
   // only remove what it positively identified as belonging elsewhere.
   const officialInForum = (source: LegalSource): boolean => {
     const state = source.officialProvenance?.state?.toLowerCase();
-    const forums = resolveUsForums(forumContext).flatMap(forum => forum.state ? [forum.state] : []);
+    const forums = resolveUsForums(forumContext).flatMap(forum => forum.state ? [forum.state.toLowerCase()] : []);
     return !state || !forums.length || forums.includes(state);
   };
   const onSystem = sources.filter(source => officialInForum(source) && (governing.length === 0 || engagedBy(systemOf(source), governing)));
@@ -2623,7 +2623,7 @@ export async function gatherEvidence(
     categoryFetched = await web.fetch(leads, jurisdictions, officialBudget, signal);
     for (const raw of categoryFetched.sources) {
       const source = condenseLongSource(raw, rankingTerms);
-      if (surviving.has(source.id) || !officialInForum(source) || !engagedBy(systemOf(source), governing) || foreignStateCourt(source, forumContext, governing)) continue;
+      if (surviving.has(source.id) || !officialInForum(source) || (governing.length > 0 && !engagedBy(systemOf(source), governing)) || foreignStateCourt(source, forumContext, governing)) continue;
       ordered.push(source);
       categoryAddedIds.add(source.id);
       surviving.add(source.id);
