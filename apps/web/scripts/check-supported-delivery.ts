@@ -5,6 +5,7 @@ import { ResearchNotes } from '../app/research/research-notes'
 import { memoToDocument, prepareMemo } from '@getech/research/citation'
 import { buildMemoDocx } from '@getech/research/docx'
 import JSZip from 'jszip'
+import mammoth from 'mammoth'
 import { POST } from '../app/api/research/run/route'
 import { keepEvidence } from '@getech/research/evidence-cache'
 import { providerResearchNote, researchDelivery } from '@getech/research/delivery'
@@ -91,6 +92,8 @@ async function main() {
     assert.ok(wordText.includes('CourtListener was rate-limited') && wordText.includes('The court should freely give leave'))
     assert.ok(!wordText.includes(falseRule))
     assert.ok(await zip.file('word/footnotes.xml')!.async('string'), 'Word export retains real footnotes')
+    const imported = await mammoth.extractRawText({ buffer: Buffer.from(await word.arrayBuffer()) })
+    assert.ok(imported.value.includes('CourtListener was rate-limited') && imported.value.includes('The court should freely give leave'), 'document import preserves the answer and limitations')
     const notes = renderToStaticMarkup(React.createElement(ResearchNotes, { delivery: result.delivery!, scopeRecord: ['<script>untrusted</script>'] }))
     assert.ok(notes.includes('<summary>Research notes') && notes.includes('CourtListener was rate-limited'))
     assert.ok(!notes.includes('not-for-display') && !notes.includes('<script>'))
