@@ -280,6 +280,9 @@ export function systemOf(source: LegalSource): SystemTag {
   // corpus spans all four UK systems, but the ordering should not depend on
   // that staying true.
   if (source.jurisdiction === "uk" && source.extent) return resolveUk(source);
+  if (source.provider === "officialus" && source.officialProvenance) {
+    return { systems: [source.officialProvenance.system], basis: "declared", signal: "provider", detail: source.officialProvenance.state };
+  }
   const byProvider = PROVIDER_SYSTEM[source.provider];
   if (byProvider) return { systems: [byProvider], basis: "inferred", signal: "provider" };
 

@@ -67,6 +67,12 @@ export type ProviderLicence = {
 export const FIND_CASE_LAW_COMPUTATIONAL_LICENCE = false;
 
 export const PROVIDER_LICENCES: Record<ProviderId, ProviderLicence> = {
+  officialus: {
+    instrument: "Official publisher terms; bounded individual retrieval only",
+    url: "https://www.uscourts.gov/",
+    computationalUse: "unreviewed", reviewed: null,
+    note: "Publisher-specific terms vary. Curated origin checks do not grant reuse rights. No bulk ingestion or cross-matter full-text archive.",
+  },
   judiciaryni: {
     instrument: "Open Government Licence v3.0",
     url: "https://www.judiciaryni.uk/crown-copyright",

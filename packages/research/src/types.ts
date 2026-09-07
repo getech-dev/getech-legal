@@ -18,6 +18,7 @@ export const ALLOWED_PROVIDERS = [
   "judiciaryni",
   "eurlex",
   "hudoc",
+  "officialus",
 ] as const;
 
 export type ProviderId = (typeof ALLOWED_PROVIDERS)[number];
@@ -129,6 +130,12 @@ export type SourceNote = {
 };
 
 export type LegalSource = {
+  /** Official-origin identity evidence; never a claim of present legal validity. */
+  officialProvenance?: {
+    publisher: string; system: "us-fed" | "us-state"; state?: string;
+    retrievedAt: string; sha256: string; identityQuote: string; versionQuote?: string;
+    identityMethod: "model-and-exact-spans";
+  };
   id: string;
   provider: ProviderId;
   jurisdiction: Jurisdiction;
