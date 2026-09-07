@@ -127,5 +127,40 @@ Fresh preview run `5a7bd9cb-49d3-4561-aa30-a812a00bf6aa` on 7 September 2026:
 Residual limits: local preview has no populated state-law database or durable
 history; do not infer production corpus coverage from it. Independent model
 verification can still err. A missing provider can leave gaps; the product now
-hands over supported work and discloses those limits. Main is unchanged; nothing
-was pushed, merged or deployed.
+hands over supported work and discloses those limits. At the implementation
+handoff, main was unchanged and nothing had been pushed, merged or deployed.
+
+## Pre-merge code review, 7 September 2026
+
+The subsequent user instruction authorizes review, merge and push. Full-branch
+review covered official-source network boundaries, evidence verification,
+failure delivery, auth/storage exceptions, output packaging and CI.
+
+Confirmed fixes during release review:
+
+- The standalone build contained pdf-parse but omitted its dynamically imported
+  `pdf.worker.mjs`. A fixture actually failed from the standalone server working
+  directory. Explicit Next tracing includes now package the worker; a fresh
+  build and the same PDF extraction/empty-text/abort check pass. CI runs the new
+  `check:standalone-pdf` command **after** the production build.
+- A provider-only limitation no longer makes the answer headline assert that
+  requested scope is incomplete. Notes distinguish availability and verification.
+- Mammoth's transitive xmldom dependency was patched from 0.8.13 to 0.8.15;
+  `npm audit` now reports zero vulnerabilities. The generated Word document is
+  also imported through Mammoth to verify answer and limitation preservation.
+- CI now runs the offline local-auth and delivery checks. They do not need a
+  build or live credentials; only the separate standalone check needs a build.
+
+Review hypotheses rejected with code/test evidence: `isDegraded` exactly matches
+the four handled provider statuses; `covered` is a valid coverage state;
+`emptyRun` initializes sweeps and verification; no-answer API tests assert 200;
+memo propositions are independently filtered before delivery; the live official
+rule run already exercised observed web-search URLs. Official-source storage
+remains metadata-only under the existing conservative storage policy.
+
+Local release checks: focused fallback, local-auth, delivery and Word round-trip
+tests pass; all-workspace typecheck and production build pass; standalone PDF
+test passes after reproducing its failure before the fix. Lint has zero errors
+and one existing unused-variable warning. No universal retrieval/citator claim.
+The release procedure is to push the reviewed branch, require green Linux CI,
+then merge/push main and inspect the configured deployment workflow.

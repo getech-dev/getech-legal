@@ -2249,7 +2249,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                     text={brief.delivery
                       ? brief.delivery.status === 'no-answer'
                         ? 'I could not verify a legal answer from the available evidence. Your research summary is below, with the sources checked and the remaining gaps.'
-                        : `Your supported answer is below, based on ${brief.delivery.sourceCount} ${brief.delivery.sourceCount === 1 ? 'authority' : 'authorities'}. ${brief.delivery.status === 'limited-answer' ? 'Some parts of the requested scope remain unverified; the research notes explain the limits.' : 'Research notes and citations accompany the work.'}`
+                        : `Your supported answer is below, based on ${brief.delivery.sourceCount} ${brief.delivery.sourceCount === 1 ? 'authority' : 'authorities'}. ${brief.delivery.status === 'limited-answer' ? 'Research notes explain provider availability and any coverage or verification limits.' : 'Research notes and citations accompany the work.'}`
                       : brief.insufficient
                       ? `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. I withheld ${brief.verification.dropped.length} draft assertion${brief.verification.dropped.length === 1 ? '' : 's'} that did not pass verification; the working memorandum and its remaining limits are below.`
                       : `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. The working memorandum is below.`}

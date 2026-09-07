@@ -22,7 +22,10 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run check:research
+      - run: npm run check:local-research
+      - run: npm run check:research-delivery
       - run: npm run build
         env:
           MODULE_ADMIN: "true"
           MODULE_LEGAL: "true"
+      - run: npm run check:standalone-pdf

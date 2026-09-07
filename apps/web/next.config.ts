@@ -8,6 +8,13 @@ const devEval = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
 const nextConfig: NextConfig = {
   transpilePackages: ["@getech/database", "@getech/research"],
   serverExternalPackages: ["pdf-parse"],
+  // pdf-parse dynamically imports this sibling; static tracing misses it.
+  outputFileTracingIncludes: {
+    "/api/research/run": [
+      "../../node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs",
+      "./node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs",
+    ],
+  },
   output: "standalone",
   turbopack: { root: path.resolve(__dirname, "../..") },
   async headers() {

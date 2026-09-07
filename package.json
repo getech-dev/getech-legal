@@ -15,6 +15,7 @@
     "check:research-fallback": "tsx packages/research/scripts/check-official-fallback.ts",
     "check:local-research": "tsx apps/web/scripts/check-local-research.ts",
     "check:research-delivery": "tsx --tsconfig apps/web/tsconfig.tests.json apps/web/scripts/check-supported-delivery.ts",
+    "check:standalone-pdf": "tsx apps/web/scripts/check-standalone-pdf.ts",
     "check:research-readiness": "npm run check:readiness --workspace @getech/research --",
     "pilot:create": "node scripts/create-pilot-user.mjs"
   },
