@@ -19,12 +19,18 @@ import { readJsonBody, RequestBodyError } from "@getech/research/request-body";
 import { attachmentContext, loadAttachments } from "@/lib/research/attachments";
 import { PILOT_JURISDICTIONS } from "@/lib/research/pilot-jurisdictions";
 import { recordResearchReceipt } from "@getech/research/index/receipt";
+import { localResearchWithoutDatabase } from "@/lib/research/local-development";
 import { verifyAlignmentApproval } from "@/lib/research/alignment-approval";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
 // streamed brief over a much larger evidence block does not fit in two minutes.
 export const maxDuration = 300;
+
+async function saveReceipt(input: Parameters<typeof recordResearchReceipt>[0]): Promise<{ id?: string; limitations: string[] }> {
+  if (localResearchWithoutDatabase()) return { limitations: ["Local development preview: no durable receipt or authority text was saved."] };
+  return recordResearchReceipt(input);
+}
 
 /** A brief written on fewer than this many real passages is guesswork. */
 const MIN_SOURCES_FOR_BRIEF = 2;
@@ -291,7 +297,7 @@ export async function POST(req: Request): Promise<Response> {
         { sweeps, sources, retrieval },
         evidenceScope,
       );
-      const receipt = await recordResearchReceipt({
+      const receipt = await saveReceipt({
         question: researchBrief,
         plan: evidenceScope,
         asOfDate: alignment?.asOfDate,
@@ -539,7 +545,7 @@ export async function POST(req: Request): Promise<Response> {
     // receipt records both the full candidate universe and the exact ordered
     // subset actually shown to the model. The transaction is all-or-nothing;
     // a legal conclusion without a durable receipt is a release failure.
-    const receipt = await recordResearchReceipt({
+    const receipt = await saveReceipt({
       question: researchBrief,
       plan: evidenceScope,
       asOfDate: alignment?.asOfDate,

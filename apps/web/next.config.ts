@@ -7,6 +7,7 @@ const devEval = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@getech/database", "@getech/research"],
+  serverExternalPackages: ["pdf-parse"],
   output: "standalone",
   turbopack: { root: path.resolve(__dirname, "../..") },
   async headers() {

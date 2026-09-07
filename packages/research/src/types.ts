@@ -133,7 +133,7 @@ export type LegalSource = {
   /** Official-origin identity evidence; never a claim of present legal validity. */
   officialProvenance?: {
     publisher: string; system: "us-fed" | "us-state"; state?: string;
-    retrievedAt: string; sha256: string; identityQuote: string; versionQuote?: string;
+    retrievedAt: string; sha256: string; identityQuote: string; operativeQuote?: string; versionQuote?: string;
     identityMethod: "model-and-exact-spans";
   };
   id: string;

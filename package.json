@@ -5,12 +5,15 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "npm run dev --workspace @getech/web",
+    "dev:research": "node scripts/dev-research.mjs",
     "build": "npm run build --workspace @getech/web",
     "start": "npm run start --workspace @getech/web",
     "worker": "npm run start --workspace @getech/worker",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspace @getech/web",
     "check:research": "npm run check --workspace @getech/research",
+    "check:research-fallback": "tsx packages/research/scripts/check-official-fallback.ts",
+    "check:local-research": "tsx apps/web/scripts/check-local-research.ts",
     "check:research-readiness": "npm run check:readiness --workspace @getech/research --",
     "pilot:create": "node scripts/create-pilot-user.mjs"
   },

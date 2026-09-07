@@ -7,6 +7,7 @@ import {
 } from '@/lib/research/capacity'
 import { COURTLISTENER_DEFAULT_LIMITS } from '@getech/research/courtlistener-capacity'
 import { courtListenerAccountUsage } from '@getech/research/providers/courtlistener-usage'
+import { localResearchWithoutDatabase } from '@/lib/research/local-development'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,9 @@ export async function GET(): Promise<Response> {
   }
 
   try {
-    const [clockAndReservations, cooldown] = await Promise.all([
+    const [clockAndReservations, cooldown] = localResearchWithoutDatabase()
+      ? [{ rows: [{ now_ms: Date.now(), starts_ms: [] }] }, { rows: [] }]
+      : await Promise.all([
     database().query(
       `select (extract(epoch from now()) * 1000)::bigint as now_ms,
               coalesce(array_agg((extract(epoch from started_at) * 1000)::bigint order by started_at)
@@ -58,7 +61,7 @@ export async function GET(): Promise<Response> {
     // existing window machinery can work with: what we spent here, plus what the
     // account actually has left. Falls back to the configured ceiling when the
     // reading is unavailable.
-    const account = await courtListenerAccountUsage().catch(() => undefined)
+    const account = await courtListenerAccountUsage(AbortSignal.timeout(10_000)).catch(() => undefined)
     // Passed through as CourtListener reported it — used, limit and remaining
     // together. An earlier version folded them into a single synthetic limit
     // (local used + account remaining) and the screen then rendered "15/15 in 1

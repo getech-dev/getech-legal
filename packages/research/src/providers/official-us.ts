@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { isIP } from "node:net";
-import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { callModel, payloadText } from "../model";
 import { bestPassages, chunkDocument } from "../rank";
@@ -105,11 +104,11 @@ async function download(url: URL, signal: AbortSignal): Promise<{ status: number
 export async function extractOfficialText(bytes: Buffer, type: string, signal?: AbortSignal): Promise<string> {
   if (/application\/pdf/i.test(type) && bytes.subarray(0, 5).toString() === "%PDF-") {
     // A separate, terminable worker bounds parser CPU/memory as well as bytes.
-    const modulePath = createRequire(import.meta.url).resolve("pdf-parse");
     return new Promise((resolve, reject) => {
       const worker = spawn(process.execPath, ["--max-old-space-size=128", "-e", `
         process.once('message',async(data)=>{
-          const {PDFParse}=require(data.modulePath);
+          // Resolve inside Node, not Webpack: bundler module IDs are not paths.
+          const {PDFParse}=require('pdf-parse');
           const parser=new PDFParse({data:new Uint8Array(data.bytes)});
           try {
             const info=await parser.getInfo();
@@ -137,7 +136,7 @@ export async function extractOfficialText(bytes: Buffer, type: string, signal?: 
       worker.once("error", (error) => finish(error));
       worker.once("message", (result: { text?: string; error?: string }) => finish(result.error ? new Error(result.error) : undefined, result.text));
       worker.once("exit", () => finish(new Error("pdf-worker-exit")));
-      worker.send({ modulePath, bytes });
+      worker.send({ bytes });
     });
   }
   if (!/text\/(html|plain)|application\/xhtml\+xml/i.test(type)) throw new Error("unsupported-document");
@@ -271,7 +270,7 @@ export function officialSource(citation: string, document: OfficialDocument, ide
     citation, court: identity.type === "case" ? identity.court : undefined,
     url: document.url, excerpt: document.text, textCompleteness: "full", retrievalMode: "targeted",
     officialProvenance: { publisher: publisher.host, system: publisher.system, state: publisher.state,
-      retrievedAt: document.retrievedAt, sha256: document.sha256, identityQuote: identity.identityQuote,
+      retrievedAt: document.retrievedAt, sha256: document.sha256, identityQuote: identity.identityQuote, operativeQuote: identity.operativeQuote,
       versionQuote: identity.versionQuote || undefined, identityMethod: "model-and-exact-spans" },
     meta: [{ label: "Source", value: "Official publisher; identity checked against fetched text" },
       { label: "Retrieved", value: document.retrievedAt },

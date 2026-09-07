@@ -2711,6 +2711,16 @@ export async function gatherEvidence(
  */
 export function condenseLongSource(source: LegalSource, rankingTerms: string[]): LegalSource {
   if (source.excerpt.length <= 6_000) return source;
+  const operative = source.officialProvenance?.operativeQuote;
+  if (operative && source.excerpt.includes(operative)) {
+    // Identity review already located operative text. Preserve that actual
+    // passage and nearby qualifications before general ranking can displace it
+    // with a long rulebook's repeated court names, contents or appendix.
+    const at = source.excerpt.indexOf(operative);
+    const context = source.excerpt.slice(Math.max(0, at - 1_200), at + 6_800);
+    const ranked = bestPassages(chunkDocument(source.id, source.excerpt), rankingTerms, { maxChars: 3_500, maxPassages: 4 }).text;
+    return { ...source, excerpt: `${source.officialProvenance!.identityQuote}\n${context}\n […] \n${ranked}`, textCompleteness: "passage" };
+  }
   const exactProvision = source.retrievalMode === "targeted" &&
     (source.type === "statute" || source.type === "regulation");
   const passages = exactProvision

@@ -1943,7 +1943,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
         <ChevronRight size={12} className="rs-caret" aria-hidden="true" />
         <span className="rs-dot running" />
         <span className="rs-sweepline-text">Reading the repositories…</span>
-        <span className="rs-sweepline-meta">FREE</span>
+        <span className="rs-sweepline-meta">LIVE</span>
       </div>
     ) : surveyRun && sweeps.length > 0 ? (
       <>
@@ -1963,7 +1963,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
             {brief ? ` · ${brief.verification.kept} findings verified` : ''}
           </span>
           <span className="rs-sweepline-meta">
-            {(surveyRun.ms / 1000).toFixed(1)}s · FREE
+            {(surveyRun.ms / 1000).toFixed(1)}s
           </span>
         </button>
         {sweepOpen && (
@@ -1997,6 +1997,18 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                 on the desk, but not counted as authorities.
               </p>
             )}
+            {surveyRun.retrieval?.officialFallback && (
+              <p className="rs-sweep-note">
+                Official publications: {surveyRun.retrieval.officialFallback.accepted} accepted from{' '}
+                {surveyRun.retrieval.officialFallback.attempted} attempts. Identity checks do not establish current legal validity.
+              </p>
+            )}
+            {Boolean(surveyRun.retrieval?.categoryRetry?.passes) && (
+              <p className="rs-sweep-note">
+                A follow-up search for missing authority categories added {surveyRun.retrieval?.categoryRetry?.added} sources.
+              </p>
+            )}
+            {surveyRun.durableReceiptLimitations?.map(limit => <p className="rs-sweep-note" key={limit}>{limit}</p>)}
           </div>
         )}
       </>

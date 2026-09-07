@@ -99,7 +99,7 @@ export const PROBLEMS = {
     title: "Not enough usable text to write a brief",
     detail:
       `${retrieved} record${retrieved === 1 ? "" : "s"} matched, but only ${usable} came back carrying the text of the decision or section. ` +
-      "A brief written on titles alone would be guesswork, so none was written and nothing was charged.",
+      "At least two authorities with usable text are required before drafting, so no brief was written.",
     remedy:
       "The authorities found are listed on the desk and can be opened directly. Narrowing the question usually returns fuller text.",
     retryable: true,
