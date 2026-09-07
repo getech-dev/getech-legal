@@ -21,6 +21,7 @@ import { PILOT_JURISDICTIONS } from "@/lib/research/pilot-jurisdictions";
 import { recordResearchReceipt } from "@getech/research/index/receipt";
 import { localResearchWithoutDatabase } from "@/lib/research/local-development";
 import { verifyAlignmentApproval } from "@/lib/research/alignment-approval";
+import { researchDelivery } from "@getech/research/delivery";
 
 export const dynamic = "force-dynamic";
 // A survey across seven repositories, up to 16 full-document fetches, and a
@@ -32,8 +33,6 @@ async function saveReceipt(input: Parameters<typeof recordResearchReceipt>[0]): 
   return recordResearchReceipt(input);
 }
 
-/** A brief written on fewer than this many real passages is guesswork. */
-const MIN_SOURCES_FOR_BRIEF = 2;
 /**
  * Ceiling on what the model reads. Retrieval can legitimately return dozens of
  * usable sources; sending all of them is unbounded cost and a diluted prompt.
@@ -106,10 +105,20 @@ function fail(problem: ResearchProblem): Response {
 
 /** A completed run that carries a precondition rather than an answer. */
 function halt(run: ResearchRun, problem: ResearchProblem, t0: number): Response {
-  run.problem = problem;
+  // Evidence gaps are research outcomes. Authentication, billing and unexpected
+  // failures retain their error behavior; no evidence never becomes invented law.
+  const evidenceGap = problem.code === "no_evidence" || problem.code === "thin_evidence";
+  run.problem = evidenceGap ? undefined : problem;
   run.insufficient = true;
   run.insufficientReason = problem.detail;
   run.ms = Date.now() - t0;
+  if (evidenceGap) {
+    run.memo = appendCoverageDisclosures({ title: "Research summary", paragraphs: [[{
+      text: "No verified legal answer could be produced from the available source text. This report records the research limits; it offers no legal conclusion.",
+      sourceIds: [], propositionKind: "uncertainty",
+    }]] }, run.retrieval?.issueCoverage ?? [], run.sweeps, new Set());
+    run.delivery = researchDelivery(run);
+  }
   return Response.json(run, { status: STATUS_FOR[problem.code] });
 }
 
@@ -321,7 +330,9 @@ export async function POST(req: Request): Promise<Response> {
     // titles, a brief would be the model filling gaps, which is the one thing
     // this product exists not to do.
     const { substantive } = splitByUsableText(sources);
-    if (substantive.length < MIN_SOURCES_FOR_BRIEF) {
+    // One primary provision can answer a narrow question. Proposition support,
+    // not a source-count threshold, decides what the user can be handed.
+    if (substantive.length === 0) {
       return halt(run, PROBLEMS.thinEvidence(substantive.length, sources.length), t0);
     }
 
@@ -517,6 +528,7 @@ export async function POST(req: Request): Promise<Response> {
     // the same ledger — a dropped assertion is a dropped assertion.
     run.verification = {
       ...verification,
+      kept: retained.findings.length,
       dropped: [...verification.dropped, ...memoCheck.dropped, ...retained.dropped, ...memoEntailmentDropped],
       propositionVerification: propositionVerification.ran ? "model" : "unavailable",
       propositionChecks: findingChecks,
@@ -535,7 +547,7 @@ export async function POST(req: Request): Promise<Response> {
       ].filter(Boolean).join(" ");
     }
 
-    if (run.findings.length === 0 && !run.insufficient) {
+    if (run.findings.length === 0 && !completeMemo?.paragraphs.some(paragraph => paragraph.some(proposition => proposition.sourceIds.length > 0)) && !run.insufficient) {
       run.insufficient = true;
       run.insufficientReason =
         "Every draft finding failed citation verification — nothing survives, so nothing is asserted.";
@@ -556,6 +568,8 @@ export async function POST(req: Request): Promise<Response> {
     });
     run.durableReceiptId = receipt.id;
     run.durableReceiptLimitations = receipt.limitations.length ? receipt.limitations : undefined;
+
+    run.delivery = researchDelivery(run);
 
     run.ms = Date.now() - t0;
     if (pilotSession) await recordPilotEvent(pilotSession, "research.run", "completed", { durationMs: run.ms, sources: run.sources.length, findings: run.findings.length });

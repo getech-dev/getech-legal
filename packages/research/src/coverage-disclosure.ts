@@ -3,6 +3,7 @@ import type { CitationGraphReceipt } from "./citation-graph";
 import { isDegraded } from "./types";
 import { officialSourceGapDisclosures } from "./official-sources";
 import { stateRegulationGap } from "./state-regulation-coverage";
+import { providerResearchNote } from "./delivery";
 
 const REPRESENTATION_STOPWORDS = new Set([
   "a", "an", "and", "as", "at", "be", "by", "for", "from", "in", "is", "it", "of", "on", "or", "that", "the", "their", "this", "to", "was", "were", "with",
@@ -282,9 +283,7 @@ export function appendCoverageDisclosures(
   if (degraded.length > 0) {
     limitations.push({
       text:
-        `Repository limitation in this run: ${degraded
-          .map((sweep) => `${sweep.label} (${sweep.status})`)
-          .join(", ")}. Treat the affected research as incomplete; do not infer that missing authority does not exist.`,
+        degraded.map(sweep => providerResearchNote(sweep)).filter(Boolean).join(" "),
       sourceIds: [],
       propositionKind: "uncertainty",
     });

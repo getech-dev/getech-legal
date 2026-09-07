@@ -566,6 +566,8 @@ export type Verification = {
 };
 
 export type ResearchRun = {
+  /** Post-verification delivery state, independent of provider availability. */
+  delivery?: ResearchDelivery;
   question: string;
   jurisdictions: Jurisdiction[];
   startedAt: string;
@@ -595,6 +597,13 @@ export type ResearchRun = {
   evidenceReused?: boolean;
   /** Requested organisation for this saved memo; evidence and citations stay unchanged. */
   outputStructure?: OutputStructure;
+};
+
+export type ResearchDelivery = {
+  status: "answer" | "limited-answer" | "no-answer";
+  verifiedPropositions: number;
+  sourceCount: number;
+  notes: { kind: "provider" | "scope" | "verification" | "version"; text: string }[];
 };
 
 /**
