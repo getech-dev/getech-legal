@@ -1,6 +1,6 @@
 # Supported research delivery
 
-Status: 85% — implementation, offline checks and independent review complete; fresh live UI validation running.
+Status: 100% — implemented and verified; PASS WITH KNOWN RISKS for this bounded delivery change.
 
 ## Outcome
 
@@ -47,9 +47,9 @@ render raw HTTP/JSON diagnostics and overflow the results panel.
 1. [x] Server delivery classification and single-source drafting; offline tests
    through the actual POST handler, including rate limits, mixed verification,
    zero usable sources and no supported claims; checkpoint commit.
-2. [ ] Answer-first UI and readable research notes; preserve export disclosures;
+2. [x] Answer-first UI and readable research notes; preserve export disclosures;
    responsive UI verification and public-law live run; checkpoint commit.
-3. [ ] Independent review reconciliation, build/typecheck/focused tests and final
+3. [x] Independent review reconciliation, build/typecheck/focused tests and final
    evidence. Record residual limits rather than claiming universal US coverage.
 
 ## Acceptance evidence
@@ -98,3 +98,34 @@ provider quotas are respected; no retry loop or bypass of paid-use guards.
   A fresh branch preview runs on **127.0.0.1:3114**, with the new server gate and
   client notes confirmed in the generated development bundles. The earlier
   12-authority/8-finding run is not counted as proof of the new UI behavior.
+
+## Live handoff evidence
+
+Fresh preview run `5a7bd9cb-49d3-4561-aa30-a812a00bf6aa` on 7 September 2026:
+
+- A focused, rule-only Delaware Chancery Rule 15(a) query completed through the
+  actual UI: 126.6 seconds retrieval, 57.0 seconds drafting/verification.
+- The interface delivered a cited memo and **11 verified findings**, based on
+  **one cited authority**. It retrieved 12 substantive authorities from 57
+  records, correctly avoiding inflation of the answer's supporting-source count.
+- Expanded Research notes explained that the US state-law repository was not
+  connected and that three draft assertions failed verification. The full scope
+  record remains expandable. There was no source-count blocker or raw error panel.
+- The live CourtListener connection returned results; CL429 degradation is
+  demonstrated by the actual-POST offline test, not claimed for this live run.
+  Together these cover the single-source/outage delivery contract and the real
+  browser-to-provider-to-verified-memo handoff. This is not a US-wide recall test.
+- The Download .docx action created
+  `~/Downloads/amendment-of-pleadings-before-trial-2026-09-07.docx` (11,182 bytes).
+  Inspection of its actual Word XML confirmed answer text, the disconnected
+  repository disclosure and Rule 15 footnotes. The browser automation download
+  event timed out, but the saved file independently confirmed the action worked.
+- Desktop (1280×900) and mobile (390×844) output and expanded notes were visually
+  inspected; mobile document width and scroll width were both 390 pixels.
+  Viewport override was reset. The completed preview remains open on port 3114.
+
+Residual limits: local preview has no populated state-law database or durable
+history; do not infer production corpus coverage from it. Independent model
+verification can still err. A missing provider can leave gaps; the product now
+hands over supported work and discloses those limits. Main is unchanged; nothing
+was pushed, merged or deployed.
