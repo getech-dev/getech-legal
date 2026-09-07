@@ -321,6 +321,8 @@ export type OutputStructure = "irac" | "ilac" | "creac";
 
 // What retrieval actually did, so the UI can show it rather than assert it.
 export type Retrieval = {
+  officialFallback?: import("./web-authority-retrieval").OfficialFallbackReceipt;
+  categoryRetry?: { passes: number; issues: number; added: number };
   /** Concept ids from the vocabulary map that matched the question. */
   concepts: string[];
   /**
@@ -360,7 +362,7 @@ export type Retrieval = {
    * The web scout's arithmetic, and deliberately only its arithmetic.
    *
    * A scouted lead is a name the open web offered, not an authority. It becomes
-   * an authority only by being fetched from an approved repository, at which
+   * an authority only through repository retrieval or verified official text, at which
    * point it is an ordinary source and appears with the rest. A lead that does
    * not resolve is discarded, and its citation string appears NOWHERE — not
    * here, not in the memo's research limits, not in a log a reader might see.

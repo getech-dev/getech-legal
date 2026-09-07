@@ -45,6 +45,8 @@ export type TargetedResult = {
 
 /** Internal reviewed seeds may classify a resolved source's research roles. */
 export type ReviewedNamedAuthority = NamedAuthority & {
+  /** A curated official URL observed in a hosted search response. Internal only. */
+  officialUrl?: string;
   authorityRoles?: AuthorityCategory[];
   authorityRoleReview?: LegalSource["authorityRoleReview"];
   /**

@@ -37,6 +37,7 @@ import {
 } from "./legal-system";
 import { fetchNamedAuthorities, type ReviewedNamedAuthority } from "./targeted";
 import { scoutAuthorities, scoutGaps, webScoutReceipt } from "./scout";
+import { categoryGapQuestions, fetchScoutAuthorities, officialFallbackBudget, officialFallbackReceipt } from "./web-authority-retrieval";
 import { callModel, modelFor } from "./model";
 import type { NamedAuthority } from "./alignment/types";
 import { contentWords, expandQuery, searchQueries } from "./expand";
@@ -743,17 +744,28 @@ async function classifyIssueSources(
   sources: readonly LegalSource[],
   issueQuestion: string,
   signal?: AbortSignal,
+  cache?: Map<string, ProposedRole[]>,
+  priorityIds?: ReadonlySet<string>,
 ): Promise<Map<string, ProposedRole[]>> {
   const byId = new Map<string, ProposedRole[]>();
   if (activeProvider() === "scripted") return byId;
+  for (const source of sources) {
+    const cached = cache?.get(`${issueQuestion}\n${source.id}`);
+    if (cached?.length) byId.set(source.id, cached);
+  }
   const candidates = sources
     .filter((source) => isSubstantive(source) && source.authorityRoleReview?.basis !== "reviewed-seed")
-    .sort((a, b) => (b.citedBy ?? 0) - (a.citedBy ?? 0))
+    .sort((a, b) => Number(priorityIds?.has(b.id) ?? false) - Number(priorityIds?.has(a.id) ?? false) || (b.citedBy ?? 0) - (a.citedBy ?? 0))
     .slice(0, MAX_CLASSIFIED_SOURCES_PER_ISSUE);
   const read = await Promise.all(candidates.map(async (source) => {
+    const key = `${issueQuestion}\n${source.id}`;
+    if (cache?.has(key)) return [source.id, cache.get(key)!] as const;
     try {
-      return [source.id, await proposeRolesForSource(source, issueQuestion, signal)] as const;
+      const roles = await proposeRolesForSource(source, issueQuestion, signal);
+      cache?.set(key, roles);
+      return [source.id, roles] as const;
     } catch {
+      cache?.set(key, []);
       return [source.id, [] as ProposedRole[]] as const;
     }
   }));
@@ -1859,6 +1871,7 @@ export async function gatherEvidence(
     namedAuthorities?: readonly NamedAuthority[];
     forum?: string;
   },
+  web = { scout: scoutAuthorities, gaps: scoutGaps, fetch: fetchScoutAuthorities },
 ): Promise<{ sweeps: Sweep[]; sources: LegalSource[]; retrieval: Retrieval }> {
   // No plan is not the same as no scope. `providerAppliesToSystems` fails open on
   // an empty list, so passing one through here would let an unplanned UK run
@@ -1921,13 +1934,14 @@ export async function gatherEvidence(
   // latency to every run for no ordering benefit. The ordering that matters is
   // over FETCHES, not over searches, and it is kept: no web lead reaches a
   // repository until both other lanes have taken what they need.
-  const scoutStarted = scoutAuthorities(
+  const scoutStarted = web.scout(
     question,
     issues.map((issue) => issue.question),
     jurisdictions,
     plan?.forum,
     signal,
   );
+  const officialBudget = officialFallbackBudget();
 
   // Reviewed concept anchors are deterministic doctrine dependencies. Resolve
   // them before model-suggested named authorities can consume CourtListener's
@@ -1947,20 +1961,21 @@ export async function gatherEvidence(
   // deterministic doctrine dependencies and the lawyer's own citations are the
   // instruction itself; both resolve before any web lead may consume a call, so
   // a scout that reads a poor page cannot displace what the matter actually
-  // requires. Its leads are fetched from approved repositories or discarded.
+  // requires. Unresolved leads may use independently checked official text.
   const citationKey = (citation: string) => citation.toLowerCase().replace(/\s+/g, " ").trim();
   const alreadyNamed = new Set(
-    [...conceptAuthorities, ...(plan?.namedAuthorities ?? [])].map((authority) =>
+    [...discovered.outcomes, ...targeted.outcomes].filter(authority => authority.resolved).map((authority) =>
       citationKey(authority.citation),
     ),
   );
   const scouted = await scoutStarted;
-  const scoutFetched = await fetchNamedAuthorities(
+  const scoutFetched = await web.fetch(
     scouted.leads.filter((lead) => !alreadyNamed.has(citationKey(lead.citation))),
     jurisdictions,
+    officialBudget,
     signal,
   );
-  for (const lead of scouted.leads) alreadyNamed.add(citationKey(lead.citation));
+  for (const outcome of scoutFetched.outcomes) if (outcome.resolved) alreadyNamed.add(citationKey(outcome.citation));
 
   const targetedCalls = targeted.calls + discovered.calls + scoutFetched.calls;
 
@@ -2237,7 +2252,7 @@ export async function gatherEvidence(
       return Boolean(source && isSubstantive(source) && sourceRespondsToIssue(source, issue.question, question));
     });
   });
-  const scoutedGaps = await scoutGaps(
+  const scoutedGaps = await web.gaps(
     question,
     unansweredIssues.map((issue) => issue.question),
     jurisdictions,
@@ -2264,7 +2279,7 @@ export async function gatherEvidence(
     gapAllowance -= cost;
     affordableGapLeads.push(lead);
   }
-  const gapFetched = await fetchNamedAuthorities(affordableGapLeads, jurisdictions, signal);
+  const gapFetched = await web.fetch(affordableGapLeads, jurisdictions, officialBudget, signal);
 
   const sources: LegalSource[] = [];
   const seen = new Set<string>();
@@ -2292,9 +2307,12 @@ export async function gatherEvidence(
   // decision in a federal bankruptcy one: not weak authority, not authority at
   // all. `engagedBy` admits anything it could not classify, so the filter can
   // only remove what it positively identified as belonging elsewhere.
-  const onSystem = governing.length > 0
-    ? sources.filter((s) => engagedBy(systemOf(s), governing))
-    : sources;
+  const officialInForum = (source: LegalSource): boolean => {
+    const state = source.officialProvenance?.state?.toLowerCase();
+    const forums = resolveUsForums(forumContext).flatMap(forum => forum.state ? [forum.state] : []);
+    return !state || !forums.length || forums.includes(state);
+  };
+  const onSystem = sources.filter(source => officialInForum(source) && (governing.length === 0 || engagedBy(systemOf(source), governing)));
   const offSystem = sources.length - onSystem.length;
   const priorityPhrases = [...new Set(queryUnits.map((unit) => unit.query.trim()).filter(Boolean))];
 
@@ -2531,7 +2549,9 @@ export async function gatherEvidence(
   const providerDegraded = courtListenerTextUnavailable || settled.some((result) =>
     ["error", "partial"].includes(result.sweep.status),
   );
-  const issueCoverage: IssueCoverage[] = await Promise.all(issues.map(async (issue) => {
+  const roleCache = new Map<string, ProposedRole[]>();
+  const categoryAddedIds = new Set<string>();
+  const assessCoverage = async (): Promise<IssueCoverage[]> => Promise.all(issues.map(async (issue) => {
     const issued = queryUnits.filter((unit) => issueIdsOf(unit).includes(issue.id));
     const hitIds = new Set<string>();
     // Authority is not owned by the query that happened to discover it. A case
@@ -2561,7 +2581,7 @@ export async function gatherEvidence(
     const issueSources = sourceIds
       .map((id) => ordered.find((source) => source.id === id))
       .filter((source): source is LegalSource => Boolean(source));
-    const modelRoles = await classifyIssueSources(issueSources, issue.question, signal);
+    const modelRoles = await classifyIssueSources(issueSources, issue.question, signal, roleCache, categoryAddedIds);
     const authorityPlan = buildAuthorityPlanIssue({
       modelRoles,
       issueId: issue.id,
@@ -2587,6 +2607,33 @@ export async function gatherEvidence(
       authorityPlan,
     };
   }));
+
+  let issueCoverage = await assessCoverage();
+  const categoryQuestions = jurisdictions.includes("us") ? categoryGapQuestions(issueCoverage) : [];
+  let categoryScout: Awaited<ReturnType<typeof scoutGaps>> = { leads: [], searches: 0, proposed: 0 };
+  let categoryFetched: Awaited<ReturnType<typeof fetchNamedAuthorities>> = { sources: [], outcomes: [], calls: 0 };
+  let categoryPasses = 0;
+  if (categoryQuestions.length && !signal?.aborted) {
+    categoryPasses = 1;
+    categoryScout = await web.gaps(question, categoryQuestions, jurisdictions, plan?.forum, signal);
+    // Failed earlier lookups may now carry an observed official publication URL.
+    // Successful identities are not fetched again; official attempts are deduplicated.
+    const tried = new Set([...alreadyNamed, ...gapFetched.outcomes.filter(outcome => outcome.resolved).map(outcome => citationKey(outcome.citation))]);
+    const leads = categoryScout.leads.filter(lead => !tried.has(citationKey(lead.citation))).slice(0, 3);
+    categoryFetched = await web.fetch(leads, jurisdictions, officialBudget, signal);
+    for (const raw of categoryFetched.sources) {
+      const source = condenseLongSource(raw, rankingTerms);
+      if (surviving.has(source.id) || !officialInForum(source) || !engagedBy(systemOf(source), governing) || foreignStateCourt(source, forumContext, governing)) continue;
+      ordered.push(source);
+      categoryAddedIds.add(source.id);
+      surviving.add(source.id);
+      if (isSubstantive(source)) usableIds.add(source.id);
+    }
+    if (categoryFetched.sources.length) {
+      ordered.sort((a, b) => Number(issues.some(issue => sourceRespondsToIssue(b, issue.question, question))) - Number(issues.some(issue => sourceRespondsToIssue(a, issue.question, question))));
+      issueCoverage = await assessCoverage();
+    }
+  }
 
   const finalSweeps = settled.map((result) => {
     const providerSources = ordered.filter((source) => source.provider === result.sweep.provider);
@@ -2619,25 +2666,27 @@ export async function gatherEvidence(
         // query that really happened and whose citation is in the corpus
         // anyway; an unresolved one is a discarded lead, and the discard rule
         // means its citation string does not survive the run in any form.
-        ...[...scoutFetched.outcomes, ...gapFetched.outcomes].filter((outcome) => outcome.resolved),
+        ...[...scoutFetched.outcomes, ...gapFetched.outcomes, ...categoryFetched.outcomes].filter((outcome) => outcome.resolved),
       ]), ordered),
       deepened: rawDeepened.filter((s, i) => s.excerpt !== onSystem[i].excerpt).length,
-      usable: deepenedWithGraph.filter(isSubstantive).length,
-      retrieved: deepenedWithGraph.length,
+      usable: ordered.filter(isSubstantive).length,
+      retrieved: ordered.length,
       targeted: targeted.outcomes.length > 0 ? targeted.outcomes : undefined,
       discoveredAuthorities: discovered.outcomes.length > 0 ? discovered.outcomes : undefined,
       webScout: webScoutReceipt(
-        [scouted, scoutedGaps],
-        [scoutFetched, gapFetched],
+        [scouted, scoutedGaps, categoryScout],
+        [scoutFetched, gapFetched, categoryFetched],
         unansweredIssues.length,
       ),
+      officialFallback: officialFallbackReceipt(officialBudget),
+      categoryRetry: { passes: categoryPasses, issues: categoryQuestions.length, added: categoryAddedIds.size },
       providerCalls: {
         issued:
           targetedCalls +
           // Counted although it lands after slot allocation. The budget could
           // not have known about it; the load report must not pretend it
           // did not happen.
-          gapFetched.calls +
+          gapFetched.calls + categoryFetched.calls +
           settled.reduce((sum, result) => sum + (result.sweep.issued ?? 0), 0),
         budget: PROVIDER_SEARCH_BUDGET,
       },
@@ -2757,6 +2806,14 @@ export function selectEvidenceForSynthesis(
   };
   // Preserve the globally strongest governing materials before reservations.
   for (const source of substantive.slice(0, 2)) add(source);
+  // Preserve one source per required legal role before filling on relevance.
+  // A successful gap retry is wasted if its sole remedial authority stays at
+  // the tail of a rich issue's evidence list.
+  for (const issue of coverage) {
+    for (const category of issue.authorityPlan?.categories ?? []) {
+      if (category.required && category.category !== "factual-unknowns") add(byId.get(category.sourceIds[0]));
+    }
+  }
   for (let round = 0; round < perIssue; round++) {
     for (const issue of coverage) add(byId.get(issue.usableSourceIds[round]));
   }
@@ -2846,6 +2903,7 @@ function evidenceBlock(sources: LegalSource[], coverage: readonly IssueCoverage[
         s.court ? `court: ${s.court}` : null,
         s.date ? `date: ${s.date}` : null,
         s.precedentialStatus ? `precedential_status: ${s.precedentialStatus}` : null,
+        s.officialProvenance ? `official_publication_version: ${s.officialProvenance.versionQuote ?? "NOT ESTABLISHED — do not assert current applicability"}; retrieved_at: ${s.officialProvenance.retrievedAt}; official origin does not establish current validity or binding force` : null,
         `excerpt: ${s.excerpt}`,
       ].filter(Boolean);
       return bits.join("\n");

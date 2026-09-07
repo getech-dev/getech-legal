@@ -1,6 +1,6 @@
 # US official authority fallback
 
-Status: 35% — transport and identity foundation verified; integrating retrieval.
+Status: 70% — fallback and bounded category retry verified; live UI and final review in progress.
 
 ## Outcome and boundaries
 
@@ -45,7 +45,7 @@ ingestion, production deployment, and a comprehensive citator are out of scope.
 
 1. [x] Official publisher transport, identity checks and provenance types;
    focused security/parser/identity tests and typecheck; checkpoint commit.
-2. [ ] Scout provenance, repository-first fallback and bounded category retry;
+2. [x] Scout provenance, repository-first fallback and bounded category retry;
    mocked end-to-end tests, diagnostics and verification; checkpoint commit.
 3. [ ] Local development launcher, browser verification and public-source smoke
    tests; final review and evidence; checkpoint commit.
@@ -81,8 +81,9 @@ Official publisher/transport/identity checks pass; research TypeScript passes.
 Tests include exact-host lookalikes, nonstandard ports, credential URLs, private
 and reserved IPv4/IPv6, cross-origin/cross-jurisdiction redirects, missing text,
 fabricated identity/operative/version spans, wrong section and absent-date
-disclosure. PDF parsing runs in a terminable 128MB worker with a 10-second limit,
-150-page ceiling and rejection of pages with fewer than 30 nonwhitespace chars.
+disclosure. PDF parsing runs in a terminable child process with a 128MB V8 heap,
+10-second limit, 500-page ceiling and rejection of pages with fewer than 30 nonwhitespace chars.
+The parser process receives no API credentials; this is not an OS sandbox.
 The conservative PDF rule may reject legitimate blank pages; no OCR is claimed.
 
 Claude plan review ran. Confirmed implementation requirements: exact host match,
@@ -90,3 +91,21 @@ connection IP pinning, hop-by-hop host/address checks, grounded spans and atomic
 budget reservation. These are implemented or scheduled in checkpoint 2. Its
 HOLD on unimplemented acceptance criteria is expected at the plan stage. Access
 policies and end-to-end budget tests remain for the final review.
+
+### Checkpoint 2 evidence
+
+Offline assertions verify observed search URLs, forced hosted search, repository
+success avoiding fallback, missing text accepting independently checked original
+text, shared four-attempt cap under eight concurrent calls, identity rejection,
+rollback flags, and text reaching synthesis and proposition verification.
+The actual engine test executes initial assessment, exactly one category retry,
+source merge, governing-text coverage reassessment and source selection.
+Existing 27 scout invariants pass. Later observed URLs can recover earlier
+failed identities; separate rules in one publication may each be checked within
+the shared attempt limit. Retry evidence receives priority for role review.
+
+Live smoke: the official Loper Bright PDF was fetched and accepted with original
+contiguous identity/operative/court/version spans. PDF line-wrap hyphens are
+mapped back to original spans; no paraphrase or ellipsis stitching is allowed.
+A Washington URL timed out; an older Texas court PDF returned 403; the Texas
+code URL returned a JavaScript shell. These demonstrate actual coverage limits.

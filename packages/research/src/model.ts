@@ -33,6 +33,7 @@ export type ModelPayload = {
   error?: { message?: string };
   output?: Array<{
     type?: string;
+    action?: { type?: string; sources?: Array<{ url?: string }> };
     content?: Array<{ type?: string; text?: string; refusal?: string }>;
   }>;
   usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
@@ -290,7 +291,10 @@ async function callOpenAI(request: ModelRequest): Promise<ModelReply> {
       max_output_tokens: request.maxOutputTokens,
       instructions: request.instructions,
       input: request.input,
-      ...(request.webSearch ? { tools: [{ type: "web_search" }] } : {}),
+      ...(request.webSearch ? {
+        tools: [{ type: "web_search" }], tool_choice: "required", max_tool_calls: 6,
+        include: ["web_search_call.action.sources"],
+      } : {}),
       ...(request.jsonSchema
         ? {
             text: {

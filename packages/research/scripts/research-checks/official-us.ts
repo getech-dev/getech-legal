@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { extractOfficialText, fetchOfficialDocument, officialPublisher, officialSource, publicAddress, type OfficialDocument, type OfficialIdentity } from "../../src/providers/official-us";
+import { extractOfficialText, fetchOfficialDocument, officialPublisher, officialSource, publicAddress, recoverPublicationSpan, type OfficialDocument, type OfficialIdentity } from "../../src/providers/official-us";
 
 export async function run(): Promise<void> {
+  assert.equal(recoverPublicationSpan("The unremarka- ble rule applies.", "The unremarkable rule applies."), "The unremarka- ble rule applies.");
+  assert.equal(recoverPublicationSpan("The rule does not apply.", "The rule does apply."), null);
+  assert.equal(recoverPublicationSpan("The rule applies only if notice was served.", "The rule applies ... notice was served."), null);
   for (const url of ["http://www.txcourts.gov/rules", "https://www.txcourts.gov.attacker.test/rules", "https://attacker.test/?www.txcourts.gov", "https://user@www.txcourts.gov/rules", "https://www.txcourts.gov:444/rules", "https://www.txcourts.gov./rules", "https://127.0.0.1/rules", "https://[::1]/rules"]) assert.equal(officialPublisher(url), undefined, url);
   assert.equal(officialPublisher("https://www.txcourts.gov/rules")?.state, "Texas");
   for (const address of ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::ffff:169.254.169.254", "fe80::1", "fc00::1", "192.0.2.1", "198.51.100.1", "203.0.113.1"]) assert.equal(publicAddress(address), false, address);

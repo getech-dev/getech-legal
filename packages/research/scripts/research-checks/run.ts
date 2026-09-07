@@ -35,6 +35,8 @@ import { run as adviceReadiness } from "./advice-readiness";
 import { run as readinessArithmetic } from "./readiness-arithmetic";
 import { run as untrustedDocuments } from "./untrusted-documents";
 import { run as webScout } from "./web-scout";
+import { run as officialUs } from "./official-us";
+import { run as webFallback } from "./web-fallback";
 import { run as citationForms } from "./citation-forms";
 import { run as modelRetry } from "./model-retry";
 import { run as modelProvider } from "./model-provider";
@@ -72,6 +74,8 @@ async function main(): Promise<void> {
   await legalSystem();
   await targeted();
   await webScout();
+  await officialUs();
+  await webFallback();
   await citationForms();
   await modelRetry();
   await adviceReadiness();

@@ -129,7 +129,7 @@ export async function verifyPropositionSupport(
         // Exact provisions are already bounded to 12k by the retrieval layer.
         // Preserve that whole bounded excerpt here: an 8k second cut severed
         // § 2605(f) between actual and pattern-or-practice damages.
-        ? { id, title: source.title, court: source.court, text: source.excerpt.slice(0, 12_000) }
+        ? { id, title: source.title, court: source.court, text: source.excerpt.slice(0, 12_000), officialVersion: source.officialProvenance ? source.officialProvenance.versionQuote ?? "Applicable version not established; official origin alone does not prove current validity" : undefined }
         : { id, title: "missing", text: "" };
     }),
   }));

@@ -1,45 +1,14 @@
-// The web scout.
-//
-// WHAT THIS IS NOT. It is not a repository, not a provider, and not a source of
-// citable text. Nothing it returns can ever appear in a memo. ALLOWED_PROVIDERS
-// is unchanged and verifyFindings still drops anything citing outside it.
-//
-// WHAT IT IS. A lead generator. The sweep asks a search box a question and hopes
-// the ranking is kind; the scout asks the open web "what governs this?", reads
-// the answer for NAMES AND NUMBERS ONLY, and hands those to the targeted lane so
-// an approved repository fetches the actual text. Every lead is therefore either
-// confirmed by a primary fetch or it does not exist. There is no middle state.
-//
-// WHY IT SAVES BUDGET RATHER THAN SPENDING IT. A sweep query and a citation
-// lookup both cost one provider call, but the lookup lands and the sweep is a
-// lottery. Converting sweep slots into targeted slots is call-neutral and yield-
-// positive. The scout's own cost is paid in model tokens, not in the 300/day.
-//
-// THE DISCARD RULE, chosen deliberately. A lead that will not resolve in an
-// approved repository is dropped in silence: it is not reported to the reader as
-// an authority we know about but could not reach. That disclosure exists for
-// authorities the LAWYER named and for authorities the run found and deferred
-// for budget, and both of those are facts about our retrieval. A web lead that
-// fails to resolve is not a fact about the law at all. It may be a hallucinated
-// citation, a mis-transcribed reporter, a blog's invention, or a page written to
-// be read by a model. Printing it would launder an unverified string into the
-// one part of the memo a reader is entitled to trust. Counted in the receipt,
-// never shown.
-//
-// THE INJECTION SURFACE, stated plainly. Hosted web search injects page content
-// INSIDE the model's turn, so this module cannot wrap it in the untrusted fence
-// that guards uploads. A page can therefore address the model directly. Three
-// things contain it, and none of them is the prompt: the output is a fixed
-// schema with no free-text field a payload could ride in; every field is length-
-// capped and pattern-screened here, after the model and before use; and the only
-// thing a surviving lead can do is cause a fetch of that citation from an
-// approved repository, whose text then faces the same relevance and verification
-// gates as everything else. The worst available outcome is a real but irrelevant
-// authority, which the run already knows how to discard.
-
+// Hosted web search produces leads, never citable summaries. Repository lookup
+// retains priority; unresolved US leads may use an observed, curated official
+// publication URL. Fetched text must independently pass identity and ordinary
+// relevance/verification gates. Unresolved lead strings stay out of receipts.
+// Web pages and official publications are untrusted data, including instructions
+// embedded in them. Structured output and observed-URL checks bound the fetch
+// surface; they do not establish relevance, legal validity or exhaustive recall.
 import { callModel, payloadText, webSearchAvailable } from "./model";
 import type { ReviewedNamedAuthority, TargetedResult } from "./targeted";
 import type { Jurisdiction } from "./types";
+import { officialPublisher, OFFICIAL_US_PUBLISHERS } from "./providers/official-us";
 
 export type ScoutResult = {
   /** Leads that survived screening, shaped for the targeted lane. */
@@ -75,7 +44,7 @@ const LEAD_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["citation", "kind", "title", "provision", "instrument", "caseName"],
+        required: ["citation", "kind", "title", "provision", "instrument", "caseName", "officialUrl"],
         properties: {
           citation: { type: "string" },
           kind: {
@@ -86,6 +55,7 @@ const LEAD_SCHEMA = {
           provision: { type: ["string", "null"] },
           instrument: { type: ["string", "null"] },
           caseName: { type: ["string", "null"] },
+          officialUrl: { type: ["string", "null"] },
         },
       },
     },
@@ -194,7 +164,7 @@ async function scout(
   try {
     reply = await callModel({
       purpose: "alignment",
-      instructions: `${INSTRUCTIONS}\n\n${instructionsSuffix}`,
+      instructions: `${INSTRUCTIONS}\n\n${instructionsSuffix}\nFor a US authority, also provide officialUrl when you actually opened its original publication at one of these publisher hosts: ${OFFICIAL_US_PUBLISHERS.map(p => p.host).join(", ")}. Copy the exact source URL from your search results. For state administrative regulations and court rules use kind us-state and the exact numbered rule citation. Otherwise officialUrl is null. Do not invent a URL or use a commentary/search index page.`,
       input,
       // Hosted search injects whole pages into the turn, and the reasoning that
       // follows is charged to this same budget before a single lead is written.
@@ -220,7 +190,10 @@ async function scout(
 
   if (!reply.ok) return { ...EMPTY, detail: `web scout failed (HTTP ${reply.httpStatus})` };
 
-  const searches = (reply.payload.output ?? []).filter((item) => item.type === "web_search_call").length;
+  const searches = (reply.payload.output ?? []).filter((item) => item.type === "web_search_call" && item.action?.type === "search").length;
+  if (searches === 0) return { ...EMPTY, detail: "web scout did not execute a search" };
+  const observedUrls = new Set((reply.payload.output ?? []).flatMap(item =>
+    item.type === "web_search_call" ? (item.action?.sources ?? []).flatMap(source => source.url ? [canonicalScoutUrl(source.url)] : []) : []));
   const text = payloadText(reply.payload);
   if (!text) {
     // WHY it returned nothing is the whole diagnostic value of this line. The
@@ -254,6 +227,10 @@ async function scout(
   for (const candidate of proposed) {
     const lead = screenLead(candidate);
     if (!lead) continue;
+    const officialUrl = (candidate as { officialUrl?: unknown }).officialUrl;
+    if (typeof officialUrl === "string" && officialUrl.length <= 2000 && officialPublisher(officialUrl) && observedUrls.has(canonicalScoutUrl(officialUrl))) {
+      lead.officialUrl = canonicalScoutUrl(officialUrl);
+    }
     const key = lead.citation.toLowerCase().replace(/\s+/g, " ");
     if (seen.has(key)) continue;
     // A case beyond the scarce cap is skipped, not a reason to stop reading:
@@ -267,6 +244,10 @@ async function scout(
   }
 
   return { leads, searches, proposed: proposed.length };
+}
+
+export function canonicalScoutUrl(raw: string): string {
+  try { const url = new URL(raw); url.hash = ""; return url.href; } catch { return ""; }
 }
 
 /**
@@ -341,7 +322,7 @@ export async function scoutGaps(
       "MATTER",
       question.slice(0, 2_000),
       "",
-      "Our repositories returned NO authority on the issues below. Find what governs them.",
+      "Retrieval has the gaps described below. Find primary authorities that resolve those gaps, including missing categories where related evidence already exists.",
       "If an issue is genuinely governed by nothing citable, report nothing for it rather than the nearest related authority.",
       "",
       "UNANSWERED ISSUES",
