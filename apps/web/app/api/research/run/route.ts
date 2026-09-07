@@ -295,6 +295,13 @@ export async function POST(req: Request): Promise<Response> {
       return halt(run, PROBLEMS.noEvidence(jurisdictions, degraded), t0);
     }
 
+    // Apply to surveys too: a metadata-only survey must carry the same honest
+    // summary as a drafting request, rather than an empty legacy memo state.
+    const { substantive } = splitByUsableText(sources);
+    if (substantive.length === 0) {
+      return halt(run, PROBLEMS.thinEvidence(0, sources.length), t0);
+    }
+
     // Evidence-only mode: exercise the sweeps without spending a model call, and
     // hand back a receipt so the brief does not have to sweep it all again.
     if (body.dryRun === true) {
@@ -329,12 +336,8 @@ export async function POST(req: Request): Promise<Response> {
     // has already fetched full text where it could; if what survives is still
     // titles, a brief would be the model filling gaps, which is the one thing
     // this product exists not to do.
-    const { substantive } = splitByUsableText(sources);
     // One primary provision can answer a narrow question. Proposition support,
     // not a source-count threshold, decides what the user can be handed.
-    if (substantive.length === 0) {
-      return halt(run, PROBLEMS.thinEvidence(substantive.length, sources.length), t0);
-    }
 
     // RERANK BEFORE SELECTING. Selection honours the order it is handed —
     // "sources arrive ordered by relevance" — so the quality of that order is

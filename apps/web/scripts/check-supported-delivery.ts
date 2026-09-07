@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ResearchNotes } from '../app/research/research-notes'
+import { memoToDocument, prepareMemo } from '@getech/research/citation'
+import { buildMemoDocx } from '@getech/research/docx'
+import JSZip from 'jszip'
 import { POST } from '../app/api/research/run/route'
 import { keepEvidence } from '@getech/research/evidence-cache'
-import { providerResearchNote } from '@getech/research/delivery'
+import { providerResearchNote, researchDelivery } from '@getech/research/delivery'
 import type { LegalSource, ResearchRun, Retrieval, Sweep } from '@getech/research/types'
 
 async function main() {
@@ -62,9 +68,13 @@ async function main() {
     assert.equal(result.evidenceReused, true)
     assert.equal(result.delivery?.status, 'limited-answer')
     assert.equal(result.delivery?.verifiedPropositions, 1)
+    assert.equal(researchDelivery({ ...result, sources: [...result.sources, { ...source, id: 'unused-source' }] }).sourceCount, 1, 'count only authorities cited by verified claims')
     assert.equal(result.findings.length, 1)
     assert.equal(result.verification.kept, 1)
     assert.equal(result.findings[0].text, rule)
+    const mixedIds = researchDelivery({ ...result, memo: undefined, sources: [...result.sources, { ...source, id: 'heading', excerpt: 'Heading', textCompleteness: 'metadata-only' }], findings: [{ ...result.findings[0], sourceIds: [source.id, 'heading'] }] })
+    assert.equal(mixedIds.status, 'limited-answer', 'delivery agrees with independently supported mixed-citation findings')
+    assert.equal(mixedIds.sourceCount, 1)
     assert.ok(result.memo?.paragraphs.flat().some(p => p.text === rule))
     assert.ok(!result.memo?.paragraphs.flat().some(p => p.text === falseRule))
     assert.ok(result.delivery?.notes.some(note => note.text.includes('rate-limited')))
@@ -72,6 +82,18 @@ async function main() {
     assert.ok(!JSON.stringify(result.delivery).includes('secret'))
     assert.ok(result.memo?.paragraphs.flat().some(p => p.propositionKind === 'uncertainty'), 'export retains limitations')
     assert.ok(result.memo?.paragraphs.flat().some(p => p.text.includes('CourtListener was rate-limited')), 'export explains the actual provider limitation')
+    const document = memoToDocument(prepareMemo(result.memo!, result.sources), { title: 'Research', meta: 'Test' })
+    assert.ok(document.text.includes(rule) && document.text.includes('CourtListener was rate-limited'))
+    assert.ok(!document.text.includes(falseRule))
+    const word = await buildMemoDocx(prepareMemo(result.memo!, result.sources), { title: 'Research', meta: 'Test' })
+    const zip = await JSZip.loadAsync(await word.arrayBuffer())
+    const wordText = await zip.file('word/document.xml')!.async('string')
+    assert.ok(wordText.includes('CourtListener was rate-limited') && wordText.includes('The court should freely give leave'))
+    assert.ok(!wordText.includes(falseRule))
+    assert.ok(await zip.file('word/footnotes.xml')!.async('string'), 'Word export retains real footnotes')
+    const notes = renderToStaticMarkup(React.createElement(ResearchNotes, { delivery: result.delivery!, scopeRecord: ['<script>untrusted</script>'] }))
+    assert.ok(notes.includes('<summary>Research notes') && notes.includes('CourtListener was rate-limited'))
+    assert.ok(!notes.includes('not-for-display') && !notes.includes('<script>'))
     for (const failure of ['unsupported', 'unavailable', 'sparse'] as const) {
       mode = failure
       const rejected = await invoke([source])

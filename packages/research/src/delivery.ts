@@ -26,7 +26,7 @@ export function researchDelivery(run: ResearchRun): ResearchDelivery {
   const usable = new Set(run.sources.filter(isSubstantive).map(source => source.id));
   const claims = run.verification.propositionVerification === 'model' && !run.refused
     ? [...run.findings, ...(run.memo?.paragraphs.flat() ?? [])].filter(claim =>
-      claim.sourceIds.length > 0 && claim.sourceIds.every(id => usable.has(id)))
+      claim.sourceIds.some(id => usable.has(id)))
     : [];
   const verifiedPropositions = new Set(claims.map(claim => claim.text.trim().replace(/\s+/g, ' '))).size;
   const notes: ResearchDelivery['notes'] = [];
@@ -49,5 +49,5 @@ export function researchDelivery(run: ResearchRun): ResearchDelivery {
     ? 'The available evidence did not establish the full requested scope. The answer is limited to the cited, verified propositions.'
     : 'No responsive legal proposition could be verified from the available source text.' });
   return { status: verifiedPropositions === 0 ? 'no-answer' : notes.length ? 'limited-answer' : 'answer',
-    verifiedPropositions, sourceCount: usable.size, notes };
+    verifiedPropositions, sourceCount: new Set(claims.flatMap(claim => claim.sourceIds).filter(id => usable.has(id))).size, notes };
 }

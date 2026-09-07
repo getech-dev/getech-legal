@@ -34,6 +34,8 @@ import { MANDATORY_CAVEAT, memoToDocument, prepareMemo } from '@getech/research/
 import type { NumberedProposition } from '@getech/research/citation'
 import { requiredAttributions } from '@getech/research/licensing'
 import { splitByUsableText, usableByProvider } from '@getech/research/evidence'
+import { providerResearchNote } from '@getech/research/delivery'
+import { ResearchNotes } from './research-notes'
 import type { RunRecord } from './runs-store'
 import type { AlignmentPlan, AlignmentTurnResponse, ResearchConversationMessage } from '@getech/research/alignment/types'
 import type { LegalSystem } from '@getech/research/legal-system'
@@ -969,7 +971,12 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
     persist([surveyedRecord, ...existingRuns])
     saveRecord(surveyedRecord)
 
-    if (survey.sources.length === 0) {
+    if (splitByUsableText(survey.sources).substantive.length === 0) {
+      // Hand over the honest research summary, without attempting paid drafting
+      // on headings or presenting a provider outage as an application crash.
+      const summaryRecord = { ...surveyedRecord, brief: survey }
+      persist([summaryRecord, ...existingRuns])
+      saveRecord(summaryRecord)
       setStage('done')
       launchingRef.current = false
       scrollFlow()
@@ -1986,7 +1993,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                     {s.status === 'not_connected' && 'awaiting key'}
                     {/* Withheld, not searched. Never let this read as "nothing found". */}
                     {s.status === 'not_licensed' && 'not searched — licence pending'}
-                    {s.status === 'error' && `did not answer — ${s.detail || 'error'}`}
+                    {s.status === 'error' && providerResearchNote(s)}
                   </span>
                 </div>
               )
@@ -2239,7 +2246,11 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
 
                 {brief && (
                   <AssistantMessage
-                    text={brief.insufficient
+                    text={brief.delivery
+                      ? brief.delivery.status === 'no-answer'
+                        ? 'I could not verify a legal answer from the available evidence. Your research summary is below, with the sources checked and the remaining gaps.'
+                        : `Your supported answer is below, based on ${brief.delivery.sourceCount} ${brief.delivery.sourceCount === 1 ? 'authority' : 'authorities'}. ${brief.delivery.status === 'limited-answer' ? 'Some parts of the requested scope remain unverified; the research notes explain the limits.' : 'Research notes and citations accompany the work.'}`
+                      : brief.insufficient
                       ? `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. I withheld ${brief.verification.dropped.length} draft assertion${brief.verification.dropped.length === 1 ? '' : 's'} that did not pass verification; the working memorandum and its remaining limits are below.`
                       : `I’ve completed the research and verified ${brief.verification.kept} supported finding${brief.verification.kept === 1 ? '' : 's'}. The working memorandum is below.`}
                   />
@@ -2329,7 +2340,7 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                             : memoParagraphs.map((para, pi) => citedParagraph(para, `p${pi}`))}
                         </div>
 
-                        {memoLimitations.length > 0 && (
+                        {!brief.delivery && memoLimitations.length > 0 && (
                           <details className="rs-memo-limitations">
                             <summary>
                               Research limits and unresolved issues
@@ -2437,6 +2448,8 @@ export function ResearchClient({ onExit, user }: ResearchClientProps) {
                         ))}
                       </div>
                     )}
+
+                    {brief.delivery && <ResearchNotes delivery={brief.delivery} scopeRecord={memoLimitations.flat().map(proposition => presentResearchText(proposition.text))} />}
 
                     {brief.verification.dropped.length > 0 && (
                       <div className="rs-disc">

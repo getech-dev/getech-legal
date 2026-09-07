@@ -1,6 +1,6 @@
 # Supported research delivery
 
-Status: 55% — server delivery and answer-first UI implemented; browser validation next.
+Status: 85% — implementation, offline checks and independent review complete; fresh live UI validation running.
 
 ## Outcome
 
@@ -68,3 +68,33 @@ verification remains fallible and does not establish current legal validity or
 complete case treatment. A provider outage may leave material issues unresolved.
 Revert the scoped commits to restore the prior delivery behavior. External
 provider quotas are respected; no retry loop or bypass of paid-use guards.
+
+## Verification and review record
+
+- `npm run check:research-delivery` passes against the actual POST handler with
+  offline provider/model responses: one substantive authority during CL429,
+  mixed supported/unsupported claims, reversed verifier indexes, incomplete
+  check sets, unavailable verifier, memo-only support, empty and metadata-only
+  evidence. The last two return HTTP 200, no application problem and an uncited
+  status memo without a drafting call.
+- HTML/text and generated Word XML retain the supported proposition, provider
+  limitation and footnotes while excluding the rejected assertion. React notes
+  rendering escapes injected markup and does not expose raw provider diagnostics.
+- Fallback/scout and local-development guard suites pass. All-workspace
+  typecheck passes after review fixes. Production build passed; subsequent
+  changes moved the already-tested metadata gate before the survey branch and
+  reconciled delivery counting. Targeted lint has no errors; one pre-existing
+  unused `courtListenerObservedAt` warning remains in the client.
+- Claude reviewed the plan and implementation, then re-reviewed material fixes:
+  **PASS WITH KNOWN RISKS**. Confirmed fixes: metadata-only surveys now share
+  the no-answer gate before `dryRun`; counts use only cited substantive sources;
+  mixed full-text/metadata citations agree with independent support verification.
+- Remaining review hypotheses were checked locally: `splitByUsableText` calls
+  `isSubstantive`; every appended disclosure has empty `sourceIds`; `emptyRun`
+  initializes verification; both evidence-gap statuses are 200 and asserted by
+  POST tests. A possible future change to these contracts is not a current defect.
+  Review-packet punctuation artifacts are not present in the source UI strings.
+- The old port 3100 had two listening processes and returned legacy presentation.
+  A fresh branch preview runs on **127.0.0.1:3114**, with the new server gate and
+  client notes confirmed in the generated development bundles. The earlier
+  12-authority/8-finding run is not counted as proof of the new UI behavior.
