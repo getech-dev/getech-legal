@@ -6,6 +6,7 @@ import { memoToDocument, prepareMemo } from '@getech/research/citation'
 import { buildMemoDocx } from '@getech/research/docx'
 import JSZip from 'jszip'
 import mammoth from 'mammoth'
+import { appendCoverageDisclosures } from '@getech/research/coverage-disclosure'
 import { POST } from '../app/api/research/run/route'
 import { keepEvidence } from '@getech/research/evidence-cache'
 import { providerResearchNote, researchDelivery } from '@getech/research/delivery'
@@ -86,6 +87,10 @@ async function main() {
     const document = memoToDocument(prepareMemo(result.memo!, result.sources), { title: 'Research', meta: 'Test' })
     assert.ok(document.text.includes(rule) && document.text.includes('CourtListener was rate-limited'))
     assert.ok(!document.text.includes(falseRule))
+    for (const status of ['error', 'partial', 'not_connected', 'not_licensed'] as const) {
+      const disclosure = appendCoverageDisclosures(undefined, [], [{ ...outage, status, detail: undefined }])
+      assert.match(disclosure!.paragraphs.flat().map(p => p.text).join(' '), /do not infer that missing authority does not exist/i, status)
+    }
     const word = await buildMemoDocx(prepareMemo(result.memo!, result.sources), { title: 'Research', meta: 'Test' })
     const zip = await JSZip.loadAsync(await word.arrayBuffer())
     const wordText = await zip.file('word/document.xml')!.async('string')

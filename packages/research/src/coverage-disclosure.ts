@@ -283,7 +283,7 @@ export function appendCoverageDisclosures(
   if (degraded.length > 0) {
     limitations.push({
       text:
-        degraded.map(sweep => providerResearchNote(sweep)).filter(Boolean).join(" "),
+        `${degraded.map(sweep => providerResearchNote(sweep)).filter(Boolean).join(" ")} Do not infer that missing authority does not exist.`,
       sourceIds: [],
       propositionKind: "uncertainty",
     });

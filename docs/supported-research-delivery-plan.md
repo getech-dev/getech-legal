@@ -164,3 +164,9 @@ test passes after reproducing its failure before the fix. Lint has zero errors
 and one existing unused-variable warning. No universal retrieval/citator claim.
 The release procedure is to push the reviewed branch, require green Linux CI,
 then merge/push main and inspect the configured deployment workflow.
+
+The first branch CI run caught one failing coverage-disclosure invariant: the
+new provider wording omitted the existing explicit instruction not to infer
+that missing authority does not exist. That instruction is restored once in
+the export's provider disclosure, with offline assertions for error, partial,
+not-connected and not-licensed states. Focused delivery and fallback tests pass.
