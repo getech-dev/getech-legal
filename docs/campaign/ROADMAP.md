@@ -45,3 +45,7 @@ Local gate: PASS WITH KNOWN RISKS. No native screen-reader audio pass, field Cor
 ## Short form follow-up, in progress
 
 User requested a short enquiry form delivering to the Getech inbox. Three-field form and Resend server handler implemented;18 tests pass, including input rejection, oversized payloads, provider failure, retry deduplication and daily quota limits. Browser required-field and failure-state checks pass, with no overflow at five viewport sizes. Existing transcription project supplies the Resend account information. A separate sending-only key was created and stored in contractor runtime config without copying the original key. Independent review and live deployment verification pending.
+
+## Short form release complete
+
+The short form is now live and a labelled browser test was confirmed delivered by Resend to contact@getech.dev. Source f7a40a7; successful Coolify deployment hcrp8k4qjajdaq3nqngzrsrm.22 automated checks pass, with real browser failure and success verification. Independent initial and follow-up reviews completed; remaining risks are documented in verification.md. No new subscription or changes to the transcription/legal services. Publishing remains manual, as before.

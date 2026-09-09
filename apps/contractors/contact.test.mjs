@@ -141,3 +141,10 @@ test('provider failures return daily capacity but retain attempt throttling', as
     assert.equal((await post(enquiry(), { 'x-forwarded-for': '192.0.2.31' })).status, 429);
   });
 });
+
+test('client-supplied forwarding prefixes cannot evade a single trusted proxy', async () => {
+  await fixture({ send: async () => {}, trustProxy: true }, async post => {
+    for (let n = 1; n <= 5; n++) assert.equal((await post(enquiry(), { 'x-forwarded-for': `192.0.2.${n}, 198.51.100.1` })).status, 200);
+    assert.equal((await post(enquiry(), { 'x-forwarded-for': '192.0.2.99, 198.51.100.1' })).status, 429);
+  });
+});

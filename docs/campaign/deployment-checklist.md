@@ -51,3 +51,9 @@ Authorised manual deployment is complete. See verification.md for source, image 
 For another manual release, archive the apps/contractors subtree from the pushed commit, build its Dockerfile with the archive directory as context under /var/lock/getech-production-build.lock, and tag/push only 127.0.0.1:5000/getech-contractors with that commit identifier. Set that image tag on Coolify app lwgzrvco9r84qwbsb6fad5fl, deploy and wait for success. Keep health host127.0.0.1, port8080 and path/contact. Recheck HTTPS, routes and the other app statuses. Do not use the legal deployer, which is bound to legal web/worker targets.
 
 Rollback: redeploy a previously verified contractor image tag on this app only. For this first release, stopping only the contractor app withdraws the site. Never change shared proxy settings, legal domains or legal application image tags as a contractor rollback.
+
+## Form-era rollback and configuration
+
+Current application includes a server-side Resend contact handler. Keep RESEND_API_KEY and CONTACT_FROM as runtime-only configuration. The key has sending-only permissions; use the existing verified sender described in README.md. Do not put it in an image, GitHub artifact, build argument or source file. CONTACT_TRUST_PROXY=1 depends on the single private Coolify proxy and absence of a published application port.
+
+Rollback to d50c586 restores the previous working email-link page if form delivery fails. Restore only this contractor app image. The new form's30/day global allowance intentionally protects the existing shared delivery quota; a larger campaign requires reviewing that limit and provider capacity. See verification.md for live delivery evidence and known limits.
