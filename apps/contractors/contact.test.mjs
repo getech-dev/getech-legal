@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { createContactHandler, resendSender } from './contact.mjs';
+
+const origin = 'https://contractors.getech.dev';
+const enquiry = () => ({ name: 'Test visitor', email: 'visitor@example.com', message: 'Our job sheets take too long to reach accounts.', website: '', requestId: randomUUID() });
+async function fixture(options, run) {
+  const handler = createContactHandler(options);
+  const server = createServer((req, res) => handler(req, res, {}));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (body = enquiry(), extra = {}) => fetch(url, { method: 'POST', headers: { origin, 'content-type': 'application/json', ...extra }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  try { await run(post, url); } finally { await new Promise(resolve => server.close(resolve)); }
+}
+
+test('valid enquiry sends once; matching retries are idempotent and changed bodies conflict', async () => {
+  const sent = [];
+  await fixture({ send: async data => sent.push(data) }, async post => {
+    const data = enquiry();
+    assert.equal((await post(data)).status, 200);
+    assert.equal((await post(data)).status, 200);
+    assert.equal((await post({ ...data, message: 'A different process to improve.' })).status, 409);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].email, data.email);
+  });
+});
+
+test('invalid origins, content types, bodies, header injection and honeypot never send', async () => {
+  let sent = 0;
+  await fixture({ send: async () => sent++ }, async (post, url) => {
+    assert.equal((await fetch(url)).status, 405);
+    assert.equal((await post(enquiry(), { origin: 'https://elsewhere.example' })).status, 403);
+    assert.equal((await post(enquiry(), { 'content-type': 'text/plain' })).status, 415);
+    for (const invalid of ['{', null, [], { ...enquiry(), name: 'x\r\nBcc: other@example.com' }, { ...enquiry(), email: 'x@example.com\r\n' }, { ...enquiry(), message: 'short' }, { ...enquiry(), message: 'x'.repeat(2001) }, { ...enquiry(), website: 'spam' }]) {
+      assert.equal((await post(invalid)).status, 400);
+    }
+    assert.equal((await post('x'.repeat(9000))).status, 413);
+    assert.equal(sent, 0);
+  });
+});
+
+test('provider failure and missing configuration never return success', async () => {
+  await fixture({ send: async () => { throw new Error('Test delivery failure'); } }, async post => {
+    const r = await post(); assert.equal(r.status, 502); assert.equal((await r.json()).ok, false);
+  });
+  await fixture({}, async post => assert.equal((await post()).status, 503));
+});
+
+test('rate limit blocks excessive sends and expires', async () => {
+  let time = 0, sent = 0;
+  await fixture({ send: async () => sent++, now: () => time }, async post => {
+    for (let n = 0; n < 5; n++) assert.equal((await post()).status, 200);
+    const limited = await post(); assert.equal(limited.status, 429); assert.equal(limited.headers.get('retry-after'), '900');
+    time = 16 * 60_000; assert.equal((await post()).status, 200); assert.equal(sent, 6);
+  });
+});
+
+test('concurrent retries do not trigger a second send', async () => {
+  let release, started;
+  const gate = new Promise(resolve => { started = resolve; });
+  await fixture({ send: () => { started(); return new Promise(resolve => { release = resolve; }); } }, async post => {
+    const data = enquiry(); const first = post(data); await gate;
+    assert.equal((await post(data)).status, 409);
+    release(); assert.equal((await first).status, 200);
+  });
+});
+
+test('Resend adapter fixes recipient, uses reply-to and provider idempotency, rejects failures', async () => {
+  assert.equal(resendSender({}), null);
+  const calls = [];
+  const send = resendSender({ RESEND_API_KEY: 'test-placeholder', CONTACT_FROM: 'Getech <website@example.com>' }, async (url, options) => {
+    calls.push({ url, options }); return { ok: true, json: async () => ({ id: 'test-provider-id' }) };
+  });
+  const data = enquiry(); await send(data);
+  const call = calls[0]; assert.equal(call.url, 'https://api.resend.com/emails');
+  assert.equal(call.options.headers['Idempotency-Key'], 'contractor-contact/' + data.requestId);
+  const payload = JSON.parse(call.options.body); assert.deepEqual(payload.to, ['contact@getech.dev']); assert.equal(payload.reply_to, data.email);
+  assert.equal(payload.subject, 'Contractor website enquiry'); assert.equal(payload.html, undefined);
+  const failed = resendSender({ RESEND_API_KEY: 'test-placeholder', CONTACT_FROM: 'website@example.com' }, async () => ({ ok: false }));
+  await assert.rejects(() => failed(data));
+});
+
+test('global daily cap protects shared delivery quota across addresses', async () => {
+  let time = 0;
+  await fixture({ send: async () => {}, now: () => time, trustProxy: true }, async post => {
+    for (let n = 1; n <= 30; n++) assert.equal((await post(enquiry(), { 'x-forwarded-for': `192.0.2.${n}` })).status, 200);
+    const blocked = await post(enquiry(), { 'x-forwarded-for': '192.0.2.31' });
+    assert.equal(blocked.status, 429); assert.equal(blocked.headers.get('retry-after'), '86400');
+    time = 24 * 60 * 60_000 + 1;
+    assert.equal((await post()).status, 200);
+  });
+});

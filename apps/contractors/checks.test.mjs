@@ -108,7 +108,7 @@ test('production and preview builds contain only public allowlisted files', asyn
   const sitemap = await readFile(new URL('./dist/sitemap.xml', import.meta.url), 'utf8');
   assert.equal((sitemap.match(/<loc>/g) || []).length, 2);
   assert.match(sitemap, /https:\/\/contractors\.getech\.dev\//);
-  assert.deepEqual((await readdir(new URL('./dist/', import.meta.url))).sort(), ['404.html', 'app.js', 'contact.html', 'favicon.svg', 'index.html', 'robots.txt', 'sitemap.xml', 'social.png', 'styles.css']);
+  assert.deepEqual((await readdir(new URL('./dist/', import.meta.url))).sort(), ['404.html', 'app.js', 'contact-form.js', 'contact.html', 'favicon.svg', 'index.html', 'robots.txt', 'sitemap.xml', 'social.png', 'styles.css']);
   execFileSync(process.execPath, ['build.mjs'], { cwd });
   assert.match(await readFile(new URL('./dist/index.html', import.meta.url), 'utf8'), /noindex,nofollow/);
   assert.match(await readFile(new URL('./dist/robots.txt', import.meta.url), 'utf8'), /Disallow: \//);
@@ -122,7 +122,7 @@ test('static server denies hidden routes, traversal and mutations', async () => 
     }
     const contact = await fetch('http://127.0.0.1:4174/contact');
     assert.equal(contact.status, 200);
-    assert.match(await contact.text(), /Email to arrange a call/);
+    assert.match(await contact.text(), /Send enquiry/);
     for (const route of ['/book', '/book/', '/contact/']) {
       const redirect = await fetch(`http://127.0.0.1:4174${route}`, { redirect: 'manual' });
       assert.equal(redirect.status, 308);
@@ -140,8 +140,8 @@ test('contractor contact flow stays separate from legal booking', async () => {
   for (const page of [html, contact]) {
     assert.doesNotMatch(page, /https:\/\/getech\.dev\/(book|contact)|law.firm|calendly\.com/);
   }
-  assert.match(contact, /mailto:contact@getech\.dev\?subject=Contractor%20operations%20call/);
-  assert.match(contact, /Email to arrange a call/);
+  assert.match(contact, /action="\/api\/contact" method="post"/);
+  assert.match(contact, /Send enquiry/);
   assert.match(contact, /rel="canonical" href="https:\/\/contractors\.getech\.dev\/contact"/);
   assert.equal((contact.match(/<h1\b/g) || []).length, 1);
   const ids = [...contact.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);

@@ -23,3 +23,11 @@ Do not deploy or change DNS without explicit owner authorisation. The existing s
 Deploy this directory as the Docker build context, with `/Dockerfile` and internal port `8080`. The two-stage image copies only the public build and static server, runs as the `node` user, and checks `/contact`. Set the domain to `https://contractors.getech.dev` and enable HTTPS redirection. Do not publish a host port or attach application secrets. Production uses `HOST=0.0.0.0`; local preview remains loopback only.
 
 Contact requests use an explicit email link. `/book` redirects to `/contact#arrange-call`. A separate contractor Calendly event has been prepared but cannot be activated on the current Free plan. Do not reconnect the law-firm event as a fallback.
+
+## Short enquiry form
+
+The contact page posts name, email and message to /api/contact. Resend delivers plain text to the fixed recipient contact@getech.dev. Reply-To is the visitor's validated email. The server requires runtime-only RESEND_API_KEY and CONTACT_FROM. Use a dedicated sending-only key; never put credentials in the public build or source. CONTACT_ORIGIN defaults to https://contractors.getech.dev. CONTACT_TRUST_PROXY=1 is appropriate only behind the private Coolify proxy network, with no published container port.
+
+The form validates input on both sides, limits request bodies to8KB, applies a honeypot, caps attempts at5 per address per15minutes and30 globally per24hours, and uses Resend idempotency keys for retries. Memory counters reset on container restart; this design assumes one replica. Provider errors retain the form input and never return a success response. The UI has a visible email fallback and requires JavaScript. No autoresponder or attachments. Request contents are not stored in an application database or sent to analytics.
+
+The existing Resend account has mail.munai.dev verified. The internal notification sender is Getech website <noreply@mail.munai.dev>; the public contact destination remains contact@getech.dev. A separate sending-only key is held in this app's Coolify runtime configuration. No transcription configuration or existing keys were changed.

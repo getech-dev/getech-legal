@@ -4,3 +4,5 @@
 !build.mjs
 !server.mjs
 !Dockerfile
+
+!contact.mjs

@@ -7,7 +7,7 @@ const production = process.argv.includes('--production');
 const destination = path.join(root, 'dist');
 await mkdir(destination, { recursive: true });
 // Explicit allowlist prevents repository records and private routes from being published.
-const assets = ['styles.css', 'app.js', 'favicon.svg', 'social.png'];
+const assets = ['contact-form.js', 'styles.css', 'app.js', 'favicon.svg', 'social.png'];
 if ((await lstat(destination)).isSymbolicLink()) throw new Error('Refusing a redirected output directory.');
 const allowed = new Set([...assets, 'index.html', 'contact.html', 'robots.txt', 'sitemap.xml', '404.html']);
 for (const entry of await readdir(destination, { withFileTypes: true })) {
