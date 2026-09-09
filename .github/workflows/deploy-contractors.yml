@@ -1,0 +1,36 @@
+name: Deploy contractor marketing to Coolify
+on:
+  push:
+    branches: [codex/contractor-campaign]
+  workflow_dispatch:
+concurrency:
+  group: getech-contractors-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/codex/contractor-campaign'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the contact application
+        run: |
+          npm run check --workspace @getech/contractors
+      - name: Deploy the pushed commit and wait for container health
+        env:
+          DEPLOY_KEY: ${{ secrets.GETECH_MARKETING_DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          key="$HOME/.ssh/getech_site_deploy"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          printf '%s\n' '161.129.65.119 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKzNbUKtOhJzlkRZVc+0+G9GeCCXS0G11plCILLF7R48' > "$HOME/.ssh/known_hosts"
+          { printf '%s\n' "$GITHUB_SHA"; git archive --format=tar "$GITHUB_SHA"; } |
+            ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes getech-contractors-ci@161.129.65.119
+
