@@ -1,0 +1,31 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
+const files = new Map([['/', ['index.html', 'text/html; charset=utf-8']], ['/styles.css', ['styles.css', 'text/css; charset=utf-8']], ['/app.js', ['app.js', 'text/javascript; charset=utf-8']], ['/favicon.svg', ['favicon.svg', 'image/svg+xml']], ['/social.png', ['social.png', 'image/png']], ['/robots.txt', ['robots.txt', 'text/plain; charset=utf-8']], ['/sitemap.xml', ['sitemap.xml', 'application/xml']]]);
+const port = Number(process.env.PORT || 4173);
+export const securityHeaders = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://*.google-analytics.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-Frame-Options': 'DENY',
+  'Cache-Control': 'no-cache'
+};
+const server = createServer(async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { ...securityHeaders, Allow: 'GET, HEAD' }); res.end(); return;
+  }
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const match = files.get(pathname);
+  try {
+    const body = await readFile(path.join(root, match?.[0] || '404.html'));
+    res.writeHead(match ? 200 : 404, { ...securityHeaders, 'Content-Type': match?.[1] || 'text/html; charset=utf-8' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  } catch {
+    res.writeHead(503, securityHeaders); res.end('Campaign build unavailable.');
+  }
+});
+server.listen(port, '127.0.0.1', () => console.log(`Contractors preview: http://127.0.0.1:${port}`));

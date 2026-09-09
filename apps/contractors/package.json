@@ -1,0 +1,12 @@
+{
+  "name": "@getech/contractors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:production": "node build.mjs --production",
+    "start": "node server.mjs",
+    "check": "node --test checks.test.mjs"
+  }
+}

@@ -2,12 +2,12 @@
 
 Updated: 9 September 2026. Branch: codex/contractor-campaign.
 
-## Status: 30%
+## Status: 75%
 
 1. Complete: inspect repository, existing public site and prior conversation; verify primary market and buyer sources.
 2. Complete: decision, claim register, offer, ICP and page specification.
-3. Current: independent plan review, then isolated campaign implementation.
-4. Remaining: browser QA, accessibility, consent, conversion hooks, build, independent artifact review and fixes.
+3. Complete: independent Claude plan review, isolated static implementation, source-linked claims, package model, workflow visual and consent controls.
+4. Current: browser QA, accessibility, consent, conversion hooks, build, independent artifact review and fixes.
 5. Remaining: deployment checklist and handoff. No deployment or DNS changes authorised.
 
 ## Evidence and constraints
@@ -19,3 +19,7 @@ Research supports a bounded contractor campaign test, not a proven market or gua
 ## Risks
 
 Retainer price acceptance, US working-hour overlap and sufficient enquiry volume need paid discovery. Current booking wording is unsuitable for an unrestricted launch. Independent model review availability is not guaranteed. Browser tests must distinguish local behavior from unverified production analytics delivery.
+
+## Completed verification
+
+Desktop and 390px mobile inspected; interactive stage changes and mobile anchors work. Production and preview builds succeed. Initial security and consent tests cover rejection, withdrawal, GPC, storage failure, hidden routes and production sitemap isolation. Independent plan critique prompted campaign-specific privacy disclosures, GPC enforcement and a no-JavaScript job-journey explanation. Remaining review includes local browser interaction evidence, test rerun and final artifact critique.
