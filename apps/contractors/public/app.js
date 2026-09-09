@@ -29,6 +29,10 @@ function renderStage(index) {
 }
 buttons.forEach((button, index) => button.addEventListener('click', () => renderStage(index)));
 document.getElementById('next-stage').addEventListener('click', () => renderStage((currentStage + 1) % stages.length));
+document.querySelectorAll('a[href="#definitions"]').forEach(link => link.addEventListener('click', () => {
+  document.getElementById('definitions').open = true;
+}));
+if (location.hash === '#definitions') document.getElementById('definitions').open = true;
 
 const analyticsId = 'G-NJKN9BQRNL';
 const privacySignal = navigator.globalPrivacyControl === true;
@@ -45,7 +49,10 @@ function readPreference() {
   return null;
 }
 function savePreference(accepted) {
-  try { localStorage.setItem(preferenceKey, JSON.stringify({ accepted, expires: Date.now() + 180 * 86400000 })); } catch { /* Apply to this page even when persistence is unavailable. */ }
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify({ accepted, expires: Date.now() + 180 * 86400000 }));
+    return true;
+  } catch { return false; }
 }
 function loadAnalytics() {
   if (!consent || privacySignal || analyticsLoaded) return;
@@ -57,7 +64,7 @@ function loadAnalytics() {
   window.gtag('consent', 'update', { analytics_storage: 'granted' });
   window.gtag('js', new Date());
   // Never send incoming query strings, fragments or arbitrary referrers.
-  window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_expires: 15552000, page_location: 'https://contractors.getech.dev/', page_referrer: '' });
+  window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_prefix: 'gt_contractors', cookie_expires: 15552000, page_location: 'https://contractors.getech.dev/', page_referrer: '' });
   window.gtag('event', 'page_view', { page_location: 'https://contractors.getech.dev/', page_title: 'Getech for Contractors', page_referrer: '', campaign_vertical: 'contractors' });
   // Local QA exercises the event queue without sending test visits to the live property.
   if (location.hostname !== 'contractors.getech.dev') return;
@@ -82,9 +89,15 @@ function closePreferences() {
   consentDialog.close();
   settingsOpener?.focus();
 }
+consentDialog.addEventListener('close', () => settingsOpener?.focus());
 function choose(accepted) {
   accepted = accepted && !privacySignal;
-  savePreference(accepted);
+  const persisted = savePreference(accepted);
+  if (!persisted) {
+    const notice = document.getElementById('privacy-status');
+    notice.hidden = false;
+    notice.textContent = 'Your analytics choice applies to this page. Device storage is unavailable, so it could not be saved for future visits.';
+  }
   consent = accepted;
   if (accepted) {
     window[`ga-disable-${analyticsId}`] = false;
@@ -95,10 +108,10 @@ function choose(accepted) {
     // Remove only host-scoped cookies created by this campaign, preserving the legal site.
     document.cookie.split(';').forEach(cookie => {
       const name = cookie.split('=')[0].trim();
-      if (name === '_ga' || name === '_ga_NJKN9BQRNL') document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+      if (name === 'gt_contractors_ga' || name === 'gt_contractors_ga_NJKN9BQRNL') document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
     });
     document.getElementById('campaign-analytics')?.remove();
-    if (analyticsLoaded) {
+    if (analyticsLoaded && persisted) {
       // Unload already-executed third-party code rather than leaving measurement listeners running.
       closePreferences();
       location.reload();

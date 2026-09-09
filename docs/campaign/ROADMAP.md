@@ -2,13 +2,13 @@
 
 Updated: 9 September 2026. Branch: codex/contractor-campaign.
 
-## Status: 75%
+## Status: 100% of the authorised local deliverable
 
 1. Complete: inspect repository, existing public site and prior conversation; verify primary market and buyer sources.
 2. Complete: decision, claim register, offer, ICP and page specification.
 3. Complete: independent Claude plan review, isolated static implementation, source-linked claims, package model, workflow visual and consent controls.
-4. Current: browser QA, accessibility, consent, conversion hooks, build, independent artifact review and fixes.
-5. Remaining: deployment checklist and handoff. No deployment or DNS changes authorised.
+4. Complete: browser QA, accessibility structure and contrast checks, consent/conversion hooks, build, independent artifact review and material fixes.
+5. Complete: deployment checklist, evidence report and handoff. No deployment or DNS changes authorised.
 
 ## Evidence and constraints
 
@@ -22,4 +22,8 @@ Retainer price acceptance, US working-hour overlap and sufficient enquiry volume
 
 ## Completed verification
 
-Desktop and 390px mobile inspected; interactive stage changes and mobile anchors work. Production and preview builds succeed. Initial security and consent tests cover rejection, withdrawal, GPC, storage failure, hidden routes and production sitemap isolation. Independent plan critique prompted campaign-specific privacy disclosures, GPC enforcement and a no-JavaScript job-journey explanation. Remaining review includes local browser interaction evidence, test rerun and final artifact critique.
+Desktop and 390px mobile inspected; no document overflow at 320/390/768/1024/1440. All six interactive stages, keyboard wrap, mobile anchors, package details/comparison, deep-linked definitions, consent withdrawal and Escape focus restoration verified. Production and preview builds succeed. Nine security/consent/build tests pass. Existing booking destination verified without creating an appointment. Screenshots and local performance limits recorded in verification.md.
+
+Independent Claude plan and artifact critiques completed. Fixed cookie identifier collision risk with a campaign prefix, focus restoration, mobile word spacing, the definitions disclosure target and a social-card missing glyph. UTF-8 byte inspection rejected the review packet's suspected punctuation corruption. The targeted Claude re-review failed with a provider tool-call parsing error, so no independent approval of the final cookie/focus fix is claimed; official Google documentation, runtime tests and browser evidence support the fixes.
+
+Local gate: PASS WITH KNOWN RISKS. No native screen-reader audio pass, field Core Web Vitals, real GA ingestion or social crawler fetch can be claimed from this environment. Production release remains on HOLD pending booking wording/duration reconciliation, live-host configuration checks and explicit publishing authorisation. These are documented release dependencies, not unfinished local implementation.

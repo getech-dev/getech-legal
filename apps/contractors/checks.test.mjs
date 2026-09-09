@@ -25,10 +25,10 @@ function harness({ preference = null, gpc = false, hostname = 'contractors.getec
   const packageElement = make(); packageElement.dataset.package = 'foundation';
   const document = {
     getElementById: get,
-    querySelectorAll: selector => selector === '[data-step]' ? stages : selector === '[data-event]' ? [booking] : [packageElement],
+    querySelectorAll: selector => selector === '[data-step]' ? stages : selector === '[data-event]' ? [booking] : selector === '[data-package]' ? [packageElement] : [],
     createElement: () => make(), createTextNode: text => text,
     head: { append: script => scripts.push(script) },
-    get cookie() { return '_ga=old; _ga_NJKN9BQRNL=old; legal_session=keep'; }, set cookie(value) { cookies.push(value); }
+    get cookie() { return 'gt_contractors_ga=old; gt_contractors_ga_NJKN9BQRNL=old; _ga=legal; _ga_NJKN9BQRNL=legal; legal_session=keep'; }, set cookie(value) { cookies.push(value); }
   };
   const location = { hostname, reload() { this.reloaded = true; } };
   const context = { document, navigator: { globalPrivacyControl: gpc }, location, requestAnimationFrame: callback => callback(),
@@ -57,12 +57,14 @@ test('acceptance queues consent before measurement and allows only campaign even
   h.booking.dataset.event = 'arbitrary_event'; h.booking.listeners.click();
   assert.equal(h.events().at(-1)[1], 'booking_intent');
   assert.equal(h.events().find(e => e[0] === 'config')[2].cookie_domain, 'none');
+  assert.equal(h.events().find(e => e[0] === 'config')[2].cookie_prefix, 'gt_contractors');
 });
 test('withdrawal disables analytics, expires only campaign cookies and reloads', () => {
   const h = harness(); h.click('accept-analytics'); h.click('reject-analytics');
   assert.equal(h.window['ga-disable-G-NJKN9BQRNL'], true);
   assert.equal(h.location.reloaded, true);
   assert.equal(h.cookies.length, 2);
+  assert.ok(h.cookies.every(cookie => cookie.startsWith('gt_contractors_ga')));
   const count = h.events().length; h.booking.listeners.click(); assert.equal(h.events().length, count);
 });
 test('GPC overrides even saved acceptance; expired preferences ask again', () => {

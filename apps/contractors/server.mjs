@@ -18,7 +18,9 @@ const server = createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { ...securityHeaders, Allow: 'GET, HEAD' }); res.end(); return;
   }
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  let pathname;
+  try { pathname = new URL(req.url, 'http://localhost').pathname; }
+  catch { res.writeHead(400, securityHeaders); res.end('Invalid request.'); return; }
   const match = files.get(pathname);
   try {
     const body = await readFile(path.join(root, match?.[0] || '404.html'));

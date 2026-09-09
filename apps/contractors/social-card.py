@@ -11,7 +11,8 @@ def font(name, size):
 
 draw.rectangle((35, 35, 1165, 595), outline='#587261', width=1)
 draw.text((65, 64), 'getech', font=font('arialbd.ttf', 37), fill='#f2f1e9')
-draw.text((204, 60), '↗', font=font('arial.ttf', 44), fill='#ed632b')
+draw.line((210, 94, 235, 69), fill='#ed632b', width=3)
+draw.line((217, 69, 235, 69, 235, 87), fill='#ed632b', width=3)
 draw.text((65, 127), 'FOR SPECIALIST CONTRACTORS', font=font('arial.ttf', 13), fill='#c8d4bd', spacing=3)
 draw.text((63, 195), 'The job moves.', font=font('georgia.ttf', 74), fill='#f2f1e9')
 draw.text((63, 280), 'The paperwork', font=font('georgia.ttf', 74), fill='#f2f1e9')
