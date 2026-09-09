@@ -5,10 +5,10 @@ Updated 9 September 2026. Deployment now authorised to contractors.getech.dev on
 1. Complete: dedicated contractor contact page, local CTAs, email scheduling, optional analytics safe on both routes.
 2. Complete: separate Calendly draft with contractor title, description and question. Activation blocked by Free plan, which allows only one active event. Existing legal event preserved. No subscription purchased.
 3. Complete: ten local tests and desktop/mobile browser checks, no overflow at 320/390/768/1024/1440.
-4. In progress: independent release review, isolated Docker build, commits and push.
-5. Pending: Coolify deployment, HTTPS and live verification.
+4. Complete: independent release review, isolated Docker build, commits and push.
+5. Complete: Coolify deployment, healthy container, HTTPS and live route verification. Scheduling uses email pending a calendar plan decision.
 
-Coolify app: getech-contractors (lwgzrvco9r84qwbsb6fad5fl), existing production environment, private deploy key, codex/contractor-campaign, context /apps/contractors, port8080. Automatic and preview deploys disabled. Other apps unchanged.
+Coolify app: getech-contractors (lwgzrvco9r84qwbsb6fad5fl), existing production environment, versioned Docker image built from codex/contractor-campaign and context /apps/contractors, port8080. Stored repository key failed, so deployment uses the server-local registry. Automatic and preview deploys disabled. Other apps unchanged.
 
 Scheduling fallback is explicit email coordination. /book redirects to /contact#arrange-call. No links send contractor visitors to the legal contact/calendar. The new Calendly draft is not linked until it can be activated. User asked how to resolve the plan limit; awaiting preference.
 

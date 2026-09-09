@@ -43,3 +43,11 @@ Keep the previous campaign release and DNS snapshot. Revert the campaign artifac
 ## Local review
 
 Run `npm run build --workspace @getech/contractors` then `npm run start --workspace @getech/contractors`. The local server binds only to 127.0.0.1:4173 and serves a strict allowlist. It is a preview server, not the proposed public infrastructure.
+
+## Current release override, 9 September 2026
+
+Authorised manual deployment is complete. See verification.md for source, image digest, Coolify identifiers and live checks. The earlier HOLD checklist is the historical pre-authorisation record. Calls are arranged by email; the separate Calendly event remains inactive due to the Free-plan limit. No contractor auto-deployment workflow exists.
+
+For another manual release, archive the apps/contractors subtree from the pushed commit, build its Dockerfile with the archive directory as context under /var/lock/getech-production-build.lock, and tag/push only 127.0.0.1:5000/getech-contractors with that commit identifier. Set that image tag on Coolify app lwgzrvco9r84qwbsb6fad5fl, deploy and wait for success. Keep health host127.0.0.1, port8080 and path/contact. Recheck HTTPS, routes and the other app statuses. Do not use the legal deployer, which is bound to legal web/worker targets.
+
+Rollback: redeploy a previously verified contractor image tag on this app only. For this first release, stopping only the contractor app withdraws the site. Never change shared proxy settings, legal domains or legal application image tags as a contractor rollback.
