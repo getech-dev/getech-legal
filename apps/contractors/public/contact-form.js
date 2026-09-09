@@ -18,6 +18,7 @@ contactForm.addEventListener('submit', async event => {
   if (previousPayload && previousPayload !== serialized) submissionId = crypto.randomUUID();
   previousPayload = serialized;
   sending = true;
+  contactForm.querySelectorAll('input, textarea').forEach(field => { field.readOnly = true; });
   submitButton.disabled = true;
   submitButton.textContent = 'Sending…';
   contactForm.setAttribute('aria-busy', 'true');
@@ -40,6 +41,7 @@ contactForm.addEventListener('submit', async event => {
     contactStatus.textContent = 'We could not confirm delivery. Your message is still here. Please check your connection and try again, or email contact@getech.dev.';
   } finally {
     sending = false;
+    contactForm.querySelectorAll('input, textarea').forEach(field => { field.readOnly = false; });
     contactForm.setAttribute('aria-busy', 'false');
     if (!delivered) { submitButton.disabled = false; submitButton.textContent = 'Send enquiry'; }
     contactStatus.focus();

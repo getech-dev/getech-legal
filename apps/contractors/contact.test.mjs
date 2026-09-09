@@ -92,3 +92,52 @@ test('global daily cap protects shared delivery quota across addresses', async (
     assert.equal((await post()).status, 200);
   });
 });
+
+test('form preserves a failed enquiry and retries with the same delivery reference', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { default: vm } = await import('node:vm');
+  const source = await readFile(new URL('./public/contact-form.js', import.meta.url), 'utf8');
+  const values = { name: 'Test visitor', email: 'test@example.com', message: 'Job paperwork takes too long.', website: '' };
+  const controls = [{ readOnly: false }, { readOnly: false }, { readOnly: false }];
+  const status = { focus() {} }, button = {}, privacy = {}, calls = [];
+  let handler, resolveRequest, resets = 0;
+  const form = { hidden: true, querySelector: () => ({ addEventListener() {} }), querySelectorAll: () => controls,
+    addEventListener: (_, fn) => { handler = fn; }, reportValidity: () => true, setAttribute() {}, reset() { resets++; } };
+  vm.runInNewContext(source, {
+    document: { getElementById: id => ({ 'contact-form': form, 'contact-submit': button, 'contact-status': status, 'campaign-privacy': privacy })[id] },
+    crypto: { randomUUID }, FormData: class { get(key) { return values[key]; } }, AbortSignal,
+    fetch: async (_, options) => { calls.push(JSON.parse(options.body)); return new Promise(resolve => { resolveRequest = resolve; }); },
+  });
+  const first = handler({ preventDefault() {} });
+  assert.ok(controls.every(control => control.readOnly)); assert.equal(button.disabled, true);
+  resolveRequest({ ok: false, json: async () => ({ ok: false, message: 'Try again.' }) }); await first;
+  assert.equal(resets, 0); assert.equal(button.disabled, false); assert.ok(controls.every(control => !control.readOnly));
+  const retry = handler({ preventDefault() {} });
+  assert.equal(calls[0].requestId, calls[1].requestId);
+  resolveRequest({ ok: true, json: async () => ({ ok: true, message: 'Enquiry sent.' }) }); await retry;
+  assert.equal(resets, 1); assert.equal(button.disabled, true); assert.equal(status.textContent, 'Enquiry sent.');
+});
+
+test('one address cannot exhaust the shared daily budget', async () => {
+  let time = 0;
+  await fixture({ send: async () => {}, now: () => time }, async post => {
+    for (let n = 0; n < 5; n++) assert.equal((await post()).status, 200);
+    time = 16 * 60_000;
+    for (let n = 0; n < 5; n++) assert.equal((await post()).status, 200);
+    time = 32 * 60_000;
+    assert.equal((await post()).status, 429);
+    time = 24 * 60 * 60_000 + 1;
+    assert.equal((await post()).status, 200);
+  });
+});
+
+test('provider failures return daily capacity but retain attempt throttling', async () => {
+  let failing = true;
+  await fixture({ send: async () => { if (failing) throw new Error('Test failure'); }, trustProxy: true }, async post => {
+    for (let n = 0; n < 5; n++) assert.equal((await post()).status, 502);
+    assert.equal((await post()).status, 429);
+    failing = false;
+    for (let n = 1; n <= 30; n++) assert.equal((await post(enquiry(), { 'x-forwarded-for': `192.0.2.${n}` })).status, 200);
+    assert.equal((await post(enquiry(), { 'x-forwarded-for': '192.0.2.31' })).status, 429);
+  });
+});

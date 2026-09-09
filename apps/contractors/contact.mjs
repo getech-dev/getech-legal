@@ -65,10 +65,13 @@ export function createContactHandler({ send, origin = 'https://contractors.getec
     const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : '';
     const address = isIP(forwarded) ? forwarded : req.socket.remoteAddress;
     const addressKey = createHash('sha256').update(address || 'unknown').digest('hex');
-    const limit = limits.get(addressKey) || { count: 0, expires: time + 15 * 60_000 };
+    if (!limits.has(addressKey) && limits.size >= 4096) return reply(429, 'Too many enquiries right now. Please email contact@getech.dev.', { 'Retry-After': '900' });
+    const limit = limits.get(addressKey) || { count: 0, reset: time + 15 * 60_000, dailyCount: 0, expires: time + 24 * 60 * 60_000 };
+    if (time >= limit.reset) { limit.count = 0; limit.reset = time + 15 * 60_000; }
     if (time - daily.start >= 24 * 60 * 60_000) daily = { start: time, count: 0 };
-    if (limit.count >= 5 || daily.count >= 30) return reply(429, 'Too many enquiries right now. Please try later or email contact@getech.dev.', { 'Retry-After': String(daily.count >= 30 ? Math.ceil((daily.start + 24 * 60 * 60_000 - time) / 1000) : Math.ceil((limit.expires - time) / 1000)) });
-    limit.count++; daily.count++; limits.set(addressKey, limit);
+    if (limit.count >= 5 || limit.dailyCount >= 10 || daily.count >= 30) return reply(429, 'Too many enquiries right now. Please try later or email contact@getech.dev.', { 'Retry-After': String(daily.count >= 30 ? Math.ceil((daily.start + 24 * 60 * 60_000 - time) / 1000) : Math.ceil(((limit.dailyCount >= 10 ? limit.expires : limit.reset) - time) / 1000)) });
+    const budget = daily;
+    limit.count++; limit.dailyCount++; budget.count++; limits.set(addressKey, limit);
     requests.set(requestId, { fingerprint, pending: true, expires: time + 60 * 60_000 });
     try {
       await send({ name: name.trim(), email, message: message.trim(), requestId });
@@ -76,6 +79,8 @@ export function createContactHandler({ send, origin = 'https://contractors.getec
       reply(200, 'Thank you. Your enquiry has been sent. We will reply by email.');
     } catch {
       requests.delete(requestId);
+      // Keep the short-term attempt limit while returning failed-send capacity.
+      limit.dailyCount--; budget.count--;
       // Never log the request body, addresses or provider error responses.
       console.error('Contractor contact delivery failed.');
       reply(502, 'We could not confirm delivery. Your message is still here. Please try again or email contact@getech.dev.');
