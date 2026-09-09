@@ -28,12 +28,14 @@ function renderStage(index) {
   track('workflow_step', { stage: String(index + 1) });
 }
 buttons.forEach((button, index) => button.addEventListener('click', () => renderStage(index)));
-document.getElementById('next-stage').addEventListener('click', () => renderStage((currentStage + 1) % stages.length));
+document.getElementById('next-stage')?.addEventListener('click', () => renderStage((currentStage + 1) % stages.length));
 document.querySelectorAll('a[href="#definitions"]').forEach(link => link.addEventListener('click', () => {
   document.getElementById('definitions').open = true;
 }));
-if (location.hash === '#definitions') document.getElementById('definitions').open = true;
+if (location.hash === '#definitions' && document.getElementById('definitions')) document.getElementById('definitions').open = true;
 
+const pagePath = location.pathname === '/contact' ? '/contact' : '/';
+const pageTitle = pagePath === '/contact' ? 'Contact | Getech for Contractors' : 'Getech for Contractors';
 const analyticsId = 'G-NJKN9BQRNL';
 const privacySignal = navigator.globalPrivacyControl === true;
 const preferenceKey = 'getech-contractors-analytics-v1';
@@ -64,8 +66,8 @@ function loadAnalytics() {
   window.gtag('consent', 'update', { analytics_storage: 'granted' });
   window.gtag('js', new Date());
   // Never send incoming query strings, fragments or arbitrary referrers.
-  window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_prefix: 'gt_contractors', cookie_expires: 15552000, page_location: 'https://contractors.getech.dev/', page_referrer: '' });
-  window.gtag('event', 'page_view', { page_location: 'https://contractors.getech.dev/', page_title: 'Getech for Contractors', page_referrer: '', campaign_vertical: 'contractors' });
+  window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: 'none', cookie_prefix: 'gt_contractors', cookie_expires: 15552000, page_location: `https://contractors.getech.dev${pagePath}`, page_referrer: '' });
+  window.gtag('event', 'page_view', { page_location: `https://contractors.getech.dev${pagePath}`, page_title: pageTitle, page_referrer: '', campaign_vertical: 'contractors' });
   // Local QA exercises the event queue without sending test visits to the live property.
   if (location.hostname !== 'contractors.getech.dev') return;
   const script = document.createElement('script');
