@@ -8,7 +8,7 @@ const source = await readFile(new URL('./public/app.js', import.meta.url), 'utf8
 const html = await readFile(new URL('./public/index.html', import.meta.url), 'utf8');
 
 // A small DOM test double exercises consent transitions without loading external analytics.
-function harness({ preference = null, gpc = false, hostname = 'contractors.getech.dev', storageThrows = false } = {}) {
+function harness({ preference = null, gpc = false, hostname = 'contractors.getech.dev', storageThrows = false, contactPage = false } = {}) {
   const elements = new Map();
   const cookies = [];
   const scripts = [];
@@ -19,18 +19,18 @@ function harness({ preference = null, gpc = false, hostname = 'contractors.getec
     replaceChildren(...nodes) { this.children = nodes; }, showModal() { this.open = true; }, close() { this.open = false; },
     focus() { this.focused = true; }, remove() { this.removed = true; }
   });
-  const get = id => { if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); };
+  const get = id => { if (contactPage && ['next-stage', 'definitions'].includes(id)) return null; if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); };
   const stages = Array.from({ length: 6 }, (_, i) => { const e = make(); e.textContent = `0${i + 1}${['Enquiry', 'Quote', 'Schedule', 'Job record', 'Invoice', 'Follow-up'][i]}`; return e; });
   const booking = make(); booking.dataset = { event: 'booking_intent', location: 'hero' };
   const packageElement = make(); packageElement.dataset.package = 'foundation';
   const document = {
     getElementById: get,
-    querySelectorAll: selector => selector === '[data-step]' ? stages : selector === '[data-event]' ? [booking] : selector === '[data-package]' ? [packageElement] : [],
+    querySelectorAll: selector => selector === '[data-step]' ? (contactPage ? [] : stages) : selector === '[data-event]' ? [booking] : selector === '[data-package]' ? [packageElement] : [],
     createElement: () => make(), createTextNode: text => text,
     head: { append: script => scripts.push(script) },
     get cookie() { return 'gt_contractors_ga=old; gt_contractors_ga_NJKN9BQRNL=old; _ga=legal; _ga_NJKN9BQRNL=legal; legal_session=keep'; }, set cookie(value) { cookies.push(value); }
   };
-  const location = { hostname, reload() { this.reloaded = true; } };
+  const location = { hostname, pathname: contactPage ? '/contact' : '/', reload() { this.reloaded = true; } };
   const context = { document, navigator: { globalPrivacyControl: gpc }, location, requestAnimationFrame: callback => callback(),
     localStorage: { getItem: key => { if (storageThrows) throw Error('denied'); return storage.get(key) || null; }, setItem: (key, value) => { if (storageThrows) throw Error('denied'); storage.set(key, value); } }, window: {}, console };
   vm.runInNewContext(source, context);
@@ -146,4 +146,16 @@ test('contractor contact flow stays separate from legal booking', async () => {
   assert.equal((contact.match(/<h1\b/g) || []).length, 1);
   const ids = [...contact.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
   for (const [, anchor] of contact.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(anchor), anchor);
+});
+
+test('contact page initializes consent without landing-page controls', () => {
+  const h = harness({ contactPage: true });
+  assert.equal(h.get('consent-dialog').open, true);
+  h.click('accept-analytics');
+  assert.equal(h.scripts.length, 1);
+  const view = h.events().find(e => e[1] === 'page_view');
+  assert.equal(view[2].page_location, 'https://contractors.getech.dev/contact');
+  h.click('reject-analytics');
+  assert.equal(h.location.reloaded, true);
+  assert.equal(h.window['ga-disable-G-NJKN9BQRNL'], true);
 });

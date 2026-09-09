@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 const files = new Map([['/contact', ['contact.html', 'text/html; charset=utf-8']],['/', ['index.html', 'text/html; charset=utf-8']], ['/styles.css', ['styles.css', 'text/css; charset=utf-8']], ['/app.js', ['app.js', 'text/javascript; charset=utf-8']], ['/favicon.svg', ['favicon.svg', 'image/svg+xml']], ['/social.png', ['social.png', 'image/png']], ['/robots.txt', ['robots.txt', 'text/plain; charset=utf-8']], ['/sitemap.xml', ['sitemap.xml', 'application/xml']]]);
+const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 4173);
 export const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://*.google-analytics.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -33,4 +34,4 @@ const server = createServer(async (req, res) => {
     res.writeHead(503, securityHeaders); res.end('Campaign build unavailable.');
   }
 });
-server.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Contractors preview: http://127.0.0.1:${port}`));
+server.listen(port, host, () => console.log(`Contractors site listening on ${host}:${port}`));
