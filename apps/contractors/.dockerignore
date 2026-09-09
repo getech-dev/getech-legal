@@ -1,0 +1,6 @@
+*
+!public/
+!public/**
+!build.mjs
+!server.mjs
+!Dockerfile

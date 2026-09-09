@@ -17,3 +17,9 @@ Source files are in public. The PNG social card is committed; regenerating it wi
 Read [decision memo](../../docs/campaign/decision-memo.md), [offer](../../docs/campaign/offer-and-competition.md), [specification](../../docs/campaign/page-specification.md), [sources](../../docs/campaign/source-register.md), [verification](../../docs/campaign/verification.md) and [deployment checklist](../../docs/campaign/deployment-checklist.md).
 
 Do not deploy or change DNS without explicit owner authorisation. The existing shared booking experience needs wording and duration reconciliation before launch.
+
+## Coolify runtime
+
+Deploy this directory as the Docker build context, with `/Dockerfile` and internal port `8080`. The two-stage image copies only the public build and static server, runs as the `node` user, and checks `/contact`. Set the domain to `https://contractors.getech.dev` and enable HTTPS redirection. Do not publish a host port or attach application secrets. Production uses `HOST=0.0.0.0`; local preview remains loopback only.
+
+Contact requests use an explicit email link. `/book` redirects to `/contact#arrange-call`. A separate contractor Calendly event has been prepared but cannot be activated on the current Free plan. Do not reconnect the law-firm event as a fallback.
